@@ -5,6 +5,7 @@ import org.joinmastodon.android.model.ContentType;
 import org.joinmastodon.android.model.ScheduledStatus;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.model.StatusPrivacy;
+import org.joinmastodon.android.model.StatusQuotePolicy;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,7 +46,8 @@ public class CreateStatus extends MastodonAPIRequest<Status>{
 		public Instant scheduledAt;
 		public String language;
 
-		public String quoteId;
+		public StatusQuotePolicy quoteApprovalPolicy;
+		public String quotedStatusId;
 		public ContentType contentType;
 
 		public boolean preview;

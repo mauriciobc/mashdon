@@ -6,7 +6,6 @@ import static org.joinmastodon.android.api.requests.statuses.CreateStatus.DRAFTS
 import static org.joinmastodon.android.api.requests.statuses.CreateStatus.getDraftInstant;
 
 import android.Manifest;
-import android.animation.ObjectAnimator;
 import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
@@ -90,6 +89,7 @@ import org.joinmastodon.android.model.Preferences;
 import org.joinmastodon.android.model.ScheduledStatus;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.model.StatusPrivacy;
+import org.joinmastodon.android.model.StatusQuotePolicy;
 import org.joinmastodon.android.ui.CustomEmojiPopupKeyboard;
 import org.joinmastodon.android.ui.M3AlertDialogBuilder;
 import org.joinmastodon.android.ui.OutlineProviders;
@@ -111,6 +111,7 @@ import org.joinmastodon.android.ui.views.LinkedTextView;
 import org.joinmastodon.android.ui.views.SizeListenerLinearLayout;
 import org.joinmastodon.android.utils.MastodonLanguage;
 import org.joinmastodon.android.utils.StatusTextEncoder;
+import org.joinmastodon.android.ui.sheets.ComposerVisibilitySheet;
 import org.parceler.Parcels;
 
 import java.io.ByteArrayOutputStream;
@@ -186,6 +187,10 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 	private ImageButton publishButtonRelocated, mediaBtn, pollBtn, emojiBtn, spoilerBtn, draftsBtn, scheduleDraftDismiss, contentTypeBtn;
 	private View sensitiveBtn;
 	private TextView replyText;
+	private FrameLayout quotedPostWrap;
+	private LinearLayout quotedPostContent;
+	private TextView quotedPostSpoiler, quotedPostText;
+	private ImageButton quotePostRemove;
 	private LinearLayout scheduleDraftView;
 	private ScrollView scrollView;
 	private boolean initiallyScrolled = false;
@@ -197,7 +202,7 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 	private List<EmojiCategory> customEmojis;
 	private CustomEmojiPopupKeyboard emojiKeyboard;
 	private Status replyTo;
-	private Status quote;
+	private Status quotedStatus;
 	private String initialText;
 	private String uuid;
 	private EditText spoilerEdit;
@@ -209,6 +214,7 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 	private View sendingOverlay;
 	private WindowManager wm;
 	private StatusPrivacy statusVisibility=StatusPrivacy.PUBLIC;
+	private StatusQuotePolicy statusQuotePolicy=StatusQuotePolicy.PUBLIC;
 	private boolean localOnly;
 	private ComposeAutocompleteSpan currentAutocompleteSpan;
 	private FrameLayout mainEditTextWrap;
@@ -265,7 +271,17 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 			replyTo=Parcels.unwrap(getArguments().getParcelable("replyTo"));
 		}
 		if(getArguments().containsKey("quote")) {
-			quote=Parcels.unwrap(getArguments().getParcelable("quote"));
+			quotedStatus=Parcels.unwrap(getArguments().getParcelable("quote"));
+		}else if(savedInstanceState!=null && savedInstanceState.containsKey("quote")){
+			quotedStatus=Parcels.unwrap(savedInstanceState.getParcelable("quote"));
+		}
+
+		if(savedInstanceState!=null && savedInstanceState.containsKey("quotePolicy")){
+			statusQuotePolicy=(StatusQuotePolicy) savedInstanceState.getSerializable("quotePolicy");
+		}else if(editingStatus!=null && editingStatus.quoteApproval!=null){
+			statusQuotePolicy=editingStatus.quoteApproval.toQuotePolicy();
+		}else{
+			statusQuotePolicy=StatusQuotePolicy.PUBLIC;
 		}
 		if(instance==null){
 			Nav.finish(this);
@@ -396,6 +412,12 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		scheduleTimeBtn=view.findViewById(R.id.scheduled_time_btn);
 		sensitiveBtn=view.findViewById(R.id.sensitive_item);
 		replyText=view.findViewById(R.id.reply_text);
+		quotedPostWrap=view.findViewById(R.id.quoted_post_wrap);
+		quotedPostContent=view.findViewById(R.id.quoted_post_content);
+		quotedPostSpoiler=view.findViewById(R.id.quoted_post_spoiler);
+		quotedPostText=view.findViewById(R.id.quoted_post_text);
+		quotePostRemove=view.findViewById(R.id.quote_post_remove);
+		quotePostRemove.setOnClickListener(v->removeQuotedStatus());
 
 		PopupMenu attachPopup = new PopupMenu(getContext(), mediaBtn);
 		attachPopup.inflate(R.menu.attach);
@@ -429,9 +451,11 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		localOnly = savedInstanceState != null ? savedInstanceState.getBoolean("localOnly") :
 				editingStatus != null ? editingStatus.localOnly : replyTo != null && replyTo.localOnly;
 
-		buildVisibilityPopup(visibilityBtn);
-		visibilityBtn.setOnClickListener(v->visibilityPopup.show());
-		visibilityBtn.setOnTouchListener(visibilityPopup.getDragToOpenListener());
+		if(instance.supportsQuotePostAuthoring()){
+			visibilityBtn.setOnClickListener(this::onVisibilityClick);
+		}else{
+			buildVisibilityPopup(visibilityBtn);
+		}
 
 		buildContentTypePopup(contentTypeBtn);
 		contentTypeBtn.setOnClickListener(v->contentTypePopup.show());
@@ -493,15 +517,24 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 			loadDefaultStatusVisibility(savedInstanceState);
 		}
 
+		if(quotedStatus!=null && quotedStatus.visibility==StatusPrivacy.UNLISTED && statusVisibility==StatusPrivacy.PUBLIC){
+			statusVisibility=StatusPrivacy.UNLISTED;
+		}
+		if(statusVisibility==StatusPrivacy.PRIVATE || statusVisibility==StatusPrivacy.DIRECT){
+			statusQuotePolicy=StatusQuotePolicy.NOBODY;
+		}
+
 		updateVisibilityIcon();
-		visibilityPopup.getMenu().findItem(switch(statusVisibility){
-			case PUBLIC -> R.id.vis_public;
-			case UNLISTED -> R.id.vis_unlisted;
-			case PRIVATE -> R.id.vis_followers;
-			case DIRECT -> R.id.vis_private;
-			case LOCAL -> R.id.vis_local;
-		}).setChecked(true);
-		visibilityPopup.getMenu().findItem(R.id.local_only).setChecked(localOnly);
+		if(visibilityPopup!=null){
+			visibilityPopup.getMenu().findItem(switch(statusVisibility){
+				case PUBLIC -> R.id.vis_public;
+				case UNLISTED -> R.id.vis_unlisted;
+				case PRIVATE -> R.id.vis_followers;
+				case DIRECT -> R.id.vis_private;
+				case LOCAL -> R.id.vis_local;
+			}).setChecked(true);
+			visibilityPopup.getMenu().findItem(R.id.local_only).setChecked(localOnly);
+		}
 
 		if (savedInstanceState != null && savedInstanceState.containsKey("contentType")) {
 			contentType = (ContentType) savedInstanceState.getSerializable("contentType");
@@ -558,6 +591,9 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		outState.putBoolean("hasSpoiler", hasSpoiler);
 		outState.putSerializable("visibility", statusVisibility);
 		outState.putParcelable("postLang", Parcels.wrap(postLang));
+		outState.putSerializable("quotePolicy", statusQuotePolicy);
+		if(quotedStatus!=null)
+			outState.putParcelable("quote", Parcels.wrap(quotedStatus));
 		if(currentAutocompleteSpan!=null){
 			Editable e=mainEditText.getText();
 			outState.putInt("autocompleteStart", e.getSpanStart(currentAutocompleteSpan));
@@ -669,9 +705,8 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 			}
 		});
 		spoilerEdit.addTextChangedListener(new SimpleTextWatcher(e->updateCharCounter()));
-		if(replyTo!=null || quote!=null){
-			Status status = quote!=null ? quote : replyTo;
-			View replyWrap = view.findViewById(R.id.reply_wrap);
+		if(replyTo!=null || quotedStatus!=null){
+			View replyWrap=view.findViewById(R.id.reply_wrap);
 			scrollView.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
 				int scrollHeight = scrollView.getHeight();
 				if (replyWrap.getMinimumHeight() != scrollHeight) {
@@ -690,106 +725,44 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 					}
 				}
 			});
-			View originalPost=view.findViewById(R.id.original_post);
-			extraText=view.findViewById(R.id.extra_text);
-			originalPost.setVisibility(View.VISIBLE);
-			originalPost.setOnClickListener(v->{
-				Bundle args=new Bundle();
-				args.putString("account", accountID);
-				args.putParcelable("status", Parcels.wrap(status));
-				imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
-				Nav.go(getActivity(), ThreadFragment.class, args);
-			});
 
-			ImageView avatar = view.findViewById(R.id.avatar);
-			ViewImageLoader.load(avatar, null, new UrlImageLoaderRequest(status.account.avatar));
-			ViewOutlineProvider roundCornersOutline=new ViewOutlineProvider(){
-				@Override
-				public void getOutline(View view, Outline outline){
-					outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), V.dp(12));
-				}
-			};
-			avatar.setOutlineProvider(roundCornersOutline);
-			avatar.setClipToOutline(true);
-			avatar.setOnClickListener(v->{
-				Bundle args=new Bundle();
-				args.putString("account", accountID);
-				args.putParcelable("profileAccount", Parcels.wrap(status.account));
-				imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
-				Nav.go(getActivity(), ProfileFragment.class, args);
-			});
-
-			Drawable visibilityIcon = getActivity().getDrawable(switch(status.visibility){
-				case PUBLIC -> R.drawable.ic_fluent_earth_20_regular;
-				case UNLISTED -> R.drawable.ic_fluent_lock_open_20_regular;
-				case PRIVATE -> R.drawable.ic_fluent_lock_closed_20_filled;
-				case DIRECT -> R.drawable.ic_fluent_mention_20_regular;
-				case LOCAL -> R.drawable.ic_fluent_eye_20_regular;
-			});
-			ImageView moreBtn = view.findViewById(R.id.more);
-			moreBtn.setImageDrawable(visibilityIcon);
-			moreBtn.setBackground(null);
-
-			TextView name = view.findViewById(R.id.name);
-			name.setText(HtmlParser.parseCustomEmoji(status.account.getDisplayName(), status.account.emojis));
-			UiUtils.loadCustomEmojiInTextView(name);
-
-			String time = status==null || status.editedAt==null
-					? UiUtils.formatRelativeTimestamp(getContext(), status.createdAt)
-					: getString(R.string.edited_timestamp, UiUtils.formatRelativeTimestamp(getContext(), status.editedAt));
-
-			((TextView) view.findViewById(R.id.username)).setText(status.account.getDisplayUsername());
-			view.findViewById(R.id.separator).setVisibility(time==null ? View.GONE : View.VISIBLE);
-			view.findViewById(R.id.time).setVisibility(time==null ? View.GONE : View.VISIBLE);
-			if(time!=null) ((TextView) view.findViewById(R.id.time)).setText(time);
-
-			if (status.hasSpoiler()) {
-				TextView replyToSpoiler = view.findViewById(R.id.reply_to_spoiler);
-				replyToSpoiler.setVisibility(View.VISIBLE);
-				replyToSpoiler.setText(status.spoilerText);
-				LayerDrawable spoilerBg=(LayerDrawable) replyToSpoiler.getBackground().mutate();
-				spoilerBg.setDrawableByLayerId(R.id.left_drawable, new SpoilerStripesDrawable(false));
-				spoilerBg.setDrawableByLayerId(R.id.right_drawable, new SpoilerStripesDrawable(false));
-				replyToSpoiler.setBackground(spoilerBg);
-				replyToSpoiler.setClipToOutline(true);
-				replyToSpoiler.setOutlineProvider(OutlineProviders.roundedRect(8));
+			if(replyTo!=null){
+				setupReplyPreview(replyTo, view, imm, savedInstanceState);
+			}else{
+				view.findViewById(R.id.original_post).setVisibility(View.GONE);
 			}
 
-			SpannableStringBuilder content = HtmlParser.parse(status.content, status.emojis, status.mentions, status.tags, accountID);
-			LinkedTextView text = view.findViewById(R.id.text);
-			if (content.length() > 0) {
-				text.setText(content);
-				UiUtils.loadCustomEmojiInTextView(text);
-			} else {
-				view.findViewById(R.id.display_item_text)
-						.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, V.dp(16)));
+			if(quotedStatus!=null){
+				setupQuotedPreview(quotedStatus, imm, savedInstanceState);
+			}else{
+				removeQuotedPreview(false);
 			}
 
-			replyText.setText(HtmlParser.parseCustomEmoji(getString(quote!=null? R.string.sk_quoting_user : R.string.in_reply_to, status.account.getDisplayName()), status.account.emojis));
+			Status statusForLabel = quotedStatus!=null ? quotedStatus : replyTo;
+			replyText.setVisibility(View.VISIBLE);
+			replyText.setText(HtmlParser.parseCustomEmoji(getString(quotedStatus!=null ? R.string.sk_quoting_user : R.string.in_reply_to, statusForLabel.account.getDisplayName()), statusForLabel.account.emojis));
 			UiUtils.loadCustomEmojiInTextView(replyText);
-			int visibilityNameRes = switch (status.visibility) {
-				case PUBLIC -> R.string.visibility_public;
-				case UNLISTED -> R.string.sk_visibility_unlisted;
-				case PRIVATE -> R.string.visibility_followers_only;
-				case DIRECT -> R.string.visibility_private;
-				case LOCAL -> R.string.sk_local_only;
-			};
-			replyText.setContentDescription(getString(R.string.in_reply_to, status.account.getDisplayName()) + ", " + getString(visibilityNameRes));
-			replyText.setOnClickListener(v->{
-				scrollView.smoothScrollTo(0, 0);
-			});
-			replyText.setOnClickListener(v->{
-				scrollView.smoothScrollTo(0, 0);
-			});
-
+			if(quotedStatus==null){
+				int visibilityNameRes = switch (statusForLabel.visibility) {
+					case PUBLIC -> R.string.visibility_public;
+					case UNLISTED -> R.string.sk_visibility_unlisted;
+					case PRIVATE -> R.string.visibility_followers_only;
+					case DIRECT -> R.string.visibility_private;
+					case LOCAL -> R.string.sk_local_only;
+				};
+				replyText.setContentDescription(getString(R.string.in_reply_to, statusForLabel.account.getDisplayName()) + ", " + getString(visibilityNameRes));
+			}else{
+				replyText.setContentDescription(getString(R.string.sk_quoting_user, statusForLabel.account.getDisplayName()));
+			}
+			replyText.setOnClickListener(v->scrollView.smoothScrollTo(0, 0));
 
 			ArrayList<String> mentions=new ArrayList<>();
 			String ownID=AccountSessionManager.getInstance().getAccount(accountID).self.id;
-			if(!status.account.id.equals(ownID))
-				mentions.add('@'+status.account.acct);
-			if(GlobalUserPreferences.mentionRebloggerAutomatically && status.rebloggedBy != null && !status.rebloggedBy.id.equals(ownID))
-				mentions.add('@'+status.rebloggedBy.acct);
-			for(Mention mention:status.mentions){
+			if(!statusForLabel.account.id.equals(ownID))
+				mentions.add('@'+statusForLabel.account.acct);
+			if(GlobalUserPreferences.mentionRebloggerAutomatically && statusForLabel.rebloggedBy != null && !statusForLabel.rebloggedBy.id.equals(ownID))
+				mentions.add('@'+statusForLabel.rebloggedBy.acct);
+			for(Mention mention:statusForLabel.mentions){
 				if(mention.id.equals(ownID))
 					continue;
 				String m='@'+mention.acct;
@@ -802,19 +775,23 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 				ignoreSelectionChanges=true;
 				mainEditText.setSelection(mainEditText.length());
 				ignoreSelectionChanges=false;
-				if(!TextUtils.isEmpty(status.spoilerText)){
+				if(!TextUtils.isEmpty(statusForLabel.spoilerText)){
 					hasSpoiler=true;
 					spoilerWrap.setVisibility(View.VISIBLE);
 					String prefix = (GlobalUserPreferences.prefixReplies == ALWAYS
-							|| (GlobalUserPreferences.prefixReplies == TO_OTHERS && !ownID.equals(status.account.id)))
-							&& !status.spoilerText.startsWith("re: ") ? "re: " : "";
-					spoilerEdit.setText(prefix + status.spoilerText);
+							|| (GlobalUserPreferences.prefixReplies == TO_OTHERS && !ownID.equals(statusForLabel.account.id)))
+							&& !statusForLabel.spoilerText.startsWith("re: ") ? "re: " : "";
+					spoilerEdit.setText(prefix + statusForLabel.spoilerText);
 					spoilerBtn.setSelected(true);
 				}
-				if (status.language != null && !status.language.isEmpty()) setPostLanguage(status.language);
+				if (statusForLabel.language != null && !statusForLabel.language.isEmpty()) setPostLanguage(statusForLabel.language);
 			}
+			if(quotedStatus!=null)
+				mainEditText.setHint(R.string.compose_hint_quote);
 		}else if (editingStatus==null || editingStatus.inReplyToId==null){
 			replyText.setVisibility(View.GONE);
+			view.findViewById(R.id.original_post).setVisibility(View.GONE);
+			removeQuotedPreview(true);
 		}
 		if(savedInstanceState==null){
 			if(editingStatus!=null){
@@ -1159,6 +1136,25 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 	}
 
 	private void publish(boolean preview){
+		if(!preview && quotedStatus!=null && statusVisibility==StatusPrivacy.PRIVATE
+				&& !AccountSessionManager.getInstance().isSelf(accountID, quotedStatus.account)
+				&& !GlobalUserPreferences.isQuoteAlertSeen("followersOnly")){
+			new M3AlertDialogBuilder(getActivity())
+					.setTitle(R.string.quote_followers_only_confirm_title)
+					.setMessage(R.string.quote_followers_only_confirm)
+					.setPositiveButton(R.string.quote_followers_only_publish, (dlg, which)->proceedPublish(preview))
+					.setNeutralButton(R.string.quote_followers_only_dont_show_again, (dlg, which)->{
+						GlobalUserPreferences.setQuoteAlertSeen("followersOnly");
+						proceedPublish(preview);
+					})
+					.setNegativeButton(R.string.quote_followers_only_cancel, null)
+					.show();
+			return;
+		}
+		proceedPublish(preview);
+	}
+
+	private void proceedPublish(boolean preview){
 		sendingOverlay=new View(getActivity());
 		WindowManager.LayoutParams overlayParams=new WindowManager.LayoutParams();
 		overlayParams.type=WindowManager.LayoutParams.TYPE_APPLICATION_PANEL;
@@ -1216,8 +1212,11 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		if(postLang!=null && postLang.language!=null){
 			req.language=postLang.language.getLanguage();
 		}
-		if(quote != null){
-			req.quoteId=quote.id;
+		if(instance!=null && instance.supportsQuotePostAuthoring()){
+			req.quoteApprovalPolicy=statusQuotePolicy;
+		}
+		if(quotedStatus != null){
+			req.quotedStatusId=quotedStatus.id;
 		}
 		if(uuid==null)
 			uuid=UUID.randomUUID().toString();
@@ -1526,10 +1525,222 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 	}
 
 
+	private void setupReplyPreview(Status status, View root, InputMethodManager imm, Bundle savedInstanceState){
+		View originalPost=root.findViewById(R.id.original_post);
+		extraText=originalPost.findViewById(R.id.extra_text);
+		originalPost.setVisibility(View.VISIBLE);
+		originalPost.setOnClickListener(v->{
+			Bundle args=new Bundle();
+			args.putString("account", accountID);
+			args.putParcelable("status", Parcels.wrap(status));
+			imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+			Nav.go(getActivity(), ThreadFragment.class, args);
+		});
+
+		ImageView avatar=originalPost.findViewById(R.id.avatar);
+		if(avatar!=null){
+			ViewImageLoader.load(avatar, null, new UrlImageLoaderRequest(status.account.avatar));
+			ViewOutlineProvider outline=OutlineProviders.roundedRect(12);
+			avatar.setOutlineProvider(outline);
+			avatar.setClipToOutline(true);
+			avatar.setOnClickListener(v->{
+				Bundle args=new Bundle();
+				args.putString("account", accountID);
+				args.putParcelable("profileAccount", Parcels.wrap(status.account));
+				imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
+				Nav.go(getActivity(), ProfileFragment.class, args);
+			});
+		}
+
+		Drawable visibilityIcon=getActivity().getDrawable(switch(status.visibility){
+			case PUBLIC -> R.drawable.ic_fluent_earth_20_regular;
+			case UNLISTED -> R.drawable.ic_fluent_lock_open_20_regular;
+			case PRIVATE -> R.drawable.ic_fluent_lock_closed_20_filled;
+			case DIRECT -> R.drawable.ic_fluent_mention_20_regular;
+			case LOCAL -> R.drawable.ic_fluent_eye_20_regular;
+		});
+		ImageView moreBtn=originalPost.findViewById(R.id.more);
+		if(moreBtn!=null){
+			moreBtn.setImageDrawable(visibilityIcon);
+			moreBtn.setBackground(null);
+		}
+
+		TextView name=originalPost.findViewById(R.id.name);
+		if(name!=null){
+			name.setText(HtmlParser.parseCustomEmoji(status.account.getDisplayName(), status.account.emojis));
+			UiUtils.loadCustomEmojiInTextView(name);
+		}
+
+		TextView username=originalPost.findViewById(R.id.username);
+		TextView separator=originalPost.findViewById(R.id.separator);
+		TextView timeView=originalPost.findViewById(R.id.time);
+		String time=status.editedAt==null
+				? UiUtils.formatRelativeTimestamp(getContext(), status.createdAt)
+				: getString(R.string.edited_timestamp, UiUtils.formatRelativeTimestamp(getContext(), status.editedAt));
+		if(separator!=null)
+			separator.setVisibility(time==null ? View.GONE : View.VISIBLE);
+		if(timeView!=null){
+			timeView.setVisibility(time==null ? View.GONE : View.VISIBLE);
+			if(time!=null)
+				timeView.setText(time);
+		}
+		if(username!=null)
+			username.setText(status.account.getDisplayUsername());
+
+		TextView replyToSpoiler=root.findViewById(R.id.reply_to_spoiler);
+		if(replyToSpoiler!=null){
+			if(status.hasSpoiler()){
+				replyToSpoiler.setVisibility(View.VISIBLE);
+				replyToSpoiler.setText(status.spoilerText);
+				LayerDrawable spoilerBg=(LayerDrawable) replyToSpoiler.getBackground().mutate();
+				spoilerBg.setDrawableByLayerId(R.id.left_drawable, new SpoilerStripesDrawable(false));
+				spoilerBg.setDrawableByLayerId(R.id.right_drawable, new SpoilerStripesDrawable(false));
+				replyToSpoiler.setBackground(spoilerBg);
+				replyToSpoiler.setClipToOutline(true);
+				replyToSpoiler.setOutlineProvider(OutlineProviders.roundedRect(8));
+			}else{
+				replyToSpoiler.setVisibility(View.GONE);
+			}
+		}
+
+		LinkedTextView textView=originalPost.findViewById(R.id.text);
+		if(textView!=null){
+			SpannableStringBuilder content=HtmlParser.parse(status.content, status.emojis, status.mentions, status.tags, accountID);
+			if(content.length()>0){
+				textView.setText(content);
+				UiUtils.loadCustomEmojiInTextView(textView);
+			}else{
+				View textContainer=originalPost.findViewById(R.id.display_item_text);
+				if(textContainer!=null)
+					textContainer.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, V.dp(16)));
+			}
+		}
+	}
+
+	private void setupQuotedPreview(Status status, InputMethodManager imm, Bundle savedInstanceState){
+		quotedPostWrap.setVisibility(View.VISIBLE);
+		quotePostRemove.setVisibility(View.VISIBLE);
+
+		View buttons=quotedPostContent.findViewById(R.id.buttons);
+		if(buttons!=null)
+			buttons.setVisibility(View.GONE);
+
+		ImageView avatar=quotedPostContent.findViewById(R.id.avatar);
+		if(avatar!=null){
+			ViewImageLoader.load(avatar, null, new UrlImageLoaderRequest(status.account.avatar));
+			ViewOutlineProvider outline=OutlineProviders.roundedRect(12);
+			avatar.setOutlineProvider(outline);
+			avatar.setClipToOutline(true);
+			View.OnClickListener openProfile=v->{
+				Bundle args=new Bundle();
+				args.putString("account", accountID);
+				args.putParcelable("profileAccount", Parcels.wrap(status.account));
+				imm.hideSoftInputFromWindow(quotedPostWrap.getWindowToken(), 0);
+				Nav.go(getActivity(), ProfileFragment.class, args);
+			};
+			avatar.setOnClickListener(openProfile);
+			quotedPostContent.setOnClickListener(v->{
+				Bundle args=new Bundle();
+				args.putString("account", accountID);
+				args.putParcelable("status", Parcels.wrap(status));
+				imm.hideSoftInputFromWindow(quotedPostWrap.getWindowToken(), 0);
+				Nav.go(getActivity(), ThreadFragment.class, args);
+			});
+		}
+
+		ImageView more=quotedPostContent.findViewById(R.id.more);
+		if(more!=null)
+			more.setVisibility(View.GONE);
+
+		TextView name=quotedPostContent.findViewById(R.id.name);
+		if(name!=null){
+			name.setText(HtmlParser.parseCustomEmoji(status.account.getDisplayName(), status.account.emojis));
+			UiUtils.loadCustomEmojiInTextView(name);
+		}
+
+		TextView username=quotedPostContent.findViewById(R.id.username);
+		TextView separator=quotedPostContent.findViewById(R.id.separator);
+		TextView timeView=quotedPostContent.findViewById(R.id.time);
+		String time=status.editedAt==null
+				? UiUtils.formatRelativeTimestamp(getContext(), status.createdAt)
+				: getString(R.string.edited_timestamp, UiUtils.formatRelativeTimestamp(getContext(), status.editedAt));
+		if(separator!=null)
+			separator.setVisibility(time==null ? View.GONE : View.VISIBLE);
+		if(timeView!=null){
+			timeView.setVisibility(time==null ? View.GONE : View.VISIBLE);
+			if(time!=null)
+				timeView.setText(time);
+		}
+		if(username!=null)
+			username.setText(status.account.getDisplayUsername());
+
+		TextView extra=quotedPostContent.findViewById(R.id.extra_text);
+		if(extra!=null)
+			UiUtils.setExtraTextInfo(getContext(), extra, true, false, status.localOnly || status.visibility==StatusPrivacy.LOCAL, status.account);
+
+		if(status.hasSpoiler()){
+			quotedPostSpoiler.setVisibility(View.VISIBLE);
+			quotedPostSpoiler.setText(status.spoilerText);
+			LayerDrawable spoilerBg=(LayerDrawable) quotedPostSpoiler.getBackground().mutate();
+			spoilerBg.setDrawableByLayerId(R.id.left_drawable, new SpoilerStripesDrawable(false));
+			spoilerBg.setDrawableByLayerId(R.id.right_drawable, new SpoilerStripesDrawable(false));
+			quotedPostSpoiler.setBackground(spoilerBg);
+			quotedPostSpoiler.setClipToOutline(true);
+			quotedPostSpoiler.setOutlineProvider(OutlineProviders.roundedRect(8));
+		}else{
+			quotedPostSpoiler.setVisibility(View.GONE);
+		}
+
+		if(quotedPostText!=null){
+			SpannableStringBuilder content=HtmlParser.parse(status.content, status.emojis, status.mentions, status.tags, accountID);
+			if(content.length()>0){
+				quotedPostText.setVisibility(View.VISIBLE);
+				quotedPostText.setText(content);
+				UiUtils.loadCustomEmojiInTextView(quotedPostText);
+			}else{
+				quotedPostText.setVisibility(View.GONE);
+				quotedPostText.setText(null);
+			}
+		}
+
+		if(savedInstanceState==null && status.visibility==StatusPrivacy.UNLISTED && !GlobalUserPreferences.isQuoteAlertSeen("unlisted")){
+			quotedPostWrap.postDelayed(()->{
+				new M3AlertDialogBuilder(getActivity())
+						.setTitle(R.string.unlisted_quote_alert_title)
+						.setMessage(R.string.unlisted_quote_alert)
+						.setPositiveButton(R.string.ok, null)
+						.setNegativeButton(R.string.dont_remind_again, (dlg, which)->GlobalUserPreferences.setQuoteAlertSeen("unlisted"))
+						.show();
+			}, 200);
+		}
+	}
+
+	private void removeQuotedPreview(boolean resetHint){
+		if(quotedPostWrap!=null)
+			quotedPostWrap.setVisibility(View.GONE);
+		if(quotePostRemove!=null)
+			quotePostRemove.setVisibility(View.GONE);
+		if(quotedPostText!=null){
+			quotedPostText.setText(null);
+			quotedPostText.setVisibility(View.GONE);
+		}
+		if(quotedPostSpoiler!=null)
+			quotedPostSpoiler.setVisibility(View.GONE);
+		if(resetHint && replyTo==null)
+			mainEditText.setHint(R.string.compose_hint);
+		updateVisibilityIcon();
+	}
+
+	private void removeQuotedStatus(){
+		quotedStatus=null;
+		removeQuotedPreview(true);
+		updateMediaPollStates();
+	}
+
 	public void updateMediaPollStates(){
 		pollBtn.setSelected(pollViewController.isShown());
-		mediaBtn.setEnabled(!pollViewController.isShown() && mediaViewController.canAddMoreAttachments());
-		pollBtn.setEnabled(mediaViewController.isEmpty());
+		mediaBtn.setEnabled(!pollViewController.isShown() && mediaViewController.canAddMoreAttachments() && quotedStatus==null);
+		pollBtn.setEnabled(mediaViewController.isEmpty() && quotedStatus==null);
 	}
 
 	private void togglePoll(){
@@ -1641,7 +1852,13 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 
 	private void updateHeaders() {
 		UiUtils.setExtraTextInfo(getContext(), selfExtraText, false, false, localOnly, null);
-		if (replyTo != null) UiUtils.setExtraTextInfo(getContext(), extraText, true, false, replyTo.localOnly || replyTo.visibility==StatusPrivacy.LOCAL, replyTo.account);
+		if (replyTo != null){
+			UiUtils.setExtraTextInfo(getContext(), extraText, true, false, replyTo.localOnly || replyTo.visibility==StatusPrivacy.LOCAL, replyTo.account);
+		}else if(quotedStatus!=null){
+			TextView quotedExtra=quotedPostContent.findViewById(R.id.extra_text);
+			if(quotedExtra!=null)
+				UiUtils.setExtraTextInfo(getContext(), quotedExtra, true, false, quotedStatus.localOnly || quotedStatus.visibility==StatusPrivacy.LOCAL, quotedStatus.account);
+		}
 	}
 
 	private void buildVisibilityPopup(View v){
@@ -1691,11 +1908,18 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 				}else{
 					item.setChecked(true);
 				}
+				if(statusVisibility==StatusPrivacy.PRIVATE || statusVisibility==StatusPrivacy.DIRECT){
+					statusQuotePolicy=StatusQuotePolicy.NOBODY;
+				}else{
+					statusQuotePolicy=StatusQuotePolicy.PUBLIC;
+				}
 				updateVisibilityIcon();
 				updateHeaders();
 				return true;
 			}
 		});
+		v.setOnClickListener(this::onVisibilityClick);
+		v.setOnTouchListener(visibilityPopup.getDragToOpenListener());
 	}
 
 	@SuppressLint("ClickableViewAccessibility")
@@ -1727,22 +1951,43 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 	}
 
 	private void onVisibilityClick(View v){
-		PopupMenu menu=new PopupMenu(getActivity(), v);
-		menu.inflate(R.menu.compose_visibility);
-		menu.setOnMenuItemClickListener(item->{
-			int id=item.getItemId();
-			if(id==R.id.vis_public){
-				statusVisibility=StatusPrivacy.PUBLIC;
-			}else if(id==R.id.vis_followers){
-				statusVisibility=StatusPrivacy.PRIVATE;
-			}else if(id==R.id.vis_private){
-				statusVisibility=StatusPrivacy.DIRECT;
-			}
-			item.setChecked(true);
-			updateVisibilityIcon();
-			return true;
-		});
-		menu.show();
+		if(instance!=null && instance.supportsQuotePostAuthoring()){
+			StatusPrivacy maxVisibility=quotedStatus==null ? StatusPrivacy.PUBLIC : quotedStatus.visibility;
+			ComposerVisibilitySheet sheet=new ComposerVisibilitySheet(
+					getActivity(),
+					statusVisibility,
+					statusQuotePolicy,
+					true,
+					quotedStatus!=null,
+					maxVisibility,
+					accountID,
+					(sheetRef, visibility, policy)->{
+						boolean changed=false;
+						if(statusVisibility!=visibility){
+							statusVisibility=visibility;
+							changed=true;
+						}
+						if(statusQuotePolicy!=policy){
+							statusQuotePolicy=policy;
+							changed=true;
+						}
+						if(statusVisibility==StatusPrivacy.PRIVATE || statusVisibility==StatusPrivacy.DIRECT){
+							statusQuotePolicy=StatusQuotePolicy.NOBODY;
+						}
+						if(changed){
+							updateVisibilityIcon();
+							updateHeaders();
+						}
+						if(quotedStatus!=null && visibility==StatusPrivacy.DIRECT){
+							mainEditText.append("\n\n"+quotedStatus.url);
+							removeQuotedStatus();
+						}
+						return true;
+					});
+			sheet.show();
+		}else if(visibilityPopup!=null){
+			visibilityPopup.show();
+		}
 	}
 
 	private void loadDefaultStatusVisibility(Bundle savedInstanceState) {
@@ -1768,13 +2013,31 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		if(statusVisibility==null){ // TODO find out why this happens
 			statusVisibility=StatusPrivacy.PUBLIC;
 		}
-		visibilityBtn.setText(switch(statusVisibility){
-			case PUBLIC -> R.string.visibility_public;
-			case UNLISTED -> R.string.sk_visibility_unlisted;
-			case PRIVATE -> R.string.visibility_followers_only;
-			case DIRECT -> R.string.visibility_private;
-			case LOCAL -> R.string.sk_local_only;
-		});
+		int textRes;
+		if(instance!=null && instance.supportsQuotePostAuthoring() && (statusVisibility==StatusPrivacy.PUBLIC || statusVisibility==StatusPrivacy.UNLISTED)){
+			textRes=switch(statusVisibility){
+				case PUBLIC -> switch(statusQuotePolicy){
+					case PUBLIC -> R.string.compose_visibility_public_anyone;
+					case FOLLOWERS -> R.string.compose_visibility_public_limited;
+					case NOBODY -> R.string.compose_visibility_public_disabled;
+				};
+				case UNLISTED -> switch(statusQuotePolicy){
+					case PUBLIC -> R.string.compose_visibility_unlisted_anyone;
+					case FOLLOWERS -> R.string.compose_visibility_unlisted_limited;
+					case NOBODY -> R.string.compose_visibility_unlisted_disabled;
+				};
+				default -> R.string.visibility_public;
+			};
+		}else{
+			textRes=switch(statusVisibility){
+				case PUBLIC -> R.string.visibility_public;
+				case UNLISTED -> R.string.sk_visibility_unlisted;
+				case PRIVATE -> R.string.visibility_followers_only;
+				case DIRECT -> R.string.visibility_private;
+				case LOCAL -> R.string.sk_local_only;
+			};
+		}
+		visibilityBtn.setText(textRes);
 		Drawable icon=getResources().getDrawable(switch(statusVisibility){
 			case PUBLIC -> R.drawable.ic_fluent_planet_16_regular;
 			case UNLISTED -> R.drawable.ic_fluent_lock_open_16_regular;

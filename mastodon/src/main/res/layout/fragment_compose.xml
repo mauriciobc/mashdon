@@ -44,7 +44,6 @@
 					android:layout_width="match_parent"
 					android:layout_height="1dp"
 					android:background="?colorM3OutlineVariant"/>
-
 			</LinearLayout>
 			
 			<LinearLayout
@@ -363,6 +362,59 @@
 						android:clipToPadding="false"
 						android:paddingHorizontal="16dp"/>
 				</org.joinmastodon.android.ui.views.HorizontalScrollViewThatRespectsMatchParent>
+
+				<FrameLayout
+					android:id="@+id/quoted_post_wrap"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:layout_marginHorizontal="16dp"
+					android:layout_marginBottom="16dp"
+					android:visibility="gone"
+					android:background="@drawable/bg_inline_status">
+
+					<LinearLayout
+						android:id="@+id/quoted_post_content"
+						android:layout_width="match_parent"
+						android:layout_height="wrap_content"
+						android:orientation="vertical"
+						android:padding="12dp">
+
+						<include layout="@layout/display_item_header" />
+
+						<TextView
+							android:id="@+id/quoted_post_spoiler"
+							android:layout_width="match_parent"
+							android:layout_height="wrap_content"
+							android:layout_marginTop="8dp"
+							android:background="@drawable/bg_cw_edit"
+							android:paddingVertical="10dp"
+							android:paddingHorizontal="16dp"
+							android:textAppearance="@style/m3_body_medium"
+							android:textColor="?colorM3OnSecondaryContainer"
+							android:visibility="gone"/>
+
+						<TextView
+							android:id="@+id/quoted_post_text"
+							android:layout_width="match_parent"
+							android:layout_height="wrap_content"
+							android:layout_marginTop="8dp"
+							android:textAppearance="@style/m3_body_medium"
+							android:textColor="?colorM3OnSurface"/>
+
+					</LinearLayout>
+
+					<ImageButton
+						android:id="@+id/quote_post_remove"
+						android:layout_width="48dp"
+						android:layout_height="48dp"
+						android:layout_gravity="top|end"
+						android:layout_margin="8dp"
+						android:background="@drawable/bg_quote_post_remove"
+						android:src="@drawable/ic_fluent_dismiss_24_regular"
+						android:tint="?colorM3OnSurfaceInverse"
+						android:contentDescription="@string/cancel_quote"/>
+
+				</FrameLayout>
 
 				<Button
 					style="@style/Widget.Mastodon.M3.Button.Tonal.Icon"

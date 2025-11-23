@@ -11,6 +11,7 @@ import androidx.annotation.StringRes;
 
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.fragments.CustomLocalTimelineFragment;
+import org.joinmastodon.android.fragments.AlgorithmicTimelineFragment;
 import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.fragments.BookmarkedStatusListFragment;
@@ -151,6 +152,7 @@ public class TimelineDefinition {
 			case BOOKMARKS -> ctx.getString(R.string.bookmarks);
 			case FAVORITES -> ctx.getString(R.string.your_favorites);
             case CUSTOM_LOCAL_TIMELINE -> domain;
+            case ALGORITHMIC -> ctx.getString(R.string.sk_timeline_algorithmic);
         };
     }
 
@@ -166,6 +168,7 @@ public class TimelineDefinition {
             case BUBBLE -> Icon.BUBBLE;
 			case BOOKMARKS -> Icon.BOOKMARKS;
 			case FAVORITES -> Icon.FAVORITES;
+            case ALGORITHMIC -> Icon.ALGORITHMIC;
         };
     }
 
@@ -181,6 +184,7 @@ public class TimelineDefinition {
             case CUSTOM_LOCAL_TIMELINE -> new CustomLocalTimelineFragment();
 			case BOOKMARKS -> new BookmarkedStatusListFragment();
 			case FAVORITES -> new FavoritedStatusListFragment();
+            case ALGORITHMIC -> new AlgorithmicTimelineFragment();
         };
     }
 
@@ -263,7 +267,8 @@ public class TimelineDefinition {
 
 		// not really timelines, but some people want it, so,,
 		BOOKMARKS,
-		FAVORITES
+		FAVORITES,
+		ALGORITHMIC
 	}
 
     public enum Icon {
@@ -348,7 +353,8 @@ public class TimelineDefinition {
         CUSTOM_LOCAL_TIMELINE(R.drawable.ic_fluent_people_community_24_regular, R.string.sk_timeline_local, true),
         BUBBLE(R.drawable.ic_fluent_circle_24_regular, R.string.sk_timeline_bubble, true),
 		BOOKMARKS(R.drawable.ic_fluent_bookmark_multiple_24_regular, R.string.bookmarks, true),
-		FAVORITES(R.drawable.ic_fluent_star_24_regular, R.string.your_favorites, true);
+		FAVORITES(R.drawable.ic_fluent_star_24_regular, R.string.your_favorites, true),
+        ALGORITHMIC(R.drawable.ic_fluent_receipt_sparkles_24_regular, R.string.sk_timeline_algorithmic, true);
 
         public final int iconRes, nameRes;
         public final boolean hidden;
@@ -370,6 +376,7 @@ public class TimelineDefinition {
     public static final TimelineDefinition POSTS_TIMELINE = new TimelineDefinition(TimelineType.POST_NOTIFICATIONS);
 	public static final TimelineDefinition BOOKMARKS_TIMELINE = new TimelineDefinition(TimelineType.BOOKMARKS);
 	public static final TimelineDefinition FAVORITES_TIMELINE = new TimelineDefinition(TimelineType.FAVORITES);
+    public static final TimelineDefinition ALGORITHMIC_TIMELINE = new TimelineDefinition(TimelineType.ALGORITHMIC);
     public static final TimelineDefinition BUBBLE_TIMELINE = new TimelineDefinition(TimelineType.BUBBLE) {
         @Override
         public boolean isCompatible(AccountSession session) {
@@ -416,6 +423,7 @@ public class TimelineDefinition {
             POSTS_TIMELINE,
             BUBBLE_TIMELINE,
 			BOOKMARKS_TIMELINE,
-			FAVORITES_TIMELINE
+			FAVORITES_TIMELINE,
+            ALGORITHMIC_TIMELINE
     );
 }

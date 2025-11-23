@@ -25,7 +25,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
-
 import org.joinmastodon.android.GlobalUserPreferences;
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.api.session.AccountSession;
@@ -33,6 +32,7 @@ import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.fragments.BaseStatusListFragment;
 import org.joinmastodon.android.fragments.ComposeFragment;
 import org.joinmastodon.android.model.Instance;
+import org.joinmastodon.android.model.QuoteApproval;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.model.StatusPrivacy;
 import org.joinmastodon.android.ui.M3AlertDialogBuilder;
@@ -310,24 +310,9 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 				);
 			});
 
-			menu.findViewById(R.id.quote).setOnClickListener(c->{
-				dialog.dismiss();
-				UiUtils.opacityIn(v);
-				Bundle args=new Bundle();
-				args.putString("account", item.accountID);
-				Instance instance=AccountSessionManager.get(item.accountID).getInstance().get();
-				if(instance.isAkkoma() || instance.isIceshrimp()){
-					args.putParcelable("quote", Parcels.wrap(item.status));
-				}else{
-					StringBuilder prefilledText = new StringBuilder().append("\n\n");
-					String ownID = AccountSessionManager.getInstance().getAccount(item.accountID).self.id;
-					if (!item.status.account.id.equals(ownID)) prefilledText.append('@').append(item.status.account.acct).append(' ');
-					prefilledText.append(item.status.url);
-					args.putString("prefilledText", prefilledText.toString());
-					args.putInt("selectionStart", 0);
-				}
-				Nav.go(item.parentFragment.getActivity(), ComposeFragment.class, args);
-			});
+			Instance instance=session.getInstance().orElse(null);
+			TextView quoteOption=menu.findViewById(R.id.quote);
+			configureQuoteOption(quoteOption, dialog, v, instance);
 
 			dialog.show();
 			return true;
@@ -418,6 +403,93 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			if(item.status.preview) return false;
 			UiUtils.copyText(v, item.status.url);
 			return true;
+		}
+
+		private void configureQuoteOption(TextView quoteView, Dialog dialog, View anchorView, Instance instance){
+			if(instance!=null && instance.supportsQuotePostAuthoring()){
+				configureOfficialQuoteOption(quoteView, dialog, anchorView);
+			}else if(instance!=null && (instance.isAkkoma() || instance.isIceshrimp())){
+				configureLegacyQuoteOption(quoteView, dialog, anchorView);
+			}else{
+				configureFallbackQuoteOption(quoteView, dialog, anchorView);
+			}
+		}
+
+		private void configureOfficialQuoteOption(TextView quoteView, Dialog dialog, View anchorView){
+			QuoteApproval approval=item.status.quoteApproval;
+			QuoteApproval.CurrentUserPolicy policy=approval!=null ? approval.currentUser : QuoteApproval.CurrentUserPolicy.UNKNOWN;
+			if(approval==null || policy==QuoteApproval.CurrentUserPolicy.UNKNOWN || policy==QuoteApproval.CurrentUserPolicy.DENIED){
+				int message=R.string.cannot_quote_post;
+				if(approval!=null && approval.automatic!=null && approval.automatic.contains(QuoteApproval.Policy.FOLLOWERS))
+					message=R.string.cannot_quote_post_followers_only;
+				disableQuoteOption(quoteView, message);
+			}else{
+				boolean manual=policy==QuoteApproval.CurrentUserPolicy.MANUAL;
+				enableQuoteOption(quoteView, manual ? R.string.create_quote_manual_approval : R.string.create_quote, ()->{
+					dialog.dismiss();
+					UiUtils.opacityIn(anchorView);
+					Bundle args=new Bundle();
+					args.putString("account", item.accountID);
+					args.putParcelable("quote", Parcels.wrap(item.status));
+					Nav.go(item.parentFragment.getActivity(), ComposeFragment.class, args);
+				});
+				if(manual){
+					quoteView.setContentDescription(quoteView.getContext().getString(R.string.create_quote_manual_approval_subtitle));
+				}else{
+					quoteView.setContentDescription(quoteView.getContext().getString(R.string.create_quote));
+				}
+			}
+		}
+
+		private void configureLegacyQuoteOption(TextView quoteView, Dialog dialog, View anchorView){
+			enableQuoteOption(quoteView, R.string.create_quote, ()->{
+				dialog.dismiss();
+				UiUtils.opacityIn(anchorView);
+				Bundle args=new Bundle();
+				args.putString("account", item.accountID);
+				args.putParcelable("quote", Parcels.wrap(item.status));
+				Nav.go(item.parentFragment.getActivity(), ComposeFragment.class, args);
+			});
+		}
+
+		private void configureFallbackQuoteOption(TextView quoteView, Dialog dialog, View anchorView){
+			enableQuoteOption(quoteView, R.string.create_quote, ()->{
+				dialog.dismiss();
+				UiUtils.opacityIn(anchorView);
+				Bundle args=new Bundle();
+				args.putString("account", item.accountID);
+				StringBuilder prefilledText=new StringBuilder().append("\n\n");
+				String ownID=AccountSessionManager.getInstance().getAccount(item.accountID).self.id;
+				if(!item.status.account.id.equals(ownID))
+					prefilledText.append('@').append(item.status.account.acct).append(' ');
+				prefilledText.append(item.status.url);
+				args.putString("prefilledText", prefilledText.toString());
+				args.putInt("selectionStart", 0);
+				Nav.go(item.parentFragment.getActivity(), ComposeFragment.class, args);
+			});
+		}
+
+		private void enableQuoteOption(TextView quoteView, int textRes, Runnable action){
+			quoteView.setAlpha(1f);
+			quoteView.setEnabled(true);
+			quoteView.setText(textRes);
+			quoteView.setContentDescription(quoteView.getContext().getString(textRes));
+			quoteView.setOnClickListener(v->action.run());
+		}
+
+		private void disableQuoteOption(TextView quoteView, int messageRes){
+			quoteView.setAlpha(0.5f);
+			quoteView.setEnabled(false);
+			quoteView.setClickable(false);
+			quoteView.setFocusable(false);
+			quoteView.setText(R.string.create_quote);
+			String baseDescription=quoteView.getContext().getString(R.string.create_quote);
+			String reason=quoteView.getContext().getString(messageRes);
+			quoteView.setContentDescription(baseDescription+". "+reason);
+			if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.O){
+				quoteView.setTooltipText(reason);
+			}
+			quoteView.setOnClickListener(null);
 		}
 
 		private int descriptionForId(int id){

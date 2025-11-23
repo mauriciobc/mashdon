@@ -208,6 +208,10 @@ public class Instance extends BaseModel{
 		}
 	}
 
+	public boolean supportsQuotePostAuthoring(){
+		return checkVersion(4, 2, 0);
+	}
+
 	public enum Feature {
 		BUBBLE_TIMELINE,
 		MACHINE_TRANSLATION

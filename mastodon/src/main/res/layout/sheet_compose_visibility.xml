@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<org.joinmastodon.android.ui.views.CustomScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+	xmlns:tools="http://schemas.android.com/tools"
+	xmlns:app="http://schemas.android.com/apk/res-auto"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:background="@drawable/bg_bottom_sheet"
+	android:elevation="1dp"
+	android:outlineProvider="background">
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="wrap_content"
+		android:orientation="vertical"
+		android:paddingHorizontal="16dp">
+
+		<View
+			android:id="@+id/handle"
+			android:layout_width="match_parent"
+			android:layout_height="36dp"
+			android:background="@drawable/bg_bottom_sheet_handle" />
+
+		<TextView
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="24dp"
+			android:text="@string/compose_visibility_title"
+			android:textAppearance="@style/m3_headline_small"
+			android:textColor="?colorM3OnSurface" />
+
+		<TextView
+			android:id="@+id/subtitle"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="16dp"
+			android:textAppearance="@style/m3_body_medium"
+			android:textColor="?colorM3OnSurfaceVariant"
+			tools:text="@string/compose_visibility_explanation" />
+
+		<org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+			android:id="@+id/visibility_spinner_wrap"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="16dp"
+			android:paddingTop="4dp"
+			android:paddingBottom="12dp"
+			android:foreground="@drawable/bg_m3_outlined_text_field"
+			android:hint="@string/compose_visibility"
+			app:labelTextColor="@color/m3_outlined_text_field_label">
+
+			<Spinner
+				android:id="@+id/visibility_spinner"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:dropDownWidth="match_parent"
+				android:elevation="0dp" />
+
+		</org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+
+		<org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+			android:id="@+id/quote_policy_spinner_wrap"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_marginTop="16dp"
+			android:paddingTop="4dp"
+			android:paddingBottom="12dp"
+			android:foreground="@drawable/bg_m3_outlined_text_field"
+			android:hint="@string/compose_quote_policy"
+			app:labelTextColor="@color/m3_outlined_text_field_label">
+
+			<Spinner
+				android:id="@+id/quote_policy_spinner"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginTop="8dp"
+				android:dropDownWidth="match_parent"
+				android:elevation="0dp" />
+
+		</org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+
+		<include
+			android:id="@+id/banner"
+			layout="@layout/item_settings_banner"
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:layout_margin="0dp" />
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="88dp"
+			android:gravity="center_vertical|end"
+			android:orientation="horizontal"
+			android:paddingHorizontal="8dp">
+
+			<Button
+				android:id="@+id/cancel"
+				style="@style/Widget.Mastodon.M3.Button.Text"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minWidth="0dp"
+				android:paddingHorizontal="16dp"
+				android:text="@string/cancel" />
+
+			<Button
+				android:id="@+id/save"
+				style="@style/Widget.Mastodon.M3.Button.Text"
+				android:layout_width="wrap_content"
+				android:layout_height="wrap_content"
+				android:minWidth="0dp"
+				android:paddingHorizontal="16dp"
+				android:text="@string/save" />
+
+		</LinearLayout>
+
+	</LinearLayout>
+</org.joinmastodon.android.ui.views.CustomScrollView>
+

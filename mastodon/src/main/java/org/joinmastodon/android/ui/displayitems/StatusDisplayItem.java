@@ -37,6 +37,7 @@ import org.joinmastodon.android.model.FilterResult;
 import org.joinmastodon.android.model.LegacyFilter;
 import org.joinmastodon.android.model.Notification;
 import org.joinmastodon.android.model.Poll;
+import org.joinmastodon.android.model.Quote;
 import org.joinmastodon.android.model.Relationship;
 import org.joinmastodon.android.model.ScheduledStatus;
 import org.joinmastodon.android.model.SearchResults;
@@ -156,6 +157,8 @@ public abstract class StatusDisplayItem{
 			case NOTIFICATION_HEADER -> new NotificationHeaderStatusDisplayItem.Holder(activity, parent);
 			case ERROR_ITEM -> new ErrorStatusDisplayItem.Holder(activity, parent);
 			case DUMMY -> new DummyStatusDisplayItem.Holder(activity);
+			case QUOTE_ERROR -> new QuoteErrorStatusDisplayItem.Holder(activity, parent);
+			case NESTED_QUOTE -> new NestedQuoteStatusDisplayItem.Holder(activity, parent);
 		};
 	}
 
@@ -340,10 +343,49 @@ public abstract class StatusDisplayItem{
 				contentItems.add(new LinkCardStatusDisplayItem(parentID, fragment, statusForContent, (flags&FLAG_NO_MEDIA_PREVIEW)==0));
 			}
 			if(statusForContent.quote!=null && (flags & FLAG_INSET)==0){
-				if(!statusForContent.mediaAttachments.isEmpty() && statusForContent.poll==null) // add spacing if immediately preceded by attachment
-					contentItems.add(new DummyStatusDisplayItem(parentID, fragment));
-				contentItems.addAll(buildItems(fragment, statusForContent.quote, accountID, parentObject, knownAccounts, filterContext, FLAG_NO_FOOTER|FLAG_INSET|FLAG_NO_EMOJI_REACTIONS|FLAG_IS_FOR_QUOTE));
-			} else if((flags & FLAG_INSET)==0 && statusForContent.mediaAttachments.isEmpty() && statusForContent.account!=null){
+				Quote quote=statusForContent.quote;
+				boolean added=false;
+				if(quote.state==Quote.State.ACCEPTED){
+					if(quote.quotedStatus!=null){
+						Status quotedStatus=quote.quotedStatus;
+						if(quote.filterRevealed)
+							quotedStatus.filterRevealed=true;
+						if(quote.spoilerRevealed)
+							quotedStatus.spoilerRevealed=true;
+						if(quote.sensitiveRevealed)
+							quotedStatus.sensitiveRevealed=true;
+						if(quote.textExpanded)
+							quotedStatus.textExpanded=true;
+						if(!statusForContent.mediaAttachments.isEmpty() && statusForContent.poll==null)
+							contentItems.add(new DummyStatusDisplayItem(parentID, fragment));
+						ArrayList<StatusDisplayItem> quoteItems=buildItems(fragment, quotedStatus, accountID, quotedStatus, knownAccounts, filterContext, FLAG_NO_FOOTER|FLAG_INSET|FLAG_NO_EMOJI_REACTIONS|FLAG_IS_FOR_QUOTE);
+						for(StatusDisplayItem quoteItem:quoteItems){
+							quoteItem.inset=true;
+							quoteItem.isForQuote=true;
+							quoteItem.status=quotedStatus;
+						}
+						contentItems.addAll(quoteItems);
+						added=true;
+					}else{
+						NestedQuoteStatusDisplayItem nestedQuote=new NestedQuoteStatusDisplayItem(parentID, fragment, quote, accountID);
+						nestedQuote.inset=true;
+						contentItems.add(nestedQuote);
+						added=true;
+					}
+				}else{
+					if((flags & FLAG_IS_FOR_QUOTE)!=0){
+						NestedQuoteStatusDisplayItem nestedQuote=new NestedQuoteStatusDisplayItem(parentID, fragment, quote, accountID);
+						nestedQuote.inset=true;
+						contentItems.add(nestedQuote);
+						added=true;
+					}else{
+						QuoteErrorStatusDisplayItem errorItem=new QuoteErrorStatusDisplayItem(parentID, fragment, quote);
+						errorItem.inset=true;
+						contentItems.add(errorItem);
+						added=true;
+					}
+				}
+			}else if((flags & FLAG_INSET)==0 && statusForContent.mediaAttachments.isEmpty() && statusForContent.account!=null){
 				tryAddNonOfficialQuote(statusForContent, fragment, accountID, filterContext);
 			}
 			if(contentItems!=items && statusForContent.spoilerRevealed){
@@ -444,8 +486,8 @@ public abstract class StatusDisplayItem{
 				if (results.statuses == null || results.statuses.isEmpty())
 					return;
 
-				Status quote=results.statuses.get(0);
-				new GetAccountRelationships(Collections.singletonList(quote.account.id))
+				Status quotedStatus=results.statuses.get(0);
+				new GetAccountRelationships(Collections.singletonList(quotedStatus.account.id))
 						.setCallback(new Callback<>(){
 							@Override
 							public void onSuccess(List<Relationship> relationships){
@@ -460,7 +502,11 @@ public abstract class StatusDisplayItem{
 									return;
 								}
 
-								status.quote=results.statuses.get(0);
+								Quote quoteObj=status.quote!=null ? status.quote : new Quote();
+								quoteObj.state=Quote.State.ACCEPTED;
+								quoteObj.quotedStatus=quotedStatus;
+								quoteObj.quotedStatusId=quotedStatus.id;
+								status.quote=quoteObj;
 								fragment.updateStatusWithQuote(status);
 							}
 
@@ -503,7 +549,9 @@ public abstract class StatusDisplayItem{
 		NOTIFICATION_HEADER,
 		ERROR_ITEM,
 		FILTER_SPOILER,
-		DUMMY
+		DUMMY,
+		QUOTE_ERROR,
+		NESTED_QUOTE
 	}
 
 	public static abstract class Holder<T extends StatusDisplayItem> extends BindableViewHolder<T> implements UsableRecyclerView.DisableableClickable{

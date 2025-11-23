@@ -3,8 +3,6 @@ package org.joinmastodon.android.model;
 import static org.joinmastodon.android.api.MastodonAPIController.gson;
 import static org.joinmastodon.android.api.MastodonAPIController.gsonWithoutDeserializer;
 
-import androidx.annotation.Nullable;
-
 import android.text.TextUtils;
 import android.util.Pair;
 
@@ -20,8 +18,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 
-import androidx.annotation.NonNull;
-
 import com.github.bottomSoftwareFoundation.bottom.Bottom;
 import com.github.bottomSoftwareFoundation.bottom.TranslationError;
 import com.google.gson.JsonDeserializationContext;
@@ -29,6 +25,8 @@ import com.google.gson.JsonDeserializer;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.annotations.SerializedName;
 
 import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
@@ -38,6 +36,9 @@ import org.joinmastodon.android.utils.StatusTextEncoder;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.regex.Pattern;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 @Parcel
 public class Status extends BaseModel implements DisplayItemsParent, Searchable{
@@ -67,6 +68,8 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 	public long reblogsCount;
 	public long favouritesCount;
 	public long repliesCount;
+	@SerializedName("quotes_count")
+	public long quotesCount;
 	public Instant editedAt;
 	public List<FilterResult> filtered;
 
@@ -88,7 +91,9 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 	public boolean bookmarked;
 	public boolean pinned;
 
-	public Status quote; // can be boolean in calckey
+	public Quote quote;
+	@SerializedName("quote_approval")
+	public QuoteApproval quoteApproval;
 
 	public List<EmojiReaction> reactions;
 	protected List<EmojiReaction> emojiReactions; // akkoma
@@ -130,8 +135,16 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 		if(filtered!=null)
 			for(FilterResult fr:filtered)
 				fr.postprocess();
-		if(quote!=null)
+		if(quote!=null){
 			quote.postprocess();
+			if(quote.quotedStatus!=null){
+				quote.filterRevealed=quote.quotedStatus.filterRevealed;
+				quote.spoilerRevealed=quote.quotedStatus.spoilerRevealed;
+				quote.sensitiveRevealed=quote.quotedStatus.sensitiveRevealed;
+				quote.textExpanded=quote.quotedStatus.textExpanded;
+				quote.textExpandable=quote.quotedStatus.textExpandable;
+			}
+		}
 
 		spoilerRevealed=!hasSpoiler();
 		if(!spoilerRevealed) sensitive=true;
@@ -160,6 +173,7 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 				", reblogsCount="+reblogsCount+
 				", favouritesCount="+favouritesCount+
 				", repliesCount="+repliesCount+
+				", quotesCount="+quotesCount+
 				", editedAt="+editedAt+
 				", url='"+url+'\''+
 				", inReplyToId='"+inReplyToId+'\''+
@@ -170,6 +184,8 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 				", language='"+language+'\''+
 				", text='"+text+'\''+
 				", filtered="+filtered+
+				", quote="+quote+
+				", quoteApproval="+quoteApproval+
 				", favourited="+favourited+
 				", reblogged="+reblogged+
 				", muted="+muted+
@@ -301,15 +317,36 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 		public Status deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) throws JsonParseException {
 			JsonObject obj=json.getAsJsonObject();
 
-			Status quote=null;
-			if (obj.has("quote") && obj.get("quote").isJsonObject()) {
-				quote=gson.fromJson(obj.get("quote"), Status.class);
-
-				if (quote.account == null) {
-					quote=null;
+			Quote quote=null;
+			if(obj.has("quote")){
+				JsonElement quoteEl=obj.get("quote");
+				if(quoteEl!=null && !quoteEl.isJsonNull()){
+					if(quoteEl.isJsonObject()){
+						JsonObject quoteObj=quoteEl.getAsJsonObject();
+						boolean looksLikeQuoteModel=quoteObj.has("state") || quoteObj.has("quoted_status") || quoteObj.has("quoted_status_id");
+						if(looksLikeQuoteModel){
+							quote=gson.fromJson(quoteObj, Quote.class);
+						}else{
+							Status quotedStatus=gson.fromJson(quoteObj, Status.class);
+							if(quotedStatus.account!=null){
+								quote=new Quote();
+								quote.state=Quote.State.ACCEPTED;
+								quote.quotedStatus=quotedStatus;
+								quote.quotedStatusId=quotedStatus.id;
+							}
+						}
+						if(quote!=null)
+							quote.rawJson=quoteObj;
+					}else if(quoteEl.isJsonPrimitive()){
+						JsonPrimitive primitive=quoteEl.getAsJsonPrimitive();
+						if(primitive.isBoolean() && primitive.getAsBoolean()){
+							quote=new Quote();
+							quote.state=Quote.State.ACCEPTED;
+						}
+					}
 				}
+				obj.remove("quote");
 			}
-			obj.remove("quote");
 
 			Status reblog=null;
 			if (obj.has("reblog"))
@@ -319,6 +356,10 @@ public class Status extends BaseModel implements DisplayItemsParent, Searchable{
 			Status status=gsonWithoutDeserializer.fromJson(json, Status.class);
 			status.quote=quote;
 			status.reblog=reblog;
+
+			if(status.quote!=null && status.quote.quotedStatus!=null && status.quote.quotedStatus.account==null){
+				status.quote.quotedStatus=null;
+			}
 
 			return status;
 		}

@@ -83,6 +83,8 @@ public class GlobalUserPreferences{
 	public static boolean removeTrackingParams;
 	public static boolean enhanceTextSize;
 
+	private static final String QUOTE_ALERT_PREFIX="quote_alert_seen_";
+
 	public static SharedPreferences getPrefs(){
 		return MastodonApp.context.getSharedPreferences("global", Context.MODE_PRIVATE);
 	}
@@ -241,6 +243,14 @@ public class GlobalUserPreferences{
 				.putBoolean("enhanceTextSize", enhanceTextSize)
 
 				.apply();
+	}
+
+	public static boolean isQuoteAlertSeen(String key){
+		return getPrefs().getBoolean(QUOTE_ALERT_PREFIX+key, false);
+	}
+
+	public static void setQuoteAlertSeen(String key){
+		getPrefs().edit().putBoolean(QUOTE_ALERT_PREFIX+key, true).apply();
 	}
 
 	public static boolean isOptedOutOfPreReplySheet(PreReplySheetType type, Account account, String accountID){

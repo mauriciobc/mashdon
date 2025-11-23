@@ -69,6 +69,10 @@ public class GenericListItemsAdapter<T> extends UsableRecyclerView.Adapter<ListI
 		return items.get(position).getItemViewType();
 	}
 
+	public ListItem<T> getItem(int position){
+		return items.get(position);
+	}
+
 	@Override
 	public int getImageCountForItem(int position){
 		ListItem<?> item=items.get(position);
