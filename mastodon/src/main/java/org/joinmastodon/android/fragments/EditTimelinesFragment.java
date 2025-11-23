@@ -60,6 +60,7 @@ import java.util.function.Consumer;
 
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
+import me.grishka.appkit.Nav;
 import me.grishka.appkit.utils.BindableViewHolder;
 import me.grishka.appkit.utils.V;
 import me.grishka.appkit.views.UsableRecyclerView;
@@ -143,6 +144,12 @@ public class EditTimelinesFragment extends MastodonRecyclerFragment<TimelineDefi
 			optionsMenu.performIdentifierAction(R.id.menu_add_timeline, 0);
 			return true;
 		}
+		if (item.getItemId() == R.id.menu_feed_chef) {
+			Bundle args = new Bundle();
+			args.putString("account", accountID);
+			Nav.go(getActivity(), FeedChefListFragment.class, args);
+			return true;
+		}
 		if (item.getItemId() == R.id.menu_add_local_timelines) {
             addNewLocalTimeline();
             return true;
@@ -215,6 +222,9 @@ public class EditTimelinesFragment extends MastodonRecyclerFragment<TimelineDefi
 
 		MenuItem addLocalTimelines = menu.add(0, R.id.menu_add_local_timelines, NONE, R.string.local_timeline);
         addLocalTimelines.setIcon(R.drawable.ic_fluent_add_24_regular);
+        
+        MenuItem feedChefItem = menu.add(0, R.id.menu_feed_chef, NONE, R.string.feed_chef);
+        feedChefItem.setIcon(R.drawable.ic_fluent_food_pizza_24_regular);
 
         makeBackItem(timelinesMenu);
         makeBackItem(listsMenu);

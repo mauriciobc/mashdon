@@ -10,6 +10,9 @@ import java.util.List;
 public class EngagementTimelineAlgorithm implements TimelineAlgorithm {
     @Override
     public List<Status> sort(List<Status> statuses) {
+        if (statuses == null) {
+            return new ArrayList<>();
+        }
         List<Status> sorted = new ArrayList<>(statuses);
         Collections.sort(sorted, new Comparator<Status>() {
             @Override
@@ -23,6 +26,9 @@ public class EngagementTimelineAlgorithm implements TimelineAlgorithm {
     }
 
     private long getScore(Status status) {
+        if (status == null) {
+            return 0;
+        }
         Status content = status.reblog != null ? status.reblog : status;
         return content.reblogsCount * 2 + content.favouritesCount + content.repliesCount;
     }

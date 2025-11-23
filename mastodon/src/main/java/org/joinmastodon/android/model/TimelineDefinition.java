@@ -23,6 +23,7 @@ import org.joinmastodon.android.fragments.NotificationsListFragment;
 import org.joinmastodon.android.fragments.discover.BubbleTimelineFragment;
 import org.joinmastodon.android.fragments.discover.FederatedTimelineFragment;
 import org.joinmastodon.android.fragments.discover.LocalTimelineFragment;
+import org.joinmastodon.android.fragments.FeedChefTimelineFragment;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,6 +45,9 @@ public class TimelineDefinition {
     private @Nullable List<String> hashtagAll;
     private @Nullable List<String> hashtagNone;
     private boolean hashtagLocalOnly;
+
+    private @Nullable String recipeId;
+    private @Nullable String recipeName;
 
     public static TimelineDefinition ofList(String listId, String listTitle, boolean listIsExclusive) {
         TimelineDefinition def = new TimelineDefinition(TimelineType.LIST);
@@ -71,6 +75,13 @@ public class TimelineDefinition {
 
     public static TimelineDefinition ofHashtag(Hashtag hashtag) {
         return ofHashtag(hashtag.name);
+    }
+
+    public static TimelineDefinition ofFeedChef(String recipeId, String recipeName) {
+        TimelineDefinition def = new TimelineDefinition(TimelineType.FEED_CHEF);
+        def.recipeId = recipeId;
+        def.recipeName = recipeName;
+        return def;
     }
 
     @SuppressWarnings("unused")
@@ -120,6 +131,10 @@ public class TimelineDefinition {
         return hashtagLocalOnly;
     }
 
+    public String getRecipeId() {
+        return recipeId;
+    }
+
     public void setTitle(String title) {
         this.title = title == null || title.isBlank() ? null : title;
     }
@@ -153,6 +168,7 @@ public class TimelineDefinition {
 			case FAVORITES -> ctx.getString(R.string.your_favorites);
             case CUSTOM_LOCAL_TIMELINE -> domain;
             case ALGORITHMIC -> ctx.getString(R.string.sk_timeline_algorithmic);
+            case FEED_CHEF -> recipeName != null ? recipeName : "Custom Feed";
         };
     }
 
@@ -169,6 +185,7 @@ public class TimelineDefinition {
 			case BOOKMARKS -> Icon.BOOKMARKS;
 			case FAVORITES -> Icon.FAVORITES;
             case ALGORITHMIC -> Icon.ALGORITHMIC;
+            case FEED_CHEF -> Icon.FEED_CHEF;
         };
     }
 
@@ -185,6 +202,13 @@ public class TimelineDefinition {
 			case BOOKMARKS -> new BookmarkedStatusListFragment();
 			case FAVORITES -> new FavoritedStatusListFragment();
             case ALGORITHMIC -> new AlgorithmicTimelineFragment();
+            case FEED_CHEF -> {
+                FeedChefTimelineFragment f = new FeedChefTimelineFragment();
+                Bundle args = new Bundle();
+                args.putString("recipe_id", recipeId);
+                f.setArguments(args);
+                yield f;
+            }
         };
     }
 
@@ -215,12 +239,13 @@ public class TimelineDefinition {
             if (hashtagName == null || that.hashtagName == null) return false;
             return Objects.equals(hashtagName.toLowerCase(), that.hashtagName.toLowerCase());
         }
+        if (type == TimelineType.FEED_CHEF) return Objects.equals(recipeId, that.recipeId);
         return true;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(type, title, listId, hashtagName, hashtagAny, hashtagAll, hashtagNone);
+        return Objects.hash(type, title, listId, hashtagName, hashtagAny, hashtagAll, hashtagNone, recipeId);
     }
 
     public TimelineDefinition copy() {
@@ -235,6 +260,8 @@ public class TimelineDefinition {
         def.hashtagAll = hashtagAll;
         def.hashtagNone = hashtagNone;
         def.icon = icon == null ? null : Icon.values()[icon.ordinal()];
+        def.recipeId = recipeId;
+        def.recipeName = recipeName;
         return def;
     }
 
@@ -251,8 +278,38 @@ public class TimelineDefinition {
             args.putStringArrayList("none", hashtagNone == null ? new ArrayList<>() : new ArrayList<>(hashtagNone));
         } else if (type == TimelineType.CUSTOM_LOCAL_TIMELINE) {
             args.putString("domain", domain);
+        } else if (type == TimelineType.FEED_CHEF) {
+            args.putString("recipe_id", recipeId);
         }
         return args;
+    }
+
+    public static ArrayList<TimelineDefinition> getAllTimelines(String accountId) {
+        AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
+        ArrayList<TimelineDefinition> list = ALL_TIMELINES.stream()
+                .filter(tl -> tl.isCompatible(session))
+                .map(TimelineDefinition::copy)
+                .collect(Collectors.toCollection(ArrayList::new));
+
+        try {
+            org.joinmastodon.android.api.session.FeedRecipeStorage storage =
+                    new org.joinmastodon.android.api.session.FeedRecipeStorage(org.joinmastodon.android.MastodonApp.context, accountId);
+            for (org.joinmastodon.android.model.FeedRecipe recipe : storage.loadRecipes()) {
+                list.add(TimelineDefinition.ofFeedChef(recipe.id, recipe.meta.name));
+            }
+        } catch (Exception e) {
+            // ignore
+        }
+
+        return list;
+    }
+
+    public static ArrayList<TimelineDefinition> getDefaultTimelines(String accountId) {
+        AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
+        return DEFAULT_TIMELINES.stream()
+                .filter(tl -> tl.isCompatible(session) && tl.wantsDefault(session))
+                .map(TimelineDefinition::copy)
+                .collect(Collectors.toCollection(ArrayList::new));
     }
 
     public enum TimelineType {
@@ -268,7 +325,8 @@ public class TimelineDefinition {
 		// not really timelines, but some people want it, so,,
 		BOOKMARKS,
 		FAVORITES,
-		ALGORITHMIC
+		ALGORITHMIC,
+		FEED_CHEF
 	}
 
     public enum Icon {
@@ -354,7 +412,8 @@ public class TimelineDefinition {
         BUBBLE(R.drawable.ic_fluent_circle_24_regular, R.string.sk_timeline_bubble, true),
 		BOOKMARKS(R.drawable.ic_fluent_bookmark_multiple_24_regular, R.string.bookmarks, true),
 		FAVORITES(R.drawable.ic_fluent_star_24_regular, R.string.your_favorites, true),
-        ALGORITHMIC(R.drawable.ic_fluent_receipt_sparkles_24_regular, R.string.sk_timeline_algorithmic, true);
+        ALGORITHMIC(R.drawable.ic_fluent_receipt_sparkles_24_regular, R.string.sk_timeline_algorithmic, true),
+        FEED_CHEF(R.drawable.ic_fluent_food_pizza_24_regular, R.string.sk_timeline_algorithmic, true);
 
         public final int iconRes, nameRes;
         public final boolean hidden;
@@ -392,22 +451,6 @@ public class TimelineDefinition {
                     .orElse(false);
         }
     };
-
-    public static ArrayList<TimelineDefinition> getDefaultTimelines(String accountId) {
-        AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
-        return DEFAULT_TIMELINES.stream()
-                .filter(tl -> tl.isCompatible(session) && tl.wantsDefault(session))
-                .map(TimelineDefinition::copy)
-                .collect(Collectors.toCollection(ArrayList::new));
-    }
-
-    public static ArrayList<TimelineDefinition> getAllTimelines(String accountId) {
-        AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
-        return ALL_TIMELINES.stream()
-                .filter(tl -> tl.isCompatible(session))
-                .map(TimelineDefinition::copy)
-                .collect(Collectors.toCollection(ArrayList::new));
-    }
 
     private static final List<TimelineDefinition> DEFAULT_TIMELINES = List.of(
             HOME_TIMELINE,

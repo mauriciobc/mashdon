@@ -9,7 +9,7 @@ java {
 }
 
 android {
-	compileSdk 33
+	compileSdk 34
 	defaultConfig {
 		manifestPlaceholders = [oAuthScheme:"moshidon-android-auth"]
 		archivesBaseName = "moshidon"

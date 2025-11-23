@@ -1212,11 +1212,14 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		if(postLang!=null && postLang.language!=null){
 			req.language=postLang.language.getLanguage();
 		}
-		if(instance!=null && instance.supportsQuotePostAuthoring()){
-			req.quoteApprovalPolicy=statusQuotePolicy;
-		}
 		if(quotedStatus != null){
-			req.quotedStatusId=quotedStatus.id;
+			if(instance!=null && instance.supportsQuotePostAuthoring()){
+				req.quoteApprovalPolicy=statusQuotePolicy;
+				req.quotedStatusId=quotedStatus.id;
+			}else{
+				// Legacy servers (Akkoma, Iceshrimp) expect the old field name
+				req.quoteId=quotedStatus.id;
+			}
 		}
 		if(uuid==null)
 			uuid=UUID.randomUUID().toString();
@@ -1910,7 +1913,7 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 				}
 				if(statusVisibility==StatusPrivacy.PRIVATE || statusVisibility==StatusPrivacy.DIRECT){
 					statusQuotePolicy=StatusQuotePolicy.NOBODY;
-				}else{
+				}else if(statusQuotePolicy==StatusQuotePolicy.NOBODY){
 					statusQuotePolicy=StatusQuotePolicy.PUBLIC;
 				}
 				updateVisibilityIcon();

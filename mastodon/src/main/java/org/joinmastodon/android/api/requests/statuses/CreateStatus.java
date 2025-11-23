@@ -48,6 +48,7 @@ public class CreateStatus extends MastodonAPIRequest<Status>{
 
 		public StatusQuotePolicy quoteApprovalPolicy;
 		public String quotedStatusId;
+		public String quoteId; // Legacy field for older servers (Akkoma, Iceshrimp)
 		public ContentType contentType;
 
 		public boolean preview;

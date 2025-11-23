@@ -309,15 +309,20 @@ public class ThreadFragment extends StatusListFragment implements ProvidesAssist
 		updatedStatus.spoilerRevealed = mainStatus.spoilerRevealed;
 		updatedStatus.sensitiveRevealed = mainStatus.sensitiveRevealed;
 		updatedStatus.textExpanded = mainStatus.textExpanded;
-		if(updatedStatus.quote!=null && updatedStatus.quote.quotedStatus!=null && mainStatus.quote!=null && mainStatus.quote.quotedStatus!=null){
-			updatedStatus.quote.quotedStatus.filterRevealed = mainStatus.quote.quotedStatus.filterRevealed;
-			updatedStatus.quote.quotedStatus.spoilerRevealed = mainStatus.quote.quotedStatus.spoilerRevealed;
-			updatedStatus.quote.quotedStatus.sensitiveRevealed = mainStatus.quote.quotedStatus.sensitiveRevealed;
-			updatedStatus.quote.quotedStatus.textExpanded = mainStatus.quote.quotedStatus.textExpanded;
-			updatedStatus.quote.filterRevealed = updatedStatus.quote.quotedStatus.filterRevealed;
-			updatedStatus.quote.spoilerRevealed = updatedStatus.quote.quotedStatus.spoilerRevealed;
-			updatedStatus.quote.sensitiveRevealed = updatedStatus.quote.quotedStatus.sensitiveRevealed;
-			updatedStatus.quote.textExpanded = updatedStatus.quote.quotedStatus.textExpanded;
+		// Restore quote wrapper state (independent from quotedStatus)
+		if(updatedStatus.quote!=null && mainStatus.quote!=null){
+			updatedStatus.quote.filterRevealed = mainStatus.quote.filterRevealed;
+			updatedStatus.quote.spoilerRevealed = mainStatus.quote.spoilerRevealed;
+			updatedStatus.quote.sensitiveRevealed = mainStatus.quote.sensitiveRevealed;
+			updatedStatus.quote.textExpanded = mainStatus.quote.textExpanded;
+			// Restore nested quotedStatus state if it exists
+			// Note: Quote fields are auto-synchronized from quotedStatus during postprocessing (Status.java:141-145)
+			if(updatedStatus.quote.quotedStatus!=null && mainStatus.quote.quotedStatus!=null){
+				updatedStatus.quote.quotedStatus.filterRevealed = mainStatus.quote.quotedStatus.filterRevealed;
+				updatedStatus.quote.quotedStatus.spoilerRevealed = mainStatus.quote.quotedStatus.spoilerRevealed;
+				updatedStatus.quote.quotedStatus.sensitiveRevealed = mainStatus.quote.quotedStatus.sensitiveRevealed;
+				updatedStatus.quote.quotedStatus.textExpanded = mainStatus.quote.quotedStatus.textExpanded;
+			}
 		}
 
 		// returning fired event object to facilitate testing

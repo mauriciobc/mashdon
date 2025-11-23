@@ -5,13 +5,13 @@ import com.google.gson.annotations.SerializedName;
 import org.joinmastodon.android.api.RequiredField;
 import org.parceler.Parcel;
 
-import java.util.EnumSet;
+import java.util.ArrayList;
 
 @Parcel
 public class QuoteApproval extends BaseModel{
 	@RequiredField
-	public EnumSet<Policy> automatic=EnumSet.noneOf(Policy.class);
-	public EnumSet<Policy> manual;
+	public ArrayList<Policy> automatic=new ArrayList<>();
+	public ArrayList<Policy> manual=new ArrayList<>();
 	@RequiredField
 	public CurrentUserPolicy currentUser=CurrentUserPolicy.UNKNOWN;
 

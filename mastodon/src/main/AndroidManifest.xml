@@ -90,6 +90,14 @@
 				<data android:mimeType="*/*"/>
 			</intent-filter>
 		</activity>
+		<activity android:name=".FeedChefImportActivity" android:exported="true" android:theme="@style/TransparentDialog">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW"/>
+				<category android:name="android.intent.category.DEFAULT"/>
+				<category android:name="android.intent.category.BROWSABLE"/>
+				<data android:scheme="moshidon" android:host="feedchef"/>
+			</intent-filter>
+		</activity>
 
 
 		<service android:name=".AudioPlayerService" android:foregroundServiceType="mediaPlayback"/>

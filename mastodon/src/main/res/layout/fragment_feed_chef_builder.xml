@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+            android:id="@+id/recipe_name_input_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="12dp"
+            app:labelTextColor="?colorM3Primary"
+            android:foreground="@drawable/bg_m3_outlined_text_field"
+            android:hint="Recipe Name">
+
+            <EditText
+                android:id="@+id/recipe_name_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:layout_marginTop="8dp"
+                android:inputType="textCapWords"
+                android:hint="My Awesome Feed"
+                android:background="@null"
+                android:padding="16dp"/>
+        </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+
+        <!-- PANTRY CARD -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_filled_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="The Pantry (Ingredients)"
+                    android:textAppearance="@style/m3_title_medium"
+                    android:layout_marginBottom="16dp"/>
+
+                <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+                    android:id="@+id/pantry_scope_spinner_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="12dp"
+                    app:labelTextColor="?colorM3Primary"
+                    android:foreground="@drawable/bg_m3_outlined_text_field"
+                    android:hint="Scope">
+
+                    <Spinner
+                        android:id="@+id/pantry_scope_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:dropDownWidth="match_parent"
+                        android:elevation="0dp"/>
+                </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+                
+                <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+                    android:id="@+id/pantry_list_input_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:visibility="gone"
+                    app:labelTextColor="?colorM3Primary"
+                    android:foreground="@drawable/bg_m3_outlined_text_field">
+
+                    <EditText
+                        android:id="@+id/pantry_list_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:hint="List ID (Optional)"
+                        android:background="@null"
+                        android:padding="16dp"/>
+                </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+
+                <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+                    android:id="@+id/pantry_hashtag_input_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="4dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="12dp"
+                    app:labelTextColor="?colorM3Primary"
+                    android:foreground="@drawable/bg_m3_outlined_text_field">
+
+                    <EditText
+                        android:id="@+id/pantry_hashtag_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:layout_marginTop="8dp"
+                        android:inputType="text"
+                        android:imeOptions="actionDone"
+                        android:hint="Ingredient"
+                        android:background="@null"
+                        android:padding="16dp"/>
+                </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+                
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="Enter one or more hashtags"
+                    android:textAppearance="@style/m3_body_small"
+                    android:textColor="?colorM3OnSurfaceVariant"/>
+
+                <!-- Replaced ChipGroup with AutoOrientationLinearLayout -->
+                <org.joinmastodon.android.ui.views.AutoOrientationLinearLayout
+                    android:id="@+id/pantry_hashtags_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"/>
+
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- DIET CARD -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_filled_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="The Diet (Filters)"
+                    android:textAppearance="@style/m3_title_medium"
+                    android:layout_marginBottom="16dp"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+                    
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Must have Alt Text"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/diet_alt_text_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+                    
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Hide Sensitive Content"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/diet_sensitive_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"/>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Min Content Length"
+                    android:layout_marginTop="16dp"/>
+                
+                <SeekBar
+                    android:id="@+id/diet_length_slider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="500"/>
+
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- KITCHEN CARD -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_filled_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="The Kitchen (Cooking)"
+                    android:textAppearance="@style/m3_title_medium"
+                    android:layout_marginBottom="16dp"/>
+
+                <RadioGroup
+                    android:id="@+id/kitchen_sort_group"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:checkedButton="@+id/sort_chrono">
+                    
+                    <RadioButton
+                        android:id="@+id/sort_chrono"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Chronological"
+                        android:layout_marginEnd="16dp"/>
+                    
+                    <RadioButton
+                        android:id="@+id/sort_algo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Algorithmic"/>
+                </RadioGroup>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Heat (Engagement Threshold)"
+                    android:layout_marginTop="16dp"/>
+                
+                <SeekBar
+                    android:id="@+id/kitchen_heat_slider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="3"/>
+                    
+                <TextView
+                    android:id="@+id/kitchen_heat_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Cool (Show All)"
+                    android:layout_gravity="center_horizontal"
+                    android:textStyle="bold"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:layout_marginTop="8dp">
+                    
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Freshness (Decay over 6h)"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/kitchen_freshness_check"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"/>
+                </LinearLayout>
+
+            </LinearLayout>
+        </FrameLayout>
+        
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginBottom="16dp">
+
+            <Button
+                android:id="@+id/btn_save_recipe"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Save"
+                android:layout_marginEnd="8dp"
+                style="@style/Widget.Mastodon.M3.Button.Filled"/>
+
+            <Button
+                android:id="@+id/btn_share_recipe"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Share"
+                android:layout_marginEnd="8dp"
+                style="@style/Widget.Mastodon.M3.Button.Outlined"/>
+
+            <Button
+                android:id="@+id/btn_preview_recipe"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:text="Preview"
+                style="@style/Widget.Mastodon.M3.Button.Outlined"/>
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

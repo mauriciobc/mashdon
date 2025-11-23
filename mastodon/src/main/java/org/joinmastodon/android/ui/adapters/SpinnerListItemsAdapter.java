@@ -35,7 +35,7 @@ public class SpinnerListItemsAdapter<T> extends BaseAdapter implements SpinnerAd
 
 	@Override
 	public long getItemId(int position){
-		return 0;
+		return position;
 	}
 
 	@Override

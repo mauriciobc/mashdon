@@ -1,0 +1,80 @@
+package org.joinmastodon.android.fragments;
+
+import android.net.Uri;
+import android.os.Bundle;
+import android.widget.Toast;
+
+import org.joinmastodon.android.algorithm.FeedEngine;
+import org.joinmastodon.android.algorithm.FeedEngineImpl;
+import org.joinmastodon.android.api.session.FeedRecipeStorage;
+import org.joinmastodon.android.model.FeedRecipe;
+import org.joinmastodon.android.model.FilterContext;
+import org.joinmastodon.android.model.Status;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class FeedChefTimelineFragment extends StatusListFragment {
+    private FeedRecipe recipe;
+    private FeedEngine engine;
+    private String recipeId;
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (getArguments() != null) {
+            recipeId = getArguments().getString("recipe_id");
+        }
+    }
+    
+    @Override
+    public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        // Load recipe from storage after accountID is available
+        if (getActivity() != null && accountID != null && recipeId != null) {
+            FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
+            storage.getRecipeById(recipeId).ifPresent(r -> recipe = r);
+            engine = new FeedEngineImpl(accountID);
+        }
+    }
+
+    @Override
+    protected void doLoadData(int offset, int count) {
+        if (recipe == null) {
+            onDataLoaded(new ArrayList<>(), false);
+            return;
+        }
+
+        engine.processFeed(recipe, new FeedEngine.FeedEngineCallback() {
+            @Override
+            public void onStageComplete(FeedEngine.Stage stage, List<Status> intermediate) {
+                // Optional: show progress
+            }
+
+            @Override
+            public void onComplete(List<Status> finalFeed) {
+                if (getActivity() == null) return;
+                // Pagination not supported by FeedEngine yet, so hasMore=false
+                onDataLoaded(finalFeed, false);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                if (getActivity() == null) return;
+                Toast.makeText(getActivity(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                onDataLoaded(new ArrayList<>(), false);
+            }
+        });
+    }
+
+    @Override
+    protected FilterContext getFilterContext() {
+        return FilterContext.HOME;
+    }
+
+    @Override
+    public Uri getWebUri(Uri.Builder base) {
+        return null;
+    }
+}
+
