@@ -28,6 +28,7 @@ import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.utils.UiUtils;
 
 import java.io.File;
+import java.util.Collections;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -38,6 +39,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.Consumer;
 
 import me.grishka.appkit.api.Callback;
@@ -317,16 +319,39 @@ public class CacheController{
 
 	public void updateFollowGraph(String followerId, List<String> followingIds) {
 		runOnDbThread((db) -> {
+			// Null check - treat null as empty list to avoid NPE
+			List<String> safeFollowingIds = followingIds != null ? followingIds : Collections.emptyList();
+			
 			db.beginTransaction();
 			try {
 				long now = System.currentTimeMillis() / 1000;
-				for (String followingId : followingIds) {
+				
+				// Insert/update provided followingIds
+				for (String followingId : safeFollowingIds) {
 					ContentValues values = new ContentValues();
 					values.put("follower_id", followerId);
 					values.put("following_id", followingId);
 					values.put("cached_at", now);
 					db.insertWithOnConflict("network_follow_graph", null, values, SQLiteDatabase.CONFLICT_REPLACE);
 				}
+				
+				// Delete stale edges (not in current list) - keeps data fresh
+				if (safeFollowingIds.isEmpty()) {
+					// If list is empty, delete ALL rows for this follower
+					db.delete("network_follow_graph", "follower_id=?", new String[]{followerId});
+				} else {
+					// Delete rows NOT in the provided list using parameterized query
+					String placeholders = String.join(",", Collections.nCopies(safeFollowingIds.size(), "?"));
+					String[] args = new String[safeFollowingIds.size() + 1];
+					args[0] = followerId;
+					for (int i = 0; i < safeFollowingIds.size(); i++) {
+						args[i + 1] = safeFollowingIds.get(i);
+					}
+					db.delete("network_follow_graph", 
+						"follower_id=? AND following_id NOT IN (" + placeholders + ")", 
+						args);
+				}
+				
 				db.setTransactionSuccessful();
 			} finally {
 				db.endTransaction();
@@ -348,98 +373,124 @@ public class CacheController{
 		});
 	}
 
+	/**
+	 * Synchronously retrieves following IDs. Must NOT be called on the main/UI thread.
+	 * <p>
+	 * This method blocks the calling thread until the database operation completes.
+	 * The operation is executed on a background database thread, and this method waits
+	 * for its completion using a CountDownLatch for thread-safe synchronization.
+	 * </p>
+	 * @param followerId The ID of the follower
+	 * @return List of following IDs, or empty list if an error occurs
+	 */
 	public List<String> getFollowingSync(String followerId) {
 		final List<String> result = new ArrayList<>();
-		final Object lock = new Object();
-		final boolean[] done = {false};
+		final CountDownLatch latch = new CountDownLatch(1);
 
 		runOnDbThread((db) -> {
-			try (Cursor cursor = db.query("network_follow_graph", new String[]{"following_id"}, "follower_id=?", new String[]{followerId}, null, null, null)) {
-				while (cursor.moveToNext()) {
-					result.add(cursor.getString(0));
+			try {
+				try (Cursor cursor = db.query("network_follow_graph", new String[]{"following_id"}, "follower_id=?", new String[]{followerId}, null, null, null)) {
+					while (cursor.moveToNext()) {
+						result.add(cursor.getString(0));
+					}
 				}
-			}
-			synchronized (lock) {
-				done[0] = true;
-				lock.notifyAll();
+			} catch (Exception e) {
+				Log.e(TAG, "Error in getFollowingSync", e);
+				// Result remains empty list on error
+			} finally {
+				// Always signal completion exactly once
+				latch.countDown();
 			}
 		});
 
-		synchronized (lock) {
-			while (!done[0]) {
-				try {
-					lock.wait();
-				} catch (InterruptedException e) {
-					Thread.currentThread().interrupt();
-					return new ArrayList<>();
-				}
-			}
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			Log.w(TAG, "getFollowingSync interrupted", e);
+			return new ArrayList<>();
 		}
 		return result;
 	}
 
+	/**
+	 * Synchronously calculates the network degree between two accounts. Must NOT be called on the main/UI thread.
+	 * <p>
+	 * This method blocks the calling thread until the database operation completes.
+	 * The operation is executed on a background database thread, and this method waits
+	 * for its completion using a CountDownLatch for thread-safe synchronization.
+	 * </p>
+	 * <p>
+	 * <strong>Note:</strong> maxDegree values greater than 3 are automatically capped to 3
+	 * for performance reasons. A warning is logged if a higher value is provided.
+	 * </p>
+	 * @param sourceId The source account ID
+	 * @param targetId The target account ID
+	 * @param maxDegree Maximum degree to search (1-3). Values > 3 are capped to 3.
+	 * @return The degree (1-3) or -1 if not found or an error occurs
+	 */
 	public int getDegreeSync(String sourceId, String targetId, int maxDegree) {
+		// Cap maxDegree to 3 for performance and thread-safety
+		if (maxDegree > 3) {
+			Log.w(TAG, "getDegreeSync: maxDegree " + maxDegree + " exceeds maximum of 3, capping to 3");
+			maxDegree = 3;
+		}
+		if (maxDegree < 1) {
+			Log.w(TAG, "getDegreeSync: maxDegree " + maxDegree + " is less than 1, using 1");
+			maxDegree = 1;
+		}
+
 		final int[] result = {-1};
-		final Object lock = new Object();
-		final boolean[] done = {false};
+		final CountDownLatch latch = new CountDownLatch(1);
+		final int finalMaxDegree = maxDegree; // Use final variable for lambda
 
 		runOnDbThread((db) -> {
 			try {
 				// Degree 1
-				if (maxDegree >= 1) {
+				if (finalMaxDegree >= 1) {
 					try (Cursor c = db.rawQuery("SELECT 1 FROM network_follow_graph WHERE follower_id=? AND following_id=?", new String[]{sourceId, targetId})) {
 						if (c.moveToFirst()) {
 							result[0] = 1;
-							synchronized (lock) { done[0] = true; lock.notifyAll(); }
-							return;
+							// Don't return early - let execution continue to finally block
 						}
 					}
 				}
 
-				// Degree 2
-				if (maxDegree >= 2) {
+				// Only check degree 2 if degree 1 was not found
+				if (result[0] == -1 && finalMaxDegree >= 2) {
 					try (Cursor c = db.rawQuery("SELECT 1 FROM network_follow_graph g1 JOIN network_follow_graph g2 ON g1.following_id = g2.follower_id WHERE g1.follower_id=? AND g2.following_id=?", new String[]{sourceId, targetId})) {
 						if (c.moveToFirst()) {
 							result[0] = 2;
-							synchronized (lock) { done[0] = true; lock.notifyAll(); }
-							return;
+							// Don't return early - let execution continue to finally block
 						}
 					}
 				}
 
-				// Degree 3
-				if (maxDegree >= 3) {
+				// Only check degree 3 if degree 2 was not found
+				if (result[0] == -1 && finalMaxDegree >= 3) {
 					try (Cursor c = db.rawQuery("SELECT 1 FROM network_follow_graph g1 JOIN network_follow_graph g2 ON g1.following_id = g2.follower_id JOIN network_follow_graph g3 ON g2.following_id = g3.follower_id WHERE g1.follower_id=? AND g3.following_id=?", new String[]{sourceId, targetId})) {
 						if (c.moveToFirst()) {
 							result[0] = 3;
-							synchronized (lock) { done[0] = true; lock.notifyAll(); }
-							return;
+							// Don't return early - let execution continue to finally block
 						}
 					}
 				}
 				
-				// Degree 4+ (Use CTE for deeper searches if supported, or just stop at 3 for performance)
-				// For now, if maxDegree > 3, we only check up to 3.
-				
 			} catch (Exception e) {
 				Log.e(TAG, "Error calculating degree", e);
-			}
-
-			synchronized (lock) {
-				done[0] = true;
-				lock.notifyAll();
+				result[0] = -1; // Explicitly set error result
+			} finally {
+				// Always signal completion exactly once, regardless of early returns or exceptions
+				latch.countDown();
 			}
 		});
 
-		synchronized (lock) {
-			while (!done[0]) {
-				try {
-					lock.wait();
-				} catch (InterruptedException e) {
-					Thread.currentThread().interrupt();
-					return -1;
-				}
-			}
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			Log.w(TAG, "getDegreeSync interrupted", e);
+			return -1;
 		}
 		return result[0];
 	}

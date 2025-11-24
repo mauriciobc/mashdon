@@ -89,8 +89,12 @@ class MastodonAPIClient:
                         error_data = response.json()
                         if 'error' in error_data:
                             error_msg = error_data['error']
-                    except:
-                        error_msg = response.text[:200]
+                    except (ValueError, json.JSONDecodeError):
+                        # Se não conseguir fazer parse do JSON, usa o texto da resposta
+                        error_msg = response.text[:200] if response.text else error_msg
+                    except (KeyboardInterrupt, SystemExit):
+                        # Permite que exceções de sistema sejam propagadas
+                        raise
                     raise MastodonAPIError(f"{error_msg} (endpoint: {endpoint})")
                 
                 # Sucesso

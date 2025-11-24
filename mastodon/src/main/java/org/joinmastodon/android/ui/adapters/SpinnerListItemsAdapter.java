@@ -55,23 +55,24 @@ public class SpinnerListItemsAdapter<T> extends BaseAdapter implements SpinnerAd
 		
 		// Usar parentObject como ID estável se disponível (mais confiável)
 		if(item.parentObject!=null){
-			// Usar hashCode do parentObject, garantindo que seja positivo (long)
-			long id=item.parentObject.hashCode();
-			return id>=0 ? id : -(id+1);
+			// Converter hashCode para unsigned long para evitar colisões
+			// (ex: hashCode 0 e -1 ambos resultariam em 0 com -(x+1))
+			return Integer.toUnsignedLong(item.parentObject.hashCode());
 		}
 		
 		// Fallback: gerar ID estável baseado nas características do item
-		// Combinar title, subtitle e titleRes para criar um hash único
+		// Combinar title, subtitle, titleRes e iconRes para criar um hash único
+		// Converter cada componente para unsigned antes de combinar para evitar colisões
 		long hash=0;
 		if(item.title!=null)
-			hash^=item.title.hashCode();
+			hash^=Integer.toUnsignedLong(item.title.hashCode());
 		if(item.subtitle!=null)
-			hash^=item.subtitle.hashCode()*31L;
-		hash^=item.titleRes*61L;
-		hash^=item.iconRes*97L;
+			hash^=Integer.toUnsignedLong(item.subtitle.hashCode())*31L;
+		hash^=Integer.toUnsignedLong(item.titleRes)*61L;
+		hash^=Integer.toUnsignedLong(item.iconRes)*97L;
 		
-		// Garantir que seja positivo
-		return hash>=0 ? hash : -(hash+1);
+		// Já é não-negativo devido à conversão unsigned
+		return hash;
 	}
 
 	@Override

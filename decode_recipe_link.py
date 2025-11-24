@@ -36,8 +36,15 @@ def decode_recipe_link(link_or_base64):
         # Decodifica base64 (pode ser base64 padrão ou urlsafe)
         try:
             decoded_bytes = base64.urlsafe_b64decode(base64_str)
-        except:
-            decoded_bytes = base64.b64decode(base64_str)
+        except (ValueError, TypeError) as e:
+            # Fallback para base64 padrão se urlsafe falhar
+            try:
+                decoded_bytes = base64.b64decode(base64_str)
+            except (ValueError, TypeError):
+                raise ValueError(f"Erro ao decodificar base64: {e}")
+        except (KeyboardInterrupt, SystemExit):
+            # Permite que exceções de sistema sejam propagadas
+            raise
         
         json_str = decoded_bytes.decode('utf-8')
         

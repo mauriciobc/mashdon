@@ -411,8 +411,12 @@ class RealDataProcessor:
                 # Remove timezone info se presente e adiciona UTC
                 dt_str = created_at_str.split('+')[0].split('Z')[0]
                 return datetime.fromisoformat(dt_str).replace(tzinfo=timezone.utc)
-        except:
-            pass
+        except (ValueError, AttributeError, TypeError) as e:
+            # Registra erro para diagnóstico, mas não interrompe o processamento
+            self.stats.errors.append(f"Erro ao parsear data '{created_at_str}': {e}")
+        except (KeyboardInterrupt, SystemExit):
+            # Permite que exceções de sistema sejam propagadas
+            raise
         
         return None
     

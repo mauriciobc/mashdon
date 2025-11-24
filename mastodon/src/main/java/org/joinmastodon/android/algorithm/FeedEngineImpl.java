@@ -18,6 +18,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
@@ -28,11 +29,29 @@ public class FeedEngineImpl implements FeedEngine {
     private final NetworkReachCalculator networkReachCalculator;
     private volatile boolean cancelled = false;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean preloadInitiated = new AtomicBoolean(false);
 
     public FeedEngineImpl(String accountID) {
         this.accountID = accountID;
         this.networkReachCalculator = new NetworkReachCalculator(accountID);
-        this.networkReachCalculator.preloadFirstDegree();
+        // Preload is now triggered asynchronously via initPreload() to avoid blocking the main thread
+    }
+
+    /**
+     * Initializes preloading of network reach data in a background thread.
+     * This method is safe to call multiple times; preload will only run once.
+     * Should be called after construction to prepare the network reach calculator.
+     */
+    public void initPreload() {
+        if (preloadInitiated.compareAndSet(false, true)) {
+            MastodonAPIController.runInBackground(() -> {
+                try {
+                    networkReachCalculator.preloadFirstDegree();
+                } catch (Exception e) {
+                    Log.e(TAG, "Error preloading network reach data", e);
+                }
+            });
+        }
     }
 
     @Override
@@ -278,11 +297,24 @@ public class FeedEngineImpl implements FeedEngine {
     private List<Status> applyNetworkReachFilter(List<Status> input, FeedRecipe.NetworkReachConfig config) {
         if (!config.enabled || config.maxDegrees == null) return input;
 
+        // Wait for cache to be ready (with timeout)
+        boolean cacheReady = networkReachCalculator.awaitCacheReady();
+        if (!cacheReady) {
+            Log.w(TAG, "Network reach cache not ready after timeout, using fallback behavior");
+        }
+
         List<Status> result = new ArrayList<>();
         int maxDegrees = config.maxDegrees;
         int includedCount = 0;
         int excludedCount = 0;
         int unknownCount = 0;
+        int unknownIncluded = 0;
+        int unknownExcluded = 0;
+
+        // Determine behavior for unknown degrees based on config
+        // If cache is ready, we should have very few unknowns
+        // If cache is NOT ready and includeUnknown is false, we exclude unknowns (strict mode)
+        boolean includeUnknownDegrees = config.includeUnknown;
 
         for (Status status : input) {
             Status contentStatus = status.reblog != null ? status.reblog : status;
@@ -302,11 +334,15 @@ public class FeedEngineImpl implements FeedEngine {
 
             int degrees = networkReachCalculator.calculateDegrees(authorId, maxDegrees);
 
-            // If degree is unknown (-1), include the post by default
-            // This handles cases where cache is not yet populated
             if (degrees == -1) {
-                result.add(status);
+                // Unknown degree - use configured behavior
                 unknownCount++;
+                if (includeUnknownDegrees) {
+                    result.add(status);
+                    unknownIncluded++;
+                } else {
+                    unknownExcluded++;
+                }
             } else if (degrees <= maxDegrees) {
                 result.add(status);
                 includedCount++;
@@ -315,8 +351,10 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
         
-        Log.d(TAG, String.format("Network reach filter: %d included, %d excluded, %d unknown (included by default)", 
-            includedCount, excludedCount, unknownCount));
+        Log.d(TAG, String.format(
+            "Network reach filter (cache %s): %d included, %d excluded, %d unknown (%d included, %d excluded, includeUnknown=%s)", 
+            cacheReady ? "ready" : "NOT ready",
+            includedCount, excludedCount, unknownCount, unknownIncluded, unknownExcluded, includeUnknownDegrees));
         
         return result;
     }

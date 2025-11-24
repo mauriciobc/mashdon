@@ -66,6 +66,8 @@ public class FeedChefBuilderFragment extends Fragment {
     private LinearLayout networkReachControls;
     private SeekBar networkReachSlider;
     private TextView networkReachValue;
+    private LinearLayout networkReachIncludeUnknownRow;
+    private M3Switch networkReachIncludeUnknownSwitch;
 
     private FloatingHintEditTextLayout nameInputLayout;
     private EditText nameInput;
@@ -100,6 +102,7 @@ public class FeedChefBuilderFragment extends Fragment {
         }
         
         engine = new FeedEngineImpl(accountID);
+        engine.initPreload();
         
         // Initialize new recipe (loading existing recipe will be done in onCreateView after storage is initialized)
         // Don't create recipe here - wait until onCreateView when storage is available
@@ -173,6 +176,8 @@ public class FeedChefBuilderFragment extends Fragment {
         networkReachControls = view.findViewById(R.id.pantry_network_reach_controls);
         networkReachSlider = view.findViewById(R.id.pantry_network_reach_slider);
         networkReachValue = view.findViewById(R.id.pantry_network_reach_value);
+        networkReachIncludeUnknownRow = view.findViewById(R.id.pantry_network_reach_include_unknown_row);
+        networkReachIncludeUnknownSwitch = view.findViewById(R.id.pantry_network_reach_include_unknown_switch);
 
         altTextSwitch = view.findViewById(R.id.diet_alt_text_switch);
         sensitiveSwitch = view.findViewById(R.id.diet_sensitive_switch);
@@ -292,6 +297,15 @@ public class FeedChefBuilderFragment extends Fragment {
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
+        
+        // Include Unknown connections option
+        networkReachIncludeUnknownRow.setOnClickListener(l -> 
+            networkReachIncludeUnknownSwitch.setChecked(!networkReachIncludeUnknownSwitch.isChecked()));
+        networkReachIncludeUnknownSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (currentRecipe.pantry == null) currentRecipe.pantry = new FeedRecipe.PantryConfig();
+            if (currentRecipe.pantry.networkReach == null) currentRecipe.pantry.networkReach = new FeedRecipe.NetworkReachConfig();
+            currentRecipe.pantry.networkReach.includeUnknown = isChecked;
+        });
 
         // Diet - Make LinearLayout rows clickable to toggle switches
         View altTextRow = view.findViewById(R.id.diet_alt_text_row);
@@ -309,6 +323,9 @@ public class FeedChefBuilderFragment extends Fragment {
         View sensitiveRow = view.findViewById(R.id.diet_sensitive_row);
         sensitiveRow.setOnClickListener(l -> sensitiveSwitch.setChecked(!sensitiveSwitch.isChecked()));
         sensitiveSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (currentRecipe.diet == null) {
+                currentRecipe.diet = new FeedRecipe.DietConfig();
+            }
             if (currentRecipe.diet.hardFilters == null) {
                 currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
             }
@@ -549,11 +566,15 @@ public class FeedChefBuilderFragment extends Fragment {
             }
             networkReachSlider.setProgress(progress);
             updateNetworkReachValue(progress);
+            
+            // Include Unknown option
+            networkReachIncludeUnknownSwitch.setChecked(currentRecipe.pantry.networkReach.includeUnknown);
         } else {
             networkReachSwitch.setChecked(false);
             networkReachControls.setVisibility(View.GONE);
             networkReachSlider.setProgress(5); // Default Unlimited if enabled
             updateNetworkReachValue(5);
+            networkReachIncludeUnknownSwitch.setChecked(false);
         }
 
         // Switches - verificar diet e hardFilters

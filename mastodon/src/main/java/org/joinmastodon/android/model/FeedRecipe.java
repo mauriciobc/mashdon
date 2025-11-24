@@ -56,6 +56,9 @@ public class FeedRecipe extends BaseModel {
 
         @SerializedName("include_self")
         public boolean includeSelf = true; // Always include user's own posts
+
+        @SerializedName("include_unknown")
+        public boolean includeUnknown = false; // When cache not ready: false = exclude, true = include
     }
 
     public static class DietConfig {

@@ -31,7 +31,7 @@ public class GlobalUserPreferencesTest {
 		// Verificar que não está persistido no SharedPreferences
 		SharedPreferences prefs = GlobalUserPreferences.getPrefs();
 		assertFalse("Chave não deve existir inicialmente no SharedPreferences",
-				prefs.getBoolean("quote_alert_seen_followersOnly", false));
+				prefs.contains("quote_alert_seen_followersOnly"));
 
 		// Definir o valor
 		GlobalUserPreferences.setQuoteAlertSeen("followersOnly");

@@ -23,6 +23,7 @@ import java.util.UUID;
 
 public class FeedChefImportActivity extends Activity {
     private static final String TAG = "FeedChefImportActivity";
+    private FeedRecipe currentRecipe;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -64,6 +65,9 @@ public class FeedChefImportActivity extends Activity {
                     String recipeName = recipe.meta.name != null ? recipe.meta.name : "Unnamed Recipe";
                     String recipeAuthor = recipe.meta.author != null ? recipe.meta.author : "Unknown";
                     
+                    // Store recipe for potential retry
+                    currentRecipe = recipe;
+                    
                     new AlertDialog.Builder(this)
                         .setTitle("Import Recipe?")
                         .setMessage("Import '" + recipeName + "' by " + recipeAuthor + "?")
@@ -71,7 +75,6 @@ public class FeedChefImportActivity extends Activity {
                             importRecipe(recipe);
                         })
                         .setNegativeButton("Cancel", (dialog, which) -> finish())
-                        .setOnDismissListener(dialog -> finish())
                         .show();
                         
                 } catch (Exception e) {
@@ -138,13 +141,31 @@ public class FeedChefImportActivity extends Activity {
             finish(); // Only close after successful import
         } catch (IllegalArgumentException e) {
             Log.e(TAG, "Invalid recipe data: " + e.getMessage(), e);
-            Toast.makeText(this, "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            // Don't call finish() here - allows user to try again or cancel manually
+            showImportError("Error: " + e.getMessage(), recipe);
         } catch (Exception e) {
             Log.e(TAG, "Error importing recipe", e);
-            Toast.makeText(this, "Error importing recipe: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            // Don't call finish() here - allows user to try again or cancel manually
+            String errorMessage = e.getMessage() != null ? e.getMessage() : "Unknown error occurred";
+            showImportError("Error importing recipe: " + errorMessage, recipe);
         }
+    }
+    
+    private void showImportError(String message, FeedRecipe recipe) {
+        new AlertDialog.Builder(this)
+            .setTitle(getString(R.string.error))
+            .setMessage(message)
+            .setPositiveButton(getString(R.string.retry), (dialog, which) -> {
+                if (recipe != null) {
+                    importRecipe(recipe);
+                } else if (currentRecipe != null) {
+                    importRecipe(currentRecipe);
+                } else {
+                    // If recipe is null, we can't retry - just close
+                    finish();
+                }
+            })
+            .setNegativeButton(getString(R.string.cancel), (dialog, which) -> finish())
+            .setCancelable(false)
+            .show();
     }
 }
 

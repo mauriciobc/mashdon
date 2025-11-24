@@ -208,8 +208,13 @@ class TootQualityMetrics:
             if 'T' in created_at_str:
                 dt_str = created_at_str.split('+')[0].split('Z')[0]
                 return datetime.fromisoformat(dt_str).replace(tzinfo=timezone.utc)
-        except:
+        except (ValueError, AttributeError, TypeError):
+            # Erro ao parsear data - retorna None silenciosamente
+            # (não há sistema de logging nesta classe)
             pass
+        except (KeyboardInterrupt, SystemExit):
+            # Permite que exceções de sistema sejam propagadas
+            raise
         
         return None
     

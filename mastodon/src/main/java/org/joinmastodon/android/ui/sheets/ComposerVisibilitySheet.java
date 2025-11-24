@@ -179,7 +179,7 @@ public class ComposerVisibilitySheet extends BottomSheet{
 
 	private void updateQuotePolicyForVisibility(StatusPrivacy visibility){
 		switch(visibility){
-			case PUBLIC, UNLISTED -> {
+			case PUBLIC, UNLISTED, LOCAL -> {
 				quotePolicySpinner.setEnabled(true);
 				int index=findQuotePolicyIndex(userSelectedPolicy);
 				quotePolicySpinner.setSelection(index);
@@ -191,6 +191,13 @@ public class ComposerVisibilitySheet extends BottomSheet{
 				int nobodyIndex=findQuotePolicyIndex(StatusQuotePolicy.NOBODY);
 				quotePolicySpinner.setSelection(nobodyIndex);
 				quotePolicySpinnerLayout.setAlpha(0.5f);
+			}
+			default -> {
+				// Fallback defensivo para valores inesperados
+				quotePolicySpinner.setEnabled(true);
+				int index=findQuotePolicyIndex(userSelectedPolicy != null ? userSelectedPolicy : StatusQuotePolicy.PUBLIC);
+				quotePolicySpinner.setSelection(index);
+				quotePolicySpinnerLayout.setAlpha(1f);
 			}
 		}
 	}
