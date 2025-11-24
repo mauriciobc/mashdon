@@ -46,7 +46,7 @@ import me.grishka.appkit.utils.WorkerThread;
 
 public class CacheController{
 	private static final String TAG="CacheController";
-	private static final int DB_VERSION=4;
+	private static final int DB_VERSION=5;
 	private static final WorkerThread databaseThread=new WorkerThread("databaseThread");
 	private static final Handler uiHandler=new Handler(Looper.getMainLooper());
 
@@ -315,6 +315,135 @@ public class CacheController{
 		runOnDbThread((db)->db.delete("recent_searches", null, null));
 	}
 
+	public void updateFollowGraph(String followerId, List<String> followingIds) {
+		runOnDbThread((db) -> {
+			db.beginTransaction();
+			try {
+				long now = System.currentTimeMillis() / 1000;
+				for (String followingId : followingIds) {
+					ContentValues values = new ContentValues();
+					values.put("follower_id", followerId);
+					values.put("following_id", followingId);
+					values.put("cached_at", now);
+					db.insertWithOnConflict("network_follow_graph", null, values, SQLiteDatabase.CONFLICT_REPLACE);
+				}
+				db.setTransactionSuccessful();
+			} finally {
+				db.endTransaction();
+			}
+		});
+	}
+
+	public void getFollowing(String followerId, Consumer<List<String>> callback) {
+		runOnDbThread((db) -> {
+			List<String> result = new ArrayList<>();
+			try (Cursor cursor = db.query("network_follow_graph", new String[]{"following_id"}, "follower_id=?", new String[]{followerId}, null, null, null)) {
+				while (cursor.moveToNext()) {
+					result.add(cursor.getString(0));
+				}
+			}
+			if (callback != null) {
+				uiHandler.post(() -> callback.accept(result));
+			}
+		});
+	}
+
+	public List<String> getFollowingSync(String followerId) {
+		final List<String> result = new ArrayList<>();
+		final Object lock = new Object();
+		final boolean[] done = {false};
+
+		runOnDbThread((db) -> {
+			try (Cursor cursor = db.query("network_follow_graph", new String[]{"following_id"}, "follower_id=?", new String[]{followerId}, null, null, null)) {
+				while (cursor.moveToNext()) {
+					result.add(cursor.getString(0));
+				}
+			}
+			synchronized (lock) {
+				done[0] = true;
+				lock.notifyAll();
+			}
+		});
+
+		synchronized (lock) {
+			while (!done[0]) {
+				try {
+					lock.wait();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return new ArrayList<>();
+				}
+			}
+		}
+		return result;
+	}
+
+	public int getDegreeSync(String sourceId, String targetId, int maxDegree) {
+		final int[] result = {-1};
+		final Object lock = new Object();
+		final boolean[] done = {false};
+
+		runOnDbThread((db) -> {
+			try {
+				// Degree 1
+				if (maxDegree >= 1) {
+					try (Cursor c = db.rawQuery("SELECT 1 FROM network_follow_graph WHERE follower_id=? AND following_id=?", new String[]{sourceId, targetId})) {
+						if (c.moveToFirst()) {
+							result[0] = 1;
+							synchronized (lock) { done[0] = true; lock.notifyAll(); }
+							return;
+						}
+					}
+				}
+
+				// Degree 2
+				if (maxDegree >= 2) {
+					try (Cursor c = db.rawQuery("SELECT 1 FROM network_follow_graph g1 JOIN network_follow_graph g2 ON g1.following_id = g2.follower_id WHERE g1.follower_id=? AND g2.following_id=?", new String[]{sourceId, targetId})) {
+						if (c.moveToFirst()) {
+							result[0] = 2;
+							synchronized (lock) { done[0] = true; lock.notifyAll(); }
+							return;
+						}
+					}
+				}
+
+				// Degree 3
+				if (maxDegree >= 3) {
+					try (Cursor c = db.rawQuery("SELECT 1 FROM network_follow_graph g1 JOIN network_follow_graph g2 ON g1.following_id = g2.follower_id JOIN network_follow_graph g3 ON g2.following_id = g3.follower_id WHERE g1.follower_id=? AND g3.following_id=?", new String[]{sourceId, targetId})) {
+						if (c.moveToFirst()) {
+							result[0] = 3;
+							synchronized (lock) { done[0] = true; lock.notifyAll(); }
+							return;
+						}
+					}
+				}
+				
+				// Degree 4+ (Use CTE for deeper searches if supported, or just stop at 3 for performance)
+				// For now, if maxDegree > 3, we only check up to 3.
+				
+			} catch (Exception e) {
+				Log.e(TAG, "Error calculating degree", e);
+			}
+
+			synchronized (lock) {
+				done[0] = true;
+				lock.notifyAll();
+			}
+		});
+
+		synchronized (lock) {
+			while (!done[0]) {
+				try {
+					lock.wait();
+				} catch (InterruptedException e) {
+					Thread.currentThread().interrupt();
+					return -1;
+				}
+			}
+		}
+		return result[0];
+	}
+
 	private void closeDelayed(){
 		databaseThread.postRunnable(databaseCloseRunnable, 10_000);
 	}
@@ -486,6 +615,7 @@ public class CacheController{
 						)""");
 			createRecentSearchesTable(db);
 			createPostsNotificationsTable(db);
+			createNetworkFollowGraphTable(db);
 		}
 
 		@Override
@@ -499,6 +629,9 @@ public class CacheController{
 			}
 			if(oldVersion<4){
 				addTimeColumns(db);
+			}
+			if(oldVersion<5){
+				createNetworkFollowGraphTable(db);
 			}
 		}
 
@@ -531,6 +664,17 @@ public class CacheController{
 			db.execSQL("ALTER TABLE `notifications_all` ADD `time` INTEGER NOT NULL DEFAULT 0");
 			db.execSQL("ALTER TABLE `notifications_mentions` ADD `time` INTEGER NOT NULL DEFAULT 0");
 			db.execSQL("ALTER TABLE `notifications_posts` ADD `time` INTEGER NOT NULL DEFAULT 0");
+		}
+
+		private void createNetworkFollowGraphTable(SQLiteDatabase db){
+			db.execSQL("""
+						CREATE TABLE `network_follow_graph` (
+							`follower_id` VARCHAR(25) NOT NULL,
+							`following_id` VARCHAR(25) NOT NULL,
+							`cached_at` INTEGER NOT NULL,
+							PRIMARY KEY (`follower_id`, `following_id`)
+						)""");
+			db.execSQL("CREATE INDEX `idx_following` ON `network_follow_graph`(`following_id`)");
 		}
 	}
 

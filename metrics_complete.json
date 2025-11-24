@@ -1,0 +1,79 @@
+{
+  "recipe_id": "eec2c75e-3120-46f1-8037-caee0b2e6001",
+  "recipe_name": "Pets",
+  "evaluation_date": "2025-11-24T13:50:48.844546",
+  "stages": {
+    "pantry": {
+      "scope": "federated",
+      "hashtags_include_count": 2,
+      "hashtags_exclude_count": 0,
+      "hashtags_include": [
+        "cats",
+        "dogs"
+      ],
+      "hashtags_exclude": [],
+      "fetch_strategy": "mix",
+      "complexity_score": 1.9,
+      "estimated_api_calls": 3,
+      "coverage": "Global + 2 hashtag(s)"
+    },
+    "diet": {
+      "must_have_alt_text": false,
+      "must_have_media": false,
+      "no_sensitive_media": false,
+      "min_content_length": 0,
+      "keyword_blocklist_count": 0,
+      "keyword_blocklist": [],
+      "filter_severity": 0.0,
+      "estimated_filter_rate": 0.0,
+      "accessibility_focused": false
+    },
+    "kitchen": {
+      "base_sort": "score",
+      "modifiers_count": 1,
+      "has_heat": true,
+      "has_freshness": false,
+      "has_connection": false,
+      "heat_threshold": 50,
+      "freshness_decay_minutes": null,
+      "algorithm_aggressiveness": 0.5,
+      "is_chronological": false,
+      "is_algorithmic": true
+    }
+  },
+  "data_source": "api",
+  "overall_score": {
+    "overall": 0.33,
+    "components": {
+      "complexity": 0.6333333333333333,
+      "filtering": 0.0,
+      "algorithm": 0.5
+    },
+    "raw_scores": {
+      "complexity": 1.9,
+      "filtering": 0.0,
+      "algorithm": 0.5
+    }
+  },
+  "simulation": {
+    "initial_posts": 78,
+    "after_pantry": 78,
+    "after_diet": 78,
+    "after_kitchen": 45,
+    "diet_filter_rate": 0.0,
+    "kitchen_filter_rate": 42.30769230769231,
+    "overall_filter_rate": 42.30769230769231,
+    "diet_rejection_reasons": {},
+    "api_calls": 3,
+    "errors": [],
+    "score_stats": {
+      "min": 3.5,
+      "max": 102.5,
+      "mean": 14.3,
+      "median": 10.5,
+      "p50": 10.5,
+      "p75": 15.5,
+      "p90": 26.0
+    }
+  }
+}

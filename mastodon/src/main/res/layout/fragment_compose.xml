@@ -403,16 +403,16 @@
 
 					</LinearLayout>
 
-					<ImageButton
-						android:id="@+id/quote_post_remove"
-						android:layout_width="48dp"
-						android:layout_height="48dp"
-						android:layout_gravity="top|end"
-						android:layout_margin="8dp"
-						android:background="@drawable/bg_quote_post_remove"
-						android:src="@drawable/ic_fluent_dismiss_24_regular"
-						android:tint="?colorM3OnSurfaceInverse"
-						android:contentDescription="@string/cancel_quote"/>
+				<ImageButton
+					android:id="@+id/quoted_post_remove"
+					android:layout_width="48dp"
+					android:layout_height="48dp"
+					android:layout_gravity="top|end"
+					android:layout_margin="8dp"
+					android:background="@drawable/bg_quote_post_remove"
+					android:src="@drawable/ic_fluent_dismiss_24_regular"
+					android:tint="?colorM3OnSurfaceInverse"
+					android:contentDescription="@string/cancel_quote"/>
 
 				</FrameLayout>
 

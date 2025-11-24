@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.AdapterView;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -27,7 +26,6 @@ import org.joinmastodon.android.ui.utils.UiUtils;
 import org.joinmastodon.android.ui.views.FloatingHintEditTextLayout;
 
 import java.util.ArrayList;
-import java.util.List;
 
 import me.grishka.appkit.utils.V;
 import me.grishka.appkit.views.BottomSheet;
@@ -39,6 +37,7 @@ public class ComposerVisibilitySheet extends BottomSheet{
 	private final FloatingHintEditTextLayout quotePolicySpinnerLayout;
 	private StatusQuotePolicy userSelectedPolicy;
 	private final Listener listener;
+	private ArrayList<ListItem<StatusQuotePolicy>> quotePolicyItems;
 
 	public ComposerVisibilitySheet(@NonNull Context context,
 								   StatusPrivacy defaultVisibility,
@@ -81,12 +80,32 @@ public class ComposerVisibilitySheet extends BottomSheet{
 		visibilitySpinner.setAdapter(new SpinnerListItemsAdapter<>(new GenericListItemsAdapter<>(items)));
 		ViewGroup.MarginLayoutParams llp=(ViewGroup.MarginLayoutParams) visibilitySpinnerLayout.getLabel().getLayoutParams();
 		llp.setMarginStart(llp.getMarginStart()+V.dp(16));
-		for(int i=0;i<items.size();i++){
-			if(items.get(i).parentObject==defaultVisibility){
-				visibilitySpinner.setSelection(i);
+		
+		// Validar e limitar defaultVisibility antes do loop
+		StatusPrivacy clampedVisibility = defaultVisibility;
+		
+		// Se defaultVisibility for mais visível que maxVisibility, ajustar para maxVisibility
+		if (!defaultVisibility.isLessVisibleThan(maxVisibility)) {
+			clampedVisibility = maxVisibility;
+		}
+		
+		// Se defaultVisibility for LOCAL ou outro valor não suportado, ajustar para um valor válido
+		if (clampedVisibility == StatusPrivacy.LOCAL) {
+			// LOCAL não está na lista, usar maxVisibility se permitido, senão PRIVATE (sempre disponível)
+			clampedVisibility = !maxVisibility.isLessVisibleThan(StatusPrivacy.PRIVATE) 
+				? maxVisibility 
+				: StatusPrivacy.PRIVATE;
+		}
+		
+		// Buscar correspondência na lista e definir seleção
+		int selectedIndex = 0; // fallback seguro
+		for(int i=0; i<items.size(); i++){
+			if(items.get(i).parentObject == clampedVisibility){
+				selectedIndex = i;
 				break;
 			}
 		}
+		visibilitySpinner.setSelection(selectedIndex);
 
 		if(!canChangeVisibility){
 			visibilitySpinner.setEnabled(false);
@@ -95,14 +114,19 @@ public class ComposerVisibilitySheet extends BottomSheet{
 
 		quotePolicySpinnerLayout=findViewById(R.id.quote_policy_spinner_wrap);
 		quotePolicySpinner=findViewById(R.id.quote_policy_spinner);
-		ArrayAdapter<String> quotePolicyAdapter=new ArrayAdapter<>(context, R.layout.item_spinner, List.of(
-				context.getString(R.string.quote_policy_public),
-				context.getString(R.string.quote_policy_followers),
-				context.getString(R.string.quote_policy_nobody)
-		));
-		quotePolicySpinner.setAdapter(quotePolicyAdapter);
+		quotePolicyItems=new ArrayList<>();
+		quotePolicyItems.add(new ListItem<>(context.getString(R.string.quote_policy_public), null, 0, null, StatusQuotePolicy.PUBLIC, 0, false));
+		quotePolicyItems.add(new ListItem<>(context.getString(R.string.quote_policy_followers), null, 0, null, StatusQuotePolicy.FOLLOWERS, 0, false));
+		quotePolicyItems.add(new ListItem<>(context.getString(R.string.quote_policy_nobody), null, 0, null, StatusQuotePolicy.NOBODY, 0, false));
+		for(ListItem<?> item:quotePolicyItems)
+			item.isEnabled=true;
+		quotePolicySpinner.setAdapter(new SpinnerListItemsAdapter<>(new GenericListItemsAdapter<>(quotePolicyItems)));
 		llp=(ViewGroup.MarginLayoutParams) quotePolicySpinnerLayout.getLabel().getLayoutParams();
 		llp.setMarginStart(llp.getMarginStart()+V.dp(16));
+		
+		// Definir seleção inicial baseada no defaultPolicy
+		int defaultPolicyIndex=findQuotePolicyIndex(defaultPolicy);
+		quotePolicySpinner.setSelection(defaultPolicyIndex);
 
 		View banner=findViewById(R.id.banner);
 		banner.setVisibility(View.GONE);
@@ -135,13 +159,13 @@ public class ComposerVisibilitySheet extends BottomSheet{
 
 		saveBtn.setOnClickListener(v->{
 			StatusPrivacy privacy=items.get(visibilitySpinner.getSelectedItemPosition()).parentObject;
-			StatusQuotePolicy policy=StatusQuotePolicy.values()[quotePolicySpinner.getSelectedItemPosition()];
-			if(listener.onSelected(this, privacy, policy)){
+			StatusQuotePolicy policy=quotePolicyItems.get(quotePolicySpinner.getSelectedItemPosition()).parentObject;
+			if(listener!=null && listener.onSelected(this, privacy, policy)){
 				dismiss();
 			}
 		});
 
-		updateQuotePolicyForVisibility(defaultVisibility);
+		updateQuotePolicyForVisibility(clampedVisibility);
 
 		visibilitySpinner.setAccessibilityDelegate(new HintTextAccessibilityDelegate(R.string.compose_visibility));
 		quotePolicySpinner.setAccessibilityDelegate(new HintTextAccessibilityDelegate(R.string.compose_quote_policy));
@@ -155,29 +179,29 @@ public class ComposerVisibilitySheet extends BottomSheet{
 
 	private void updateQuotePolicyForVisibility(StatusPrivacy visibility){
 		switch(visibility){
-			case PUBLIC -> {
+			case PUBLIC, UNLISTED -> {
 				quotePolicySpinner.setEnabled(true);
-				quotePolicySpinner.setSelection(userSelectedPolicy.ordinal());
+				int index=findQuotePolicyIndex(userSelectedPolicy);
+				quotePolicySpinner.setSelection(index);
 				quotePolicySpinnerLayout.setAlpha(1f);
 			}
-			case UNLISTED -> {
-				quotePolicySpinner.setEnabled(true);
-				quotePolicySpinner.setSelection(userSelectedPolicy.ordinal());
-				quotePolicySpinnerLayout.setAlpha(1f);
-			}
-			case PRIVATE -> {
+			case PRIVATE, DIRECT -> {
 				quotePolicySpinner.setEnabled(false);
-				userSelectedPolicy=StatusQuotePolicy.values()[quotePolicySpinner.getSelectedItemPosition()];
-				quotePolicySpinner.setSelection(StatusQuotePolicy.NOBODY.ordinal());
-				quotePolicySpinnerLayout.setAlpha(0.5f);
-			}
-			case DIRECT -> {
-				quotePolicySpinner.setEnabled(false);
-				userSelectedPolicy=StatusQuotePolicy.values()[quotePolicySpinner.getSelectedItemPosition()];
-				quotePolicySpinner.setSelection(StatusQuotePolicy.NOBODY.ordinal());
+				userSelectedPolicy=quotePolicyItems.get(quotePolicySpinner.getSelectedItemPosition()).parentObject;
+				int nobodyIndex=findQuotePolicyIndex(StatusQuotePolicy.NOBODY);
+				quotePolicySpinner.setSelection(nobodyIndex);
 				quotePolicySpinnerLayout.setAlpha(0.5f);
 			}
 		}
+	}
+	
+	private int findQuotePolicyIndex(StatusQuotePolicy policy){
+		for(int i=0; i<quotePolicyItems.size(); i++){
+			if(quotePolicyItems.get(i).parentObject==policy){
+				return i;
+			}
+		}
+		return 0; // fallback seguro
 	}
 
 	public interface Listener{

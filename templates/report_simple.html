@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Relatório de Receita - {{ recipe_name }}</title>
+    <link rel="stylesheet" href="report.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Relatório de Receita</h1>
+            <h2>{{ recipe_name }}</h2>
+            <p class="meta">ID: {{ recipe_id }} | Data: {{ evaluation_date }}</p>
+        </header>
+
+        <section class="overview">
+            <h3>⭐ Score Geral</h3>
+            <div class="score-display">
+                <div class="score-value">{{ overall_score }}/1.0</div>
+                <div class="score-bar">
+                    <div class="score-fill" style="width: {{ overall_score_percent }}%"></div>
+                </div>
+            </div>
+            <div class="score-components">
+                <div class="component">
+                    <span class="label">Complexidade:</span>
+                    <span class="value">{{ complexity_score }}</span>
+                </div>
+                <div class="component">
+                    <span class="label">Filtragem:</span>
+                    <span class="value">{{ filtering_score }}</span>
+                </div>
+                <div class="component">
+                    <span class="label">Algoritmo:</span>
+                    <span class="value">{{ algorithm_score }}</span>
+                </div>
+            </div>
+        </section>
+
+        <section class="pantry">
+            <h3>📦 Pantry (Fonte de Dados)</h3>
+            <table>
+                <tr>
+                    <th>Scope</th>
+                    <td>{{ pantry_scope }}</td>
+                </tr>
+                <tr>
+                    <th>Hashtags Incluídas</th>
+                    <td>{{ pantry_hashtags_include_count }}</td>
+                </tr>
+                <tr>
+                    <th>Hashtags Excluídas</th>
+                    <td>{{ pantry_hashtags_exclude_count }}</td>
+                </tr>
+                <tr>
+                    <th>Complexidade</th>
+                    <td>{{ pantry_complexity }}/3.0</td>
+                </tr>
+                <tr>
+                    <th>Chamadas API Estimadas</th>
+                    <td>{{ pantry_api_calls }}</td>
+                </tr>
+                <tr>
+                    <th>Cobertura</th>
+                    <td>{{ pantry_coverage }}</td>
+                </tr>
+            </table>
+            {% if pantry_hashtags_include %}
+            <div class="hashtags">
+                <strong>Hashtags:</strong>
+                {% for tag in pantry_hashtags_include %}
+                <span class="tag">#{{ tag }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="diet">
+            <h3>🥗 Diet (Filtros)</h3>
+            <table>
+                <tr>
+                    <th>Severidade dos Filtros</th>
+                    <td>{{ diet_severity }}/1.0</td>
+                </tr>
+                <tr>
+                    <th>Taxa de Filtragem Estimada</th>
+                    <td>{{ diet_filter_rate }}%</td>
+                </tr>
+                <tr>
+                    <th>Alt Text Obrigatório</th>
+                    <td>{{ '✅ Sim' if diet_must_have_alt_text else '❌ Não' }}</td>
+                </tr>
+                <tr>
+                    <th>Mídia Sensível Bloqueada</th>
+                    <td>{{ '✅ Sim' if diet_no_sensitive_media else '❌ Não' }}</td>
+                </tr>
+                <tr>
+                    <th>Palavras Bloqueadas</th>
+                    <td>{{ diet_keyword_count }}</td>
+                </tr>
+            </table>
+            {% if diet_keywords %}
+            <div class="keywords">
+                <strong>Palavras bloqueadas:</strong>
+                {% for keyword in diet_keywords %}
+                <span class="keyword">{{ keyword }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </section>
+
+        <section class="kitchen">
+            <h3>🍳 Kitchen (Processamento)</h3>
+            <table>
+                <tr>
+                    <th>Ordenação</th>
+                    <td>{{ kitchen_base_sort }}</td>
+                </tr>
+                <tr>
+                    <th>Agressividade do Algoritmo</th>
+                    <td>{{ kitchen_aggressiveness }}/1.0</td>
+                </tr>
+                <tr>
+                    <th>Modificadores</th>
+                    <td>{{ kitchen_modifiers_count }}</td>
+                </tr>
+                {% if kitchen_heat_threshold %}
+                <tr>
+                    <th>Heat Threshold</th>
+                    <td>{{ kitchen_heat_threshold }}%</td>
+                </tr>
+                {% endif %}
+                {% if kitchen_freshness_decay %}
+                <tr>
+                    <th>Freshness Decay</th>
+                    <td>{{ kitchen_freshness_decay }} minutos</td>
+                </tr>
+                {% endif %}
+            </table>
+        </section>
+
+        {% if simulation %}
+        <section class="simulation">
+            <h3>🔄 Simulação de Processamento</h3>
+            <table>
+                <tr>
+                    <th>Posts Iniciais</th>
+                    <td>{{ simulation_initial }}</td>
+                </tr>
+                <tr>
+                    <th>Após Pantry</th>
+                    <td>{{ simulation_after_pantry }}</td>
+                </tr>
+                <tr>
+                    <th>Após Diet</th>
+                    <td>{{ simulation_after_diet }} (filtrados: {{ simulation_diet_rate }}%)</td>
+                </tr>
+                <tr>
+                    <th>Após Kitchen</th>
+                    <td>{{ simulation_after_kitchen }} (filtrados: {{ simulation_kitchen_rate }}%)</td>
+                </tr>
+                <tr>
+                    <th>Taxa Total de Filtragem</th>
+                    <td>{{ simulation_overall_rate }}%</td>
+                </tr>
+            </table>
+        </section>
+        {% endif %}
+
+        <footer>
+            <p>Gerado por Moshidon Feed Chef Evaluation Tool</p>
+        </footer>
+    </div>
+</body>
+</html>
+

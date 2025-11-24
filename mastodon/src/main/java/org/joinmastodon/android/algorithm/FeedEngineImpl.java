@@ -25,11 +25,14 @@ import me.grishka.appkit.api.ErrorResponse;
 public class FeedEngineImpl implements FeedEngine {
     private static final String TAG = "FeedEngine";
     private final String accountID;
+    private final NetworkReachCalculator networkReachCalculator;
     private volatile boolean cancelled = false;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
 
     public FeedEngineImpl(String accountID) {
         this.accountID = accountID;
+        this.networkReachCalculator = new NetworkReachCalculator(accountID);
+        this.networkReachCalculator.preloadFirstDegree();
     }
 
     @Override
@@ -48,6 +51,12 @@ public class FeedEngineImpl implements FeedEngine {
 
                 // STAGE 2: DIET
                 List<Status> diet = applyDiet(pantry, recipe.diet);
+                
+                // Apply Network Reach Filter
+                if (recipe.pantry.networkReach != null && recipe.pantry.networkReach.enabled) {
+                    diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach);
+                }
+                
                 reportStage(Stage.DIET, diet, callback);
 
                 if (cancelled) return;
@@ -111,6 +120,18 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             }
         }
+
+        // Filter by hashtags if specified
+        if (config.hashtagsInclude != null && !config.hashtagsInclude.isEmpty()) {
+            List<Status> filtered = new ArrayList<>();
+            for (Status s : unique) {
+                if (hasMatchingHashtag(s, config.hashtagsInclude)) {
+                    filtered.add(s);
+                }
+            }
+            return filtered;
+        }
+
         return unique;
     }
 
@@ -162,6 +183,42 @@ public class FeedEngineImpl implements FeedEngine {
                  latch.countDown();
              }
         }).exec(accountID);
+    }
+
+    private boolean hasMatchingHashtag(Status status, List<String> requiredHashtags) {
+        if (requiredHashtags == null || requiredHashtags.isEmpty()) {
+            return true; // Se não há hashtags requeridas, aceita qualquer post
+        }
+
+        Status contentStatus = status.reblog != null ? status.reblog : status;
+
+        if (contentStatus.tags == null || contentStatus.tags.isEmpty()) {
+            return false; // Post sem tags não pode ter hashtags requeridas
+        }
+
+        // Normalizar hashtags requeridas para lowercase
+        List<String> normalizedRequired = new ArrayList<>();
+        for (String tag : requiredHashtags) {
+            if (tag != null && !tag.trim().isEmpty()) {
+                normalizedRequired.add(tag.trim().toLowerCase());
+            }
+        }
+
+        if (normalizedRequired.isEmpty()) {
+            return true; // Lista vazia após normalização = aceita tudo
+        }
+
+        // Verificar se alguma tag do post corresponde às requeridas
+        for (org.joinmastodon.android.model.Hashtag postTag : contentStatus.tags) {
+            if (postTag.name != null) {
+                String normalizedPostTag = postTag.name.toLowerCase();
+                if (normalizedRequired.contains(normalizedPostTag)) {
+                    return true; // Encontrou match
+                }
+            }
+        }
+
+        return false; // Nenhuma hashtag correspondeu
     }
 
     private List<Status> applyDiet(List<Status> input, FeedRecipe.DietConfig config) {
@@ -216,6 +273,52 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         return true;
+    }
+
+    private List<Status> applyNetworkReachFilter(List<Status> input, FeedRecipe.NetworkReachConfig config) {
+        if (!config.enabled || config.maxDegrees == null) return input;
+
+        List<Status> result = new ArrayList<>();
+        int maxDegrees = config.maxDegrees;
+        int includedCount = 0;
+        int excludedCount = 0;
+        int unknownCount = 0;
+
+        for (Status status : input) {
+            Status contentStatus = status.reblog != null ? status.reblog : status;
+            if (contentStatus.account == null || contentStatus.account.id == null) {
+                // Skip posts with invalid account info
+                excludedCount++;
+                continue;
+            }
+            
+            String authorId = contentStatus.account.id;
+
+            if (config.includeSelf && authorId.equals(accountID)) {
+                result.add(status);
+                includedCount++;
+                continue;
+            }
+
+            int degrees = networkReachCalculator.calculateDegrees(authorId, maxDegrees);
+
+            // If degree is unknown (-1), include the post by default
+            // This handles cases where cache is not yet populated
+            if (degrees == -1) {
+                result.add(status);
+                unknownCount++;
+            } else if (degrees <= maxDegrees) {
+                result.add(status);
+                includedCount++;
+            } else {
+                excludedCount++;
+            }
+        }
+        
+        Log.d(TAG, String.format("Network reach filter: %d included, %d excluded, %d unknown (included by default)", 
+            includedCount, excludedCount, unknownCount));
+        
+        return result;
     }
 
     private List<Status> applyKitchen(List<Status> input, FeedRecipe.KitchenConfig config) {
@@ -281,14 +384,17 @@ public class FeedEngineImpl implements FeedEngine {
     private double calculatePercentile(List<StatusWithScore> items, int percentile) {
         if (items.isEmpty()) return 0;
         if (percentile <= 0) return -1.0; // Cool (show all) -1 ensures score >= 0 passes
-        if (percentile >= 100) return Double.MAX_VALUE;
 
         List<Double> scores = new ArrayList<>();
         for (StatusWithScore item : items) {
             scores.add(item.score);
         }
-        Collections.sort(scores);
         
+        if (percentile >= 100) {
+            return Collections.max(scores);
+        }
+        
+        Collections.sort(scores);
         int index = (int) Math.ceil(percentile / 100.0 * scores.size()) - 1;
         return scores.get(Math.max(0, index));
     }

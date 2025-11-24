@@ -413,7 +413,7 @@ public class TimelineDefinition {
 		BOOKMARKS(R.drawable.ic_fluent_bookmark_multiple_24_regular, R.string.bookmarks, true),
 		FAVORITES(R.drawable.ic_fluent_star_24_regular, R.string.your_favorites, true),
         ALGORITHMIC(R.drawable.ic_fluent_receipt_sparkles_24_regular, R.string.sk_timeline_algorithmic, true),
-        FEED_CHEF(R.drawable.ic_fluent_food_pizza_24_regular, R.string.sk_timeline_algorithmic, true);
+        FEED_CHEF(R.drawable.ic_fluent_food_pizza_24_regular, R.string.sk_timeline_feed_chef, true);
 
         public final int iconRes, nameRes;
         public final boolean hidden;

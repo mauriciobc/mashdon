@@ -11,6 +11,7 @@ import android.widget.TextView;
 
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.api.session.AccountLocalPreferences;
+import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.api.session.FeedRecipeStorage;
 import org.joinmastodon.android.model.FeedRecipe;
@@ -18,6 +19,7 @@ import org.joinmastodon.android.model.TimelineDefinition;
 import org.joinmastodon.android.ui.M3AlertDialogBuilder;
 import org.joinmastodon.android.ui.utils.UiUtils;
 import android.widget.Toast;
+import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,6 +31,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import me.grishka.appkit.Nav;
 
 public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
+    private static final String TAG = "FeedChefListFragment";
     private String accountID;
     private FeedRecipeStorage storage;
     private RecipesAdapter adapter;
@@ -47,20 +50,31 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
             accountID = getArguments().getString("account");
         }
         if (accountID == null) {
-             try {
-                 accountID = AccountSessionManager.getInstance().getLoggedInAccounts().get(0).getID();
-             } catch (Exception e) { accountID = ""; }
+            List<AccountSession> accounts = AccountSessionManager.getInstance().getLoggedInAccounts();
+            if (accounts.isEmpty()) {
+                Log.w(TAG, "No logged-in accounts available for FeedChef");
+                // Show error and finish activity if possible
+                if (getActivity() != null) {
+                    Toast.makeText(getActivity(), R.string.err_not_logged_in, Toast.LENGTH_SHORT).show();
+                    getActivity().finish();
+                }
+                return;
+            }
+            accountID = accounts.get(0).getID();
         }
     }
     
     @Override
     protected void onShown() {
         super.onShown();
-        if (!loaded && !dataLoading) {
-            loadData();
-        } else if (loaded && !dataLoading) {
-            // Reload data when fragment becomes visible again (e.g., after saving a recipe)
-            loadData();
+        // Reload data when fragment becomes visible to ensure UI is in sync
+        // This handles cases where recipes were modified in other fragments/activities
+        if (!dataLoading && list != null) {
+            Log.d(TAG, "Fragment shown, reloading data");
+            // Use reload() instead of loadData() to properly clear existing data first
+            // loadData() doesn't set refreshing=true, so onDataLoaded() would APPEND data
+            // causing duplicate cards when returning from edit
+            reload();
         }
     }
 
@@ -76,7 +90,7 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
             fab.setId(R.id.fab_add);
             fab.setImageResource(R.drawable.ic_fluent_add_24_regular);
             fab.setBackgroundResource(R.drawable.bg_fab);
-            fab.setContentDescription("Create Recipe");
+            fab.setContentDescription(getString(R.string.create_recipe));
             fab.setScaleType(android.widget.ImageView.ScaleType.CENTER);
             
             FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
@@ -102,20 +116,29 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
         if (storage == null) {
             storage = new FeedRecipeStorage(getActivity(), accountID);
         }
-        List<FeedRecipe> recipes = storage.loadRecipes();
         
-        // Remove duplicates by ID (keep the last occurrence)
-        java.util.Map<String, FeedRecipe> uniqueRecipes = new java.util.LinkedHashMap<>();
-        for (FeedRecipe recipe : recipes) {
-            if (recipe != null && recipe.id != null && !recipe.id.isEmpty()) {
-                uniqueRecipes.put(recipe.id, recipe);
+        try {
+            List<FeedRecipe> recipes = storage.loadRecipes();
+            
+            // Remove duplicates by ID (keep the last occurrence) - storage should handle this, but be safe
+            java.util.Map<String, FeedRecipe> uniqueRecipes = new java.util.LinkedHashMap<>();
+            for (FeedRecipe recipe : recipes) {
+                if (recipe != null && recipe.id != null && !recipe.id.isEmpty()) {
+                    uniqueRecipes.put(recipe.id, recipe);
+                }
             }
+            recipes = new ArrayList<>(uniqueRecipes.values());
+            
+            Log.d(TAG, "Loaded " + recipes.size() + " recipes from storage");
+            
+            // Note: onDataLoaded will only clear existing data if refreshing==true
+            // We use reload() in onShown() which properly sets up the refresh state
+            onDataLoaded(recipes, false);
+        } catch (Exception e) {
+            Log.e(TAG, "Error loading recipes", e);
+            Toast.makeText(getActivity(), "Error loading recipes", Toast.LENGTH_SHORT).show();
+            onDataLoaded(new ArrayList<>(), false);
         }
-        recipes = new ArrayList<>(uniqueRecipes.values());
-        
-        // When offset is 0, onDataLoaded will replace existing data
-        // When offset > 0, it will append (for pagination, though we don't support it yet)
-        onDataLoaded(recipes, false);
     }
 
     @Override
@@ -175,31 +198,41 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
                     .setTitle(R.string.delete)
                     .setMessage(getString(R.string.sk_delete_list_confirm, recipeName))
                     .setPositiveButton(R.string.delete, (dlg, which) -> {
-                        // Delete from storage first
-                        storage.deleteRecipe(recipeId);
-                        
-                        // Find and remove from data list by ID (in case position changed)
-                        int posToRemove = -1;
-                        for (int i = 0; i < data.size(); i++) {
-                            if (recipeId.equals(data.get(i).id)) {
-                                posToRemove = i;
-                                break;
+                        try {
+                            Log.d(TAG, "Deleting recipe: " + recipeId);
+                            
+                            // Delete from storage first (this is now synchronous with commit())
+                            storage.deleteRecipe(recipeId);
+                            
+                            // Also remove from timelines if it exists there
+                            AccountLocalPreferences prefs = AccountSessionManager.get(accountID).getLocalPreferences();
+                            if (prefs.timelines != null) {
+                                int removedCount = 0;
+                                for (int i = prefs.timelines.size() - 1; i >= 0; i--) {
+                                    TimelineDefinition tl = prefs.timelines.get(i);
+                                    if (tl != null 
+                                        && tl.getType() == TimelineDefinition.TimelineType.FEED_CHEF 
+                                        && recipeId.equals(tl.getRecipeId())) {
+                                        prefs.timelines.remove(i);
+                                        removedCount++;
+                                    }
+                                }
+                                if (removedCount > 0) {
+                                    prefs.save();
+                                    Log.d(TAG, "Removed " + removedCount + " timeline(s) for recipe: " + recipeId);
+                                }
                             }
-                        }
-                        
-                        if (posToRemove >= 0) {
-                            data.remove(posToRemove);
-                            adapter.notifyItemRemoved(posToRemove);
-                        }
-                        
-                        // Also remove from timelines if it exists there
-                        AccountLocalPreferences prefs = AccountSessionManager.get(accountID).getLocalPreferences();
-                        if (prefs.timelines != null) {
-                            prefs.timelines.removeIf(tl -> 
-                                tl.getType() == TimelineDefinition.TimelineType.FEED_CHEF 
-                                && recipeId.equals(tl.getRecipeId())
-                            );
-                            prefs.save();
+                            
+                            // Reload data from storage to ensure UI is in sync
+                            // This is safer than manually removing from the list
+                            loadData();
+                            
+                            Toast.makeText(getActivity(), "Recipe deleted", Toast.LENGTH_SHORT).show();
+                        } catch (Exception e) {
+                            Log.e(TAG, "Failed to delete recipe: " + recipeId, e);
+                            Toast.makeText(getActivity(), "Error deleting recipe: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                            // Reload data anyway to ensure UI consistency
+                            loadData();
                         }
                     })
                     .setNegativeButton(R.string.cancel, null)

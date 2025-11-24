@@ -52,6 +52,10 @@ public class FeedChefPreviewSheet extends BottomSheet {
         subtitle = findViewById(R.id.subtitle);
         loadingProgress = findViewById(R.id.loading_progress);
         Button closeButton = findViewById(R.id.close);
+        
+        if (previewRecycler == null || subtitle == null || loadingProgress == null || closeButton == null) {
+            throw new IllegalStateException("Required views not found in layout");
+        }
 
         closeButton.setOnClickListener(v -> dismiss());
 
@@ -151,7 +155,8 @@ public class FeedChefPreviewSheet extends BottomSheet {
             String username = (content.account != null) ? content.account.username : "";
             
             holder.text1.setText(name + " @" + username);
-            holder.text2.setText(content.getStrippedText());
+            String text = content.getStrippedText();
+            holder.text2.setText(text != null ? text : "");
         }
 
         @Override

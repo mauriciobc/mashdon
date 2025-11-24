@@ -311,8 +311,11 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			});
 
 			Instance instance=session.getInstance().orElse(null);
-			TextView quoteOption=menu.findViewById(R.id.quote);
-			configureQuoteOption(quoteOption, dialog, v, instance);
+			View quoteView = menu.findViewById(R.id.quote);
+			if (quoteView instanceof TextView) {
+				TextView quoteOption = (TextView) quoteView;
+				configureQuoteOption(quoteOption, dialog, v, instance);
+			}
 
 			dialog.show();
 			return true;

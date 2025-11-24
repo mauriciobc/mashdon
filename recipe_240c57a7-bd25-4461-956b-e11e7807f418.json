@@ -1,0 +1,31 @@
+{
+  "diet": {
+    "hard_filters": {
+      "min_content_length": 0,
+      "must_have_alt_text": true,
+      "must_have_media": false,
+      "no_sensitive_media": false
+    },
+    "keyword_blocklist": []
+  },
+  "id": "240c57a7-bd25-4461-956b-e11e7807f418",
+  "kitchen": {
+    "base_sort": "score",
+    "modifiers": [
+      {
+        "decay_minutes": 360,
+        "type": "freshness"
+      }
+    ]
+  },
+  "meta": {
+    "name": "🔥HOT!",
+    "version": 0
+  },
+  "pantry": {
+    "fetch_strategy": "mix",
+    "hashtags_exclude": [],
+    "hashtags_include": [],
+    "scope": "federated"
+  }
+}

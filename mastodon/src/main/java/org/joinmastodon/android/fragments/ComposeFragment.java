@@ -416,7 +416,7 @@ public class ComposeFragment extends MastodonToolbarFragment implements OnBackPr
 		quotedPostContent=view.findViewById(R.id.quoted_post_content);
 		quotedPostSpoiler=view.findViewById(R.id.quoted_post_spoiler);
 		quotedPostText=view.findViewById(R.id.quoted_post_text);
-		quotePostRemove=view.findViewById(R.id.quote_post_remove);
+		quotePostRemove=view.findViewById(R.id.quoted_post_remove);
 		quotePostRemove.setOnClickListener(v->removeQuotedStatus());
 
 		PopupMenu attachPopup = new PopupMenu(getContext(), mediaBtn);

@@ -482,38 +482,49 @@ public abstract class StatusDisplayItem{
 		new GetSearchResults(quoteURL, GetSearchResults.Type.STATUSES, true, null, 0, 0).setCallback(new Callback<>(){
 			@Override
 			public void onSuccess(SearchResults results){
-				AccountSessionManager.get(accountID).filterStatuses(results.statuses, filterContext);
-				if (results.statuses == null || results.statuses.isEmpty())
-					return;
+			AccountSessionManager.get(accountID).filterStatuses(results.statuses, filterContext);
+			if (results.statuses == null || results.statuses.isEmpty())
+				return;
 
-				Status quotedStatus=results.statuses.get(0);
-				new GetAccountRelationships(Collections.singletonList(quotedStatus.account.id))
-						.setCallback(new Callback<>(){
-							@Override
-							public void onSuccess(List<Relationship> relationships){
-								if(relationships.isEmpty())
-									return;
+			Status quotedStatus=results.statuses.get(0);
+			if(quotedStatus.account == null) {
+				Log.w("StatusDisplayItem", "quotedStatus.account is null, skipping relationship check for quote: " + quoteURL);
+				// Create quote without relationship check if account is missing
+				Quote quoteObj=status.quote!=null ? status.quote : new Quote();
+				quoteObj.state=Quote.State.ACCEPTED;
+				quoteObj.quotedStatus=quotedStatus;
+				quoteObj.quotedStatusId=quotedStatus.id;
+				status.quote=quoteObj;
+				fragment.updateStatusWithQuote(status);
+				return;
+			}
+			new GetAccountRelationships(Collections.singletonList(quotedStatus.account.id))
+					.setCallback(new Callback<>(){
+						@Override
+						public void onSuccess(List<Relationship> relationships){
+							if(relationships.isEmpty())
+								return;
 
-								Relationship relationship=relationships.get(0);
-								String selfId=AccountSessionManager.get(accountID).self.id;
-								if(!status.account.id.equals(selfId) && (relationship.domainBlocking || relationship.muting || relationship.blocking)) {
-									// do not show posts that are quoting a muted/blocked user
-									fragment.removeStatus(status);
-									return;
-								}
-
-								Quote quoteObj=status.quote!=null ? status.quote : new Quote();
-								quoteObj.state=Quote.State.ACCEPTED;
-								quoteObj.quotedStatus=quotedStatus;
-								quoteObj.quotedStatusId=quotedStatus.id;
-								status.quote=quoteObj;
-								fragment.updateStatusWithQuote(status);
+							Relationship relationship=relationships.get(0);
+							String selfId=AccountSessionManager.get(accountID).self.id;
+							if(!status.account.id.equals(selfId) && (relationship.domainBlocking || relationship.muting || relationship.blocking)) {
+								// do not show posts that are quoting a muted/blocked user
+								fragment.removeStatus(status);
+								return;
 							}
 
-							@Override
-							public void onError(ErrorResponse error){}
-						})
-						.exec(accountID);
+							Quote quoteObj=status.quote!=null ? status.quote : new Quote();
+							quoteObj.state=Quote.State.ACCEPTED;
+							quoteObj.quotedStatus=quotedStatus;
+							quoteObj.quotedStatusId=quotedStatus.id;
+							status.quote=quoteObj;
+							fragment.updateStatusWithQuote(status);
+						}
+
+						@Override
+						public void onError(ErrorResponse error){}
+					})
+					.exec(accountID);
 			}
 
 			@Override

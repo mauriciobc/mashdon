@@ -24,7 +24,7 @@
 			android:layout_width="match_parent"
 			android:layout_height="wrap_content"
 			android:layout_marginTop="24dp"
-			android:text="Feed Preview"
+			android:text="@string/feed_preview_title"
 			android:textAppearance="@style/m3_headline_small"
 			android:textColor="?colorM3OnSurface" />
 
@@ -35,7 +35,7 @@
             android:layout_marginTop="16dp"
             android:textAppearance="@style/m3_body_medium"
             android:textColor="?colorM3OnSurfaceVariant"
-            android:text="Here is a taste of your feed based on current settings." />
+            android:text="@string/feed_preview_description" />
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -50,7 +50,8 @@
                 android:layout_height="48dp"
                 android:layout_gravity="center"
                 android:indeterminate="true"
-                android:visibility="visible"/>
+                android:visibility="visible"
+                android:contentDescription="@string/loading_feed_preview"/>
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/preview_recycler"
@@ -74,7 +75,7 @@
 				android:layout_height="wrap_content"
 				android:minWidth="0dp"
 				android:paddingHorizontal="16dp"
-				android:text="Close" />
+				android:text="@string/close" />
 
 		</LinearLayout>
 

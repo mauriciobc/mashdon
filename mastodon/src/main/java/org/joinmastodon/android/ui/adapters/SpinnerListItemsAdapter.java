@@ -18,6 +18,20 @@ public class SpinnerListItemsAdapter<T> extends BaseAdapter implements SpinnerAd
 		this.actualAdapter=actualAdapter;
 	}
 
+	/**
+	 * Wrapper para armazenar o holder e seu viewType na tag da view.
+	 * Isso permite verificar se o holder reutilizado é compatível com o tipo de view necessário.
+	 */
+	private static class HolderAndType{
+		final ListItemViewHolder<?> holder;
+		final int viewType;
+
+		HolderAndType(ListItemViewHolder<?> holder, int viewType){
+			this.holder=holder;
+			this.viewType=viewType;
+		}
+	}
+
 	@Override
 	public int getCount(){
 		return actualAdapter.getItemCount();
@@ -35,19 +49,76 @@ public class SpinnerListItemsAdapter<T> extends BaseAdapter implements SpinnerAd
 
 	@Override
 	public long getItemId(int position){
-		return position;
+		ListItem<T> item=getItem(position);
+		if(item==null)
+			return position;
+		
+		// Usar parentObject como ID estável se disponível (mais confiável)
+		if(item.parentObject!=null){
+			// Usar hashCode do parentObject, garantindo que seja positivo (long)
+			long id=item.parentObject.hashCode();
+			return id>=0 ? id : -(id+1);
+		}
+		
+		// Fallback: gerar ID estável baseado nas características do item
+		// Combinar title, subtitle e titleRes para criar um hash único
+		long hash=0;
+		if(item.title!=null)
+			hash^=item.title.hashCode();
+		if(item.subtitle!=null)
+			hash^=item.subtitle.hashCode()*31L;
+		hash^=item.titleRes*61L;
+		hash^=item.iconRes*97L;
+		
+		// Garantir que seja positivo
+		return hash>=0 ? hash : -(hash+1);
+	}
+
+	@Override
+	public boolean hasStableIds(){
+		return true;
 	}
 
 	@Override
 	public View getDropDownView(int position, View convertView, ViewGroup parent){
+		int currentViewType=getItemViewType(position);
+		
 		if(convertView==null){
-			ListItemViewHolder<?> holder=actualAdapter.createViewHolder(parent, getItemViewType(position));
+			// Criar novo holder para o tipo de view necessário
+			ListItemViewHolder<?> holder=actualAdapter.createViewHolder(parent, currentViewType);
 			actualAdapter.onBindViewHolder(holder, position);
-			holder.itemView.setTag(holder);
+			// Armazenar holder e viewType na tag para validação futura
+			holder.itemView.setTag(new HolderAndType(holder, currentViewType));
 			return holder.itemView;
 		}else{
-			//noinspection unchecked
-			ListItemViewHolder<?> holder=(ListItemViewHolder<?>) convertView.getTag();
+			// Tentar reutilizar o holder existente, mas verificar compatibilidade do tipo
+			Object tag=convertView.getTag();
+			ListItemViewHolder<?> holder;
+			int storedViewType;
+			
+			if(tag instanceof HolderAndType){
+				// Tag nova com viewType armazenado
+				HolderAndType wrapper=(HolderAndType)tag;
+				holder=wrapper.holder;
+				storedViewType=wrapper.viewType;
+			}else if(tag instanceof ListItemViewHolder){
+				// Compatibilidade: tag antiga com apenas o holder (sem viewType)
+				// Assumir que pode não corresponder e criar novo para segurança
+				holder=null;
+				storedViewType=-1;
+			}else{
+				// Tag inválida ou null, criar novo holder
+				holder=null;
+				storedViewType=-1;
+			}
+			
+			// Se o viewType não corresponde, criar um novo holder
+			if(holder==null || storedViewType!=currentViewType){
+				holder=actualAdapter.createViewHolder(parent, currentViewType);
+				holder.itemView.setTag(new HolderAndType(holder, currentViewType));
+			}
+			
+			// Fazer bind do holder com os dados da posição atual
 			actualAdapter.onBindViewHolder(holder, position);
 			return holder.itemView;
 		}
@@ -63,6 +134,10 @@ public class SpinnerListItemsAdapter<T> extends BaseAdapter implements SpinnerAd
 		}
 
 		ListItem<T> item=getItem(position);
+		if(item==null){
+			((TextView)view).setText("");
+			return view;
+		}
 		if(item.titleRes!=0)
 			((TextView)view).setText(item.titleRes);
 		else

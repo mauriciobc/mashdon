@@ -33,7 +33,8 @@
                 android:inputType="textCapWords"
                 android:hint="My Awesome Feed"
                 android:background="@null"
-                android:padding="16dp"/>
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"/>
         </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
 
         <!-- PANTRY CARD -->
@@ -118,7 +119,8 @@
                         android:imeOptions="actionDone"
                         android:hint="Ingredient"
                         android:background="@null"
-                        android:padding="16dp"/>
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"/>
                 </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
                 
                 <TextView
@@ -137,6 +139,70 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"/>
+
+                <!-- Network Reach Section -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sk_network_reach"
+                    android:textAppearance="@style/m3_title_small"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"/>
+
+                <LinearLayout
+                    android:id="@+id/pantry_network_reach_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/sk_network_reach_enabled"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/pantry_network_reach_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/pantry_network_reach_controls"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/pantry_network_reach_degrees_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/sk_network_reach_degrees"
+                        android:layout_marginTop="8dp"/>
+
+                    <SeekBar
+                        android:id="@+id/pantry_network_reach_slider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="5"
+                        android:progress="3"/>
+
+                    <TextView
+                        android:id="@+id/pantry_network_reach_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:textStyle="bold"
+                        android:text="@string/sk_network_reach_unlimited"/>
+                </LinearLayout>
 
             </LinearLayout>
         </FrameLayout>
@@ -162,6 +228,7 @@
                     android:layout_marginBottom="16dp"/>
 
                 <LinearLayout
+                    android:id="@+id/diet_alt_text_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
@@ -180,10 +247,13 @@
                         android:id="@+id/diet_alt_text_switch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"/>
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
                 </LinearLayout>
 
                 <LinearLayout
+                    android:id="@+id/diet_sensitive_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
@@ -202,7 +272,9 @@
                         android:id="@+id/diet_sensitive_switch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"/>
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
                 </LinearLayout>
 
                 <TextView
@@ -270,18 +342,18 @@
                 <SeekBar
                     android:id="@+id/kitchen_heat_slider"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:max="3"/>
-                    
+                    android:layout_height="wrap_content"/>
+                
                 <TextView
                     android:id="@+id/kitchen_heat_label"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Cool (Show All)"
                     android:layout_gravity="center_horizontal"
+                    android:text="Cool (Show All)"
                     android:textStyle="bold"/>
 
                 <LinearLayout
+                    android:id="@+id/kitchen_freshness_row"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
@@ -301,7 +373,9 @@
                         android:id="@+id/kitchen_freshness_check"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"/>
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
                 </LinearLayout>
 
             </LinearLayout>

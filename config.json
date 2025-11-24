@@ -1,0 +1,16 @@
+{
+  "mastodon": {
+    "instance_url": "https://mastodon.social",
+    "access_token": "lDKTbXCTt0yTVta6GvEt3FAwpUWYO3G5AKiNmbkK1Xw"
+  },
+  "cache": {
+    "enabled": true,
+    "ttl_minutes": 5,
+    "storage": "json"
+  },
+  "api": {
+    "timeout": 30,
+    "max_retries": 3
+  }
+}
+

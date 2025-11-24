@@ -4,6 +4,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import org.joinmastodon.android.R;
 import org.joinmastodon.android.algorithm.FeedEngine;
 import org.joinmastodon.android.algorithm.FeedEngineImpl;
 import org.joinmastodon.android.api.session.FeedRecipeStorage;
@@ -30,17 +31,44 @@ public class FeedChefTimelineFragment extends StatusListFragment {
     @Override
     public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        // Load recipe from storage after accountID is available
-        if (getActivity() != null && accountID != null && recipeId != null) {
+        
+        // Early return if prerequisites are missing
+        if (getActivity() == null || accountID == null || recipeId == null) {
+            onDataLoaded(new ArrayList<>(), false);
+            return;
+        }
+        
+        try {
             FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-            storage.getRecipeById(recipeId).ifPresent(r -> recipe = r);
+            recipe = storage.getRecipeById(recipeId).orElse(null);
+            
+            if (recipe == null) {
+                // Recipe not found - show error and return empty data
+                if (getActivity() != null) {
+                    Toast.makeText(getActivity(), 
+                        getActivity().getString(R.string.error_recipe_not_found), 
+                        Toast.LENGTH_SHORT).show();
+                }
+                onDataLoaded(new ArrayList<>(), false);
+                return;
+            }
+            
+            // Only create engine if recipe is valid
             engine = new FeedEngineImpl(accountID);
+        } catch (Exception e) {
+            // Handle any unexpected errors during recipe loading
+            if (getActivity() != null) {
+                Toast.makeText(getActivity(), 
+                    getActivity().getString(R.string.error_loading_recipe, e.getMessage()), 
+                    Toast.LENGTH_SHORT).show();
+            }
+            onDataLoaded(new ArrayList<>(), false);
         }
     }
 
     @Override
     protected void doLoadData(int offset, int count) {
-        if (recipe == null) {
+        if (recipe == null || engine == null) {
             onDataLoaded(new ArrayList<>(), false);
             return;
         }
