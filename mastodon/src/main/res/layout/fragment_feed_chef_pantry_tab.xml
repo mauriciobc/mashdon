@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_filled_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="The Pantry (Ingredients)"
+                    android:textAppearance="@style/m3_title_medium"
+                    android:layout_marginBottom="16dp"/>
+
+                <!-- Natural Language Interface -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="I want to see posts from"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginBottom="8dp"/>
+
+                <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+                    android:id="@+id/pantry_scope_spinner_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="12dp"
+                    app:labelTextColor="?colorM3Primary"
+                    android:foreground="@drawable/bg_m3_outlined_text_field"
+                    android:hint="Scope">
+
+                    <Spinner
+                        android:id="@+id/pantry_scope_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:layout_marginBottom="8dp"
+                        android:minHeight="48dp"
+                        android:dropDownWidth="match_parent"
+                        android:background="@null"
+                        android:elevation="0dp"/>
+                </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+                
+                <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
+                    android:id="@+id/pantry_list_input_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:visibility="gone"
+                    app:labelTextColor="?colorM3Primary"
+                    android:foreground="@drawable/bg_m3_outlined_text_field">
+
+                    <EditText
+                        android:id="@+id/pantry_list_input"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="text"
+                        android:hint="List ID (Optional)"
+                        android:background="@null"
+                        android:padding="16dp"/>
+                </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="containing these hashtags:"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"/>
+
+                <com.hootsuite.nachos.NachoTextView
+                    android:id="@+id/pantry_hashtags_include"
+                    style="@style/Widget.Mastodon.M3.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="#science, #space..."
+                    android:paddingVertical="8dp"
+                    android:layout_marginBottom="16dp"
+                    app:chipBackground="?colorM3SecondaryContainer"
+                    app:chipTextColor="?android:textColorPrimary"
+                    android:inputType="text|textNoSuggestions"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="but exclude posts with these hashtags:"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginBottom="8dp"/>
+
+                <com.hootsuite.nachos.NachoTextView
+                    android:id="@+id/pantry_hashtags_exclude"
+                    style="@style/Widget.Mastodon.M3.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="#drama, #politics..."
+                    android:paddingVertical="8dp"
+                    android:layout_marginBottom="8dp"
+                    app:chipBackground="?colorM3ErrorContainer"
+                    app:chipTextColor="?colorM3OnErrorContainer"
+                    android:inputType="text|textNoSuggestions"/>
+
+                <!-- Network Reach Section -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/sk_network_reach"
+                    android:textAppearance="@style/m3_title_small"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"/>
+
+                <LinearLayout
+                    android:id="@+id/pantry_network_reach_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/sk_network_reach_enabled"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/pantry_network_reach_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/pantry_network_reach_controls"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:id="@+id/pantry_network_reach_degrees_label"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/sk_network_reach_degrees"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"
+                        android:layout_marginTop="8dp"/>
+
+                    <SeekBar
+                        android:id="@+id/pantry_network_reach_slider"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:max="5"
+                        android:progress="3"
+                        android:contentDescription="@string/sk_network_reach_degrees"/>
+
+                    <TextView
+                        android:id="@+id/pantry_network_reach_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center_horizontal"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textStyle="bold"
+                        android:textColor="?colorM3Primary"
+                        android:layout_marginBottom="8dp"
+                        android:text="@string/sk_network_reach_unlimited"/>
+
+                    <LinearLayout
+                        android:id="@+id/pantry_network_reach_include_unknown_row"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:minHeight="48dp"
+                        android:layout_marginTop="8dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sk_network_reach_include_unknown"
+                                android:textAppearance="@style/m3_body_large"
+                                android:textColor="?colorM3OnSurface"/>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/sk_network_reach_include_unknown_hint"
+                                android:textAppearance="@style/m3_body_small"
+                                android:textColor="?colorM3OnSurfaceVariant"/>
+                        </LinearLayout>
+
+                        <org.joinmastodon.android.ui.views.M3Switch
+                            android:id="@+id/pantry_network_reach_include_unknown_switch"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:focusable="false"
+                            android:clickable="false"/>
+                    </LinearLayout>
+                </LinearLayout>
+
+            </LinearLayout>
+        </FrameLayout>
+
+    </LinearLayout>
+</ScrollView>
+

@@ -90,7 +90,12 @@ public class TrendAnalyzer {
                 frequencies.add(0);
             }
             
-            double trendScore = calculateTrendScore(frequencies);
+            // Converter para List<Double> e calcular score
+            List<Double> doubleValues = frequencies.stream()
+                    .map(Integer::doubleValue)
+                    .collect(Collectors.toList());
+            
+            double trendScore = calculateTrendScore(doubleValues);
             if (trendScore > 0.0) {
                 trendScores.put(hashtag, trendScore);
             }
@@ -100,24 +105,25 @@ public class TrendAnalyzer {
     }
     
     /**
-     * Calcula score de tendência baseado na frequência ao longo dos períodos.
+     * Calcula score de tendência baseado em valores numéricos ao longo dos períodos.
+     * Preserva precisão double para valores decimais (ex: engajamento médio).
      * 
      * Score aumenta se:
-     * - Frequência aumenta ao longo do tempo (crescimento)
-     * - Frequência recente é alta (popularidade atual)
+     * - Valores aumentam ao longo do tempo (crescimento)
+     * - Valores recentes são altos (popularidade atual)
      * 
-     * @param frequencies Lista de frequências por período (0 = mais antigo, último = mais recente)
+     * @param values Lista de valores por período (0 = mais antigo, último = mais recente)
      * @return Score de 0.0 (sem tendência) a 1.0 (tendência forte)
      */
-    private double calculateTrendScore(List<Integer> frequencies) {
-        if (frequencies == null || frequencies.isEmpty()) {
+    private double calculateTrendScore(List<Double> values) {
+        if (values == null || values.isEmpty()) {
             return 0.0;
         }
         
-        int numPeriods = frequencies.size();
+        int numPeriods = values.size();
         if (numPeriods < 2) {
-            // Se há apenas um período, usar frequência como base
-            return Math.min(1.0, frequencies.get(0) / 10.0);
+            // Se há apenas um período, usar valor como base
+            return Math.min(1.0, values.get(0) / 10.0);
         }
         
         // Calcular crescimento linear (slope)
@@ -128,7 +134,7 @@ public class TrendAnalyzer {
         
         for (int i = 0; i < numPeriods; i++) {
             double x = i;
-            double y = frequencies.get(i);
+            double y = values.get(i);
             sumX += x;
             sumY += y;
             sumXY += x * y;
@@ -140,26 +146,26 @@ public class TrendAnalyzer {
         double denominator = (n * sumX2 - sumX * sumX);
         if (Math.abs(denominator) < 1e-10) {
             // Evitar divisão por zero (todos os períodos têm o mesmo valor de x)
-            return Math.min(1.0, frequencies.get(numPeriods - 1) / 10.0);
+            return Math.min(1.0, values.get(numPeriods - 1) / 10.0);
         }
         double slope = (n * sumXY - sumX * sumY) / denominator;
         
         // Normalizar slope (assumindo que máximo crescimento seria de 0 a 10 posts por período)
         double normalizedSlope = Math.max(0.0, Math.min(1.0, slope / 5.0));
         
-        // Calcular frequência recente (últimos 2 períodos)
-        int recentFreq = 0;
+        // Calcular valor recente (últimos 2 períodos)
+        double recentValue = 0.0;
         if (numPeriods >= 2) {
-            recentFreq = frequencies.get(numPeriods - 1) + frequencies.get(numPeriods - 2);
+            recentValue = values.get(numPeriods - 1) + values.get(numPeriods - 2);
         } else {
-            recentFreq = frequencies.get(numPeriods - 1);
+            recentValue = values.get(numPeriods - 1);
         }
         
-        // Normalizar frequência recente (assumindo que 10+ posts é muito popular)
-        double normalizedRecentFreq = Math.min(1.0, recentFreq / 10.0);
+        // Normalizar valor recente (assumindo que 10+ é muito popular)
+        double normalizedRecentValue = Math.min(1.0, recentValue / 10.0);
         
-        // Score combinado: 60% crescimento, 40% frequência recente
-        double trendScore = (normalizedSlope * 0.6) + (normalizedRecentFreq * 0.4);
+        // Score combinado: 60% crescimento, 40% valor recente
+        double trendScore = (normalizedSlope * 0.6) + (normalizedRecentValue * 0.4);
         
         return Math.max(0.0, Math.min(1.0, trendScore));
     }
@@ -264,18 +270,13 @@ public class TrendAnalyzer {
             }
         }
         
-        // Calcular score de crescimento de engajamento
-        double growthScore = calculateTrendScore(
-            avgEngagementByPeriod.stream()
-                .map(d -> (int) Math.round(d))
-                .collect(Collectors.toList())
-        );
+        // Calcular score de crescimento de engajamento (preservando precisão double)
+        double growthScore = calculateTrendScore(avgEngagementByPeriod);
         
         // Retornar score para todos os posts (simplificado - todos recebem o mesmo score baseado no crescimento geral)
         Map<String, Double> result = new HashMap<>();
         for (Status post : recentPosts) {
-            Status content = post.reblog != null ? post.reblog : post;
-            result.put(content.id, growthScore);
+            result.put(post.id, growthScore);
         }
         
         return result;

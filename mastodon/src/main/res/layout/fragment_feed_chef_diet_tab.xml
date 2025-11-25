@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/colorBackground"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_filled_card">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="The Diet (Filters)"
+                    android:textAppearance="@style/m3_title_medium"
+                    android:layout_marginBottom="16dp"/>
+
+                <!-- Keyword Blocklist -->
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Block posts containing these words:"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginBottom="8dp"/>
+
+                <com.hootsuite.nachos.NachoTextView
+                    android:id="@+id/diet_keywords_blocklist"
+                    style="@style/Widget.Mastodon.M3.EditText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="spoilers, crypto..."
+                    android:paddingVertical="8dp"
+                    android:layout_marginBottom="16dp"
+                    app:chipBackground="?colorM3ErrorContainer"
+                    app:chipTextColor="?colorM3OnErrorContainer"
+                    android:inputType="text|textNoSuggestions"/>
+
+                <!-- Hard Filters -->
+                <LinearLayout
+                    android:id="@+id/diet_alt_text_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+                    
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Must have Alt Text"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/diet_alt_text_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/diet_sensitive_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+                    
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Hide Sensitive Content"
+                        android:textAppearance="@style/m3_body_large"
+                        android:textColor="?colorM3OnSurface"/>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/diet_sensitive_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/diet_positive_only_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp">
+                    
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/feed_chef_positive_only"
+                            android:textAppearance="@style/m3_body_large"
+                            android:textColor="?colorM3OnSurface"/>
+                        
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/feed_chef_positive_only_hint"
+                            android:textAppearance="@style/m3_body_small"
+                            android:textColor="?colorM3OnSurfaceVariant"/>
+                    </LinearLayout>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/diet_positive_only_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:contentDescription="@string/feed_chef_positive_only"/>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Min Content Length"
+                    android:textAppearance="@style/m3_body_medium"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginTop="16dp"/>
+                
+                <SeekBar
+                    android:id="@+id/diet_length_slider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="500"
+                    android:contentDescription="Minimum content length"/>
+
+            </LinearLayout>
+        </FrameLayout>
+
+    </LinearLayout>
+</ScrollView>
+

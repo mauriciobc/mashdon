@@ -65,13 +65,13 @@ public class CoOccurrenceAnalyzer {
         innerMap2.put(term1, innerMap2.getOrDefault(term1, 0) + 1);
     }
 
-    public Set<String> getRelatedTerms(String term, int maxTerms) {
+    public List<String> getRelatedTerms(String term, int maxTerms) {
         if (!coOccurrenceMatrix.containsKey(term)) {
-            return Collections.emptySet();
+            return Collections.emptyList();
         }
 
         Map<String, Integer> related = coOccurrenceMatrix.get(term);
-        if (related == null) return Collections.emptySet();
+        if (related == null) return Collections.emptyList();
 
         // Calculate PMI or just raw frequency for simplicity in this version
         // Using raw frequency is faster and often good enough for small corpora
@@ -81,7 +81,7 @@ public class CoOccurrenceAnalyzer {
                 .sorted((e1, e2) -> e2.getValue().compareTo(e1.getValue())) // Descending frequency
                 .limit(maxTerms)
                 .map(Map.Entry::getKey)
-                .collect(Collectors.toSet());
+                .collect(Collectors.toList());
     }
 }
 

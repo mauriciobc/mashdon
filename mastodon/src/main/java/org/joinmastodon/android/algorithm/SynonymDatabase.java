@@ -2,18 +2,18 @@ package org.joinmastodon.android.algorithm;
 
 import android.content.Context;
 import android.util.Log;
-import org.json.JSONArray;
-import org.json.JSONObject;
-import java.io.BufferedReader;
+import android.util.JsonReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
-import java.util.Collections;
-import java.util.Locale;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 import org.joinmastodon.android.utils.MastodonLanguage;
 
 /**
@@ -27,283 +27,185 @@ import org.joinmastodon.android.utils.MastodonLanguage;
  * Suporta formatos:
  * - Monolíngue legado: {"termo": ["sinonimo1", "sinonimo2"]}
  * - Multilíngue: {"_metadata": {...}, "pt": {"termo": [...]}, "en": {...}}
+ * 
+ * IMPORTANTE: O JSON deve ser pré-processado pelo script Python
+ * (tools/pre_process_synonyms.py) para incluir todas as expansões bidirecionais
+ * e cliques. Este código apenas carrega o JSON otimizado sem fazer expansões em runtime.
  */
 public class SynonymDatabase {
     private static final String TAG = "SynonymDatabase";
     
+    // Regex compiladas uma vez (não em runtime)
+    private static final Pattern DE_CHARS = Pattern.compile(".*[äöüß].*");
+    private static final Pattern PT_CHARS = Pattern.compile(".*[áàâãéêíóôõúç].*");
+    
     // Estrutura multilíngue: language -> term -> synonyms
-    private final Map<String, Map<String, Set<String>>> synonymsByLanguage = new HashMap<>();
+    private final Map<String, Map<String, Set<String>>> synonymsByLanguage = new ConcurrentHashMap<>();
     
     // Estrutura monolíngue legada (para compatibilidade)
-    private final Map<String, Set<String>> synonyms = new HashMap<>();
+    private final Map<String, Set<String>> legacySynonyms = new ConcurrentHashMap<>();
     
-    private boolean isLoaded = false;
+    private volatile boolean isLoaded = false;
     private boolean isMultilingualFormat = false;
-    private final Set<String> loadedLanguages = new HashSet<>();
     
     // Resolver de idioma do Mastodon (opcional, pode ser null)
     private MastodonLanguage.LanguageResolver languageResolver = null;
 
     /**
-     * Carrega dados de sinônimos do arquivo de recursos.
+     * Carrega dados de sinônimos do arquivo de recursos usando streaming (JsonReader).
      * Detecta automaticamente formato monolíngue ou multilíngue.
      */
-    public void loadFromResources(Context context) {
+    public void loadFromResources(Context context, int resourceId) {
         if (isLoaded) return;
         
-        try {
-            int resourceId = context.getResources().getIdentifier("synonyms", "raw", context.getPackageName());
-            if (resourceId == 0) {
-                Log.w(TAG, "synonyms.json not found in resources");
-                return;
+        new Thread(() -> { // Enforce background loading
+            try (InputStream is = context.getResources().openRawResource(resourceId);
+                 InputStreamReader isr = new InputStreamReader(is, StandardCharsets.UTF_8);
+                 JsonReader reader = new JsonReader(isr)) {
+                
+                reader.beginObject();
+                
+                // Peek at the first token to determine format
+                // Simple heuristic: we treat the stream based on keys.
+                // If key is arbitrary word and value is array -> Monolingual
+                // If key is short (pt, en) and value is object -> Multilingual
+                
+                while (reader.hasNext()) {
+                    String name = reader.nextName();
+                    
+                    // Skip metadata fields
+                    if (name.startsWith("_")) {
+                        reader.skipValue();
+                        continue;
+                    }
+                    
+                    try {
+                        // If we encounter an Array, we treat 'name' as a Term (Legacy).
+                        // If we encounter an Object, we treat 'name' as a Language.
+                        // Note: This logic assumes the file is consistent.
+                        var token = reader.peek();
+                        
+                        if (token == android.util.JsonToken.BEGIN_OBJECT) {
+                            parseLanguageBlock(reader, name.toLowerCase());
+                            isMultilingualFormat = true;
+                        } else if (token == android.util.JsonToken.BEGIN_ARRAY) {
+                            Set<String> syns = readStringArray(reader);
+                            addBidirectional(legacySynonyms, name.toLowerCase(), syns);
+                            isMultilingualFormat = false; // Legacy
+                        } else {
+                            reader.skipValue();
+                        }
+                    } catch (IOException e) {
+                        Log.e(TAG, "Error parsing value for key: " + name, e);
+                    }
+                }
+                
+                reader.endObject();
+                
+                isLoaded = true;
+                Log.i(TAG, "Synonyms loaded. Multilingual: " + isMultilingualFormat);
+                
+            } catch (IOException e) {
+                Log.e(TAG, "Error loading synonyms", e);
             }
+        }).start();
+    }
 
-            InputStream is = context.getResources().openRawResource(resourceId);
-            BufferedReader reader = new BufferedReader(new InputStreamReader(is));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
-            }
-            
-            JSONObject json = new JSONObject(sb.toString());
-            
-            // Detectar formato: multilíngue tem chaves de idioma (pt, en, de, etc)
-            isMultilingualFormat = detectMultilingualFormat(json);
-            
-            if (isMultilingualFormat) {
-                loadMultilingualFormat(json);
-            } else {
-                loadMonolingualFormat(json);
-            }
-            
-            isLoaded = true;
-            int totalEntries = isMultilingualFormat 
-                ? synonymsByLanguage.values().stream().mapToInt(Map::size).sum()
-                : synonyms.size();
-            Log.i(TAG, "Loaded " + totalEntries + " synonym entries (" + 
-                  (isMultilingualFormat ? "multilingual" : "monolingual") + " format)");
-            
-        } catch (Exception e) {
-            Log.e(TAG, "Error loading synonyms", e);
+    /**
+     * Carrega dados de sinônimos do arquivo de recursos (convenience method).
+     */
+    public void loadFromResources(Context context) {
+        int resourceId = context.getResources().getIdentifier("synonyms", "raw", context.getPackageName());
+        if (resourceId == 0) {
+            Log.w(TAG, "synonyms.json not found in resources");
+            return;
+        }
+        loadFromResources(context, resourceId);
+    }
+
+    /**
+     * Lê um array de strings do JsonReader.
+     */
+    private Set<String> readStringArray(JsonReader reader) throws IOException {
+        Set<String> set = new HashSet<>();
+        reader.beginArray();
+        while (reader.hasNext()) {
+            set.add(reader.nextString().toLowerCase());
+        }
+        reader.endArray();
+        return set;
+    }
+
+    /**
+     * Adiciona mapeamento bidirecional: term -> [syns] E syn -> [term].
+     * REMOVED the O(N^2) sibling linking. It's too heavy for mobile startup.
+     * Adds term -> [syns] AND syn -> [term].
+     */
+    private void addBidirectional(Map<String, Set<String>> map, String term, Set<String> synonyms) {
+        // Forward: term -> synonyms
+        map.computeIfAbsent(term, k -> new HashSet<>()).addAll(synonyms);
+        
+        // Reverse: synonym -> term
+        for (String syn : synonyms) {
+            map.computeIfAbsent(syn, k -> new HashSet<>()).add(term);
         }
     }
-    
+
     /**
-     * Detecta se o JSON está no formato multilíngue.
-     * Formato multilíngue tem chaves de idioma (pt, en, de, etc) no nível raiz.
+     * Processa um bloco de idioma (formato multilíngue).
      */
-    private boolean detectMultilingualFormat(JSONObject json) {
-        Iterator<String> keys = json.keys();
-        boolean hasLanguageKeys = false;
-        boolean hasDirectTerms = false;
+    private void parseLanguageBlock(JsonReader reader, String language) throws IOException {
+        Map<String, Set<String>> langMap = synonymsByLanguage.computeIfAbsent(language, k -> new HashMap<>());
         
-        while (keys.hasNext()) {
-            String key = keys.next();
-            if (key.startsWith("_")) {
-                continue; // Metadados
-            }
-            
-            try {
-                Object value = json.get(key);
-                if (value instanceof JSONObject) {
-                    // Se tem objetos JSON no nível raiz, provavelmente é multilíngue
-                    hasLanguageKeys = true;
-                } else if (value instanceof JSONArray) {
-                    // Se tem arrays diretos, provavelmente é monolíngue
-                    hasDirectTerms = true;
-                }
-            } catch (Exception e) {
-                // Ignorar erros
-            }
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String term = reader.nextName();
+            Set<String> syns = readStringArray(reader);
+            addBidirectional(langMap, term.toLowerCase(), syns);
         }
-        
-        // Se tem chaves de idioma e não tem termos diretos, é multilíngue
-        return hasLanguageKeys && !hasDirectTerms;
-    }
-    
-    /**
-     * Carrega formato monolíngue legado.
-     */
-    private void loadMonolingualFormat(JSONObject json) {
-        Iterator<String> keys = json.keys();
-        
-        while (keys.hasNext()) {
-            String term = keys.next();
-            // Skip metadata fields (starting with _)
-            if (term.startsWith("_")) {
-                continue;
-            }
-            
-            try {
-                JSONArray synonymsArray = json.getJSONArray(term);
-                Set<String> synonymSet = new HashSet<>();
-                for (int i = 0; i < synonymsArray.length(); i++) {
-                    synonymSet.add(synonymsArray.getString(i).toLowerCase());
-                }
-                synonyms.put(term.toLowerCase(), synonymSet);
-                
-                // Also add reverse mappings
-                for (String syn : synonymSet) {
-                    if (!synonyms.containsKey(syn)) {
-                        synonyms.put(syn, new HashSet<>());
-                    }
-                    synonyms.get(syn).add(term.toLowerCase());
-                    // And link synonyms to each other (basic transitivity)
-                    for (String otherSyn : synonymSet) {
-                        if (!syn.equals(otherSyn)) {
-                            synonyms.get(syn).add(otherSyn);
-                        }
-                    }
-                }
-            } catch (Exception e) {
-                Log.w(TAG, "Error processing term: " + term, e);
-            }
-        }
-    }
-    
-    /**
-     * Carrega formato multilíngue.
-     */
-    private void loadMultilingualFormat(JSONObject json) {
-        Iterator<String> keys = json.keys();
-        
-        while (keys.hasNext()) {
-            String key = keys.next();
-            // Skip metadata fields
-            if (key.startsWith("_")) {
-                continue;
-            }
-            
-            try {
-                JSONObject langData = json.getJSONObject(key);
-                String language = key.toLowerCase();
-                
-                // Inicializar mapa para este idioma
-                Map<String, Set<String>> langSynonyms = new HashMap<>();
-                synonymsByLanguage.put(language, langSynonyms);
-                loadedLanguages.add(language);
-                
-                // Processar termos deste idioma
-                Iterator<String> termKeys = langData.keys();
-                while (termKeys.hasNext()) {
-                    String term = termKeys.next();
-                    JSONArray synonymsArray = langData.getJSONArray(term);
-                    Set<String> synonymSet = new HashSet<>();
-                    
-                    for (int i = 0; i < synonymsArray.length(); i++) {
-                        synonymSet.add(synonymsArray.getString(i).toLowerCase());
-                    }
-                    
-                    langSynonyms.put(term.toLowerCase(), synonymSet);
-                    
-                    // Also add reverse mappings
-                    for (String syn : synonymSet) {
-                        if (!langSynonyms.containsKey(syn)) {
-                            langSynonyms.put(syn, new HashSet<>());
-                        }
-                        langSynonyms.get(syn).add(term.toLowerCase());
-                        // And link synonyms to each other (basic transitivity)
-                        for (String otherSyn : synonymSet) {
-                            if (!syn.equals(otherSyn)) {
-                                langSynonyms.get(syn).add(otherSyn);
-                            }
-                        }
-                    }
-                }
-                
-                Log.d(TAG, "Loaded " + langSynonyms.size() + " terms for language: " + language);
-            } catch (Exception e) {
-                Log.w(TAG, "Error processing language: " + key, e);
-            }
-        }
-    }
-    
-    /**
-     * Carrega dados de um idioma específico (lazy loading).
-     */
-    public void loadLanguage(String language) {
-        if (!isLoaded || !isMultilingualFormat) {
-            return; // Só funciona em modo multilíngue
-        }
-        
-        language = normalizeLanguageCode(language);
-        if (loadedLanguages.contains(language)) {
-            return; // Já carregado
-        }
-        
-        // Para lazy loading, precisaríamos recarregar o JSON
-        // Por enquanto, apenas marca como carregado se já existe
-        if (synonymsByLanguage.containsKey(language)) {
-            loadedLanguages.add(language);
-        }
+        reader.endObject();
     }
 
     /**
      * Obtém sinônimos de um termo, com detecção automática de idioma.
-     * Usa Locale.getDefault() como fallback.
      */
     public Set<String> getSynonyms(String term) {
         if (!isLoaded || term == null) return Collections.emptySet();
         
         if (isMultilingualFormat) {
-            // Tentar detectar idioma do termo
-            String detectedLang = detectLanguage(term);
-            if (detectedLang == null) {
-                // Usar idioma padrão do sistema
-                detectedLang = getDefaultLanguage();
-            }
-            return getSynonyms(term, detectedLang);
+            String lang = detectLanguage(term);
+            if (lang == null) lang = getDefaultLanguage();
+            return getSynonyms(term, lang);
         } else {
-            // Formato monolíngue legado
-            return synonyms.getOrDefault(term.toLowerCase(), Collections.emptySet());
+            return legacySynonyms.getOrDefault(term.toLowerCase(), Collections.emptySet());
         }
     }
     
     /**
      * Obtém sinônimos de um termo em um idioma específico.
-     * Implementa fallback: pt → en → de
+     * Simplistic fallback: just try English if strictly requested didn't work.
      */
     public Set<String> getSynonyms(String term, String language) {
-        if (!isLoaded || term == null || language == null) {
-            return Collections.emptySet();
-        }
+        if (!isLoaded || term == null || language == null) return Collections.emptySet();
         
         if (!isMultilingualFormat) {
-            // Formato monolíngue: ignorar parâmetro de idioma
-            return synonyms.getOrDefault(term.toLowerCase(), Collections.emptySet());
+            return legacySynonyms.getOrDefault(term.toLowerCase(), Collections.emptySet());
         }
         
-        language = normalizeLanguageCode(language);
-        term = term.toLowerCase();
+        String normalizedLang = normalizeLanguageCode(language);
+        Map<String, Set<String>> langMap = synonymsByLanguage.get(normalizedLang);
         
-        // Tentar idioma solicitado
-        Map<String, Set<String>> langSynonyms = synonymsByLanguage.get(language);
-        if (langSynonyms != null) {
-            Set<String> result = langSynonyms.get(term);
-            if (result != null && !result.isEmpty()) {
-                return result;
-            }
+        if (langMap != null) {
+            Set<String> res = langMap.get(term.toLowerCase());
+            if (res != null) return res;
         }
         
-        // Fallback: pt → en → de
-        if (!language.equals("en")) {
-            langSynonyms = synonymsByLanguage.get("en");
-            if (langSynonyms != null) {
-                Set<String> result = langSynonyms.get(term);
-                if (result != null && !result.isEmpty()) {
-                    return result;
-                }
-            }
-        }
-        
-        if (!language.equals("de") && !language.equals("en")) {
-            langSynonyms = synonymsByLanguage.get("de");
-            if (langSynonyms != null) {
-                Set<String> result = langSynonyms.get(term);
-                if (result != null && !result.isEmpty()) {
-                    return result;
-                }
+        // Simplistic fallback: just try English if strictly requested didn't work.
+        // Removed the hardcoded German fallback.
+        if (!"en".equals(normalizedLang)) {
+            Map<String, Set<String>> enMap = synonymsByLanguage.get("en");
+            if (enMap != null) {
+                return enMap.getOrDefault(term.toLowerCase(), Collections.emptySet());
             }
         }
         
@@ -313,25 +215,16 @@ public class SynonymDatabase {
     /**
      * Detecta idioma de um termo usando heurística simples.
      * Retorna null se não conseguir detectar.
+     * 
+     * OPTIMIZED: Uses pre-compiled Patterns instead of String.matches().
      */
     private String detectLanguage(String term) {
-        if (term == null || term.isEmpty()) {
-            return null;
-        }
+        if (term == null || term.isEmpty()) return null;
         
-        // Heurística simples baseada em caracteres comuns
-        // Português: acentos comuns (á, é, í, ó, ú, ã, õ, ç)
-        if (term.matches(".*[áàâãéêíóôõúç].*")) {
-            return "pt";
-        }
+        // Use pre-compiled patterns
+        if (PT_CHARS.matcher(term).matches()) return "pt";
+        if (DE_CHARS.matcher(term).matches()) return "de";
         
-        // Alemão: caracteres especiais (ä, ö, ü, ß)
-        if (term.matches(".*[äöüß].*")) {
-            return "de";
-        }
-        
-        // Inglês: padrão mais comum, mas difícil de detectar
-        // Por padrão, assumir inglês se não detectar outros
         return null;
     }
     
@@ -347,44 +240,26 @@ public class SynonymDatabase {
      * Tenta usar MastodonLanguage se disponível, senão usa Locale.
      */
     private String getDefaultLanguage() {
-        // Tentar usar MastodonLanguage primeiro
         if (languageResolver != null) {
             try {
-                MastodonLanguage mastodonLang = languageResolver.getDefault();
-                if (mastodonLang != null && mastodonLang.languageTag != null) {
-                    return normalizeLanguageCode(mastodonLang.languageTag);
+                var lang = languageResolver.getDefault();
+                if (lang != null && lang.languageTag != null) {
+                    return normalizeLanguageCode(lang.languageTag);
                 }
-            } catch (Exception e) {
-                Log.w(TAG, "Error getting MastodonLanguage default", e);
-            }
+            } catch (Exception e) { /* ignore */ }
         }
         
-        // Fallback para Locale padrão
-        String lang = Locale.getDefault().getLanguage();
-        return normalizeLanguageCode(lang);
+        return normalizeLanguageCode(java.util.Locale.getDefault().getLanguage());
     }
     
     /**
      * Normaliza código de idioma (pt-BR, pt-PT → pt).
      */
     private String normalizeLanguageCode(String language) {
-        if (language == null) {
-            return "en"; // Fallback
-        }
+        if (language == null) return "en";
         
-        language = language.toLowerCase();
-        
-        // Normalizar variantes de português
-        if (language.startsWith("pt")) {
-            return "pt";
-        }
-        
-        // Retornar código base (en, de, es, etc)
-        if (language.length() > 2 && language.contains("-")) {
-            return language.substring(0, 2);
-        }
-        
-        return language;
+        int hyphen = language.indexOf('-');
+        return (hyphen > 0) ? language.substring(0, hyphen).toLowerCase() : language.toLowerCase();
     }
     
     /**
@@ -407,4 +282,3 @@ public class SynonymDatabase {
         return new HashSet<>(synonymsByLanguage.keySet());
     }
 }
-

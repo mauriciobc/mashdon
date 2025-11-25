@@ -181,17 +181,17 @@ public class FeedEngineImpl implements FeedEngine {
         
         switch (config.scope) {
             case "home":
-                new GetHomeTimeline(null, null, 40, null, null).setCallback(cb).exec(accountID);
+                new GetHomeTimeline(null, null, 80, null, null).setCallback(cb).exec(accountID);
                 break;
             case "local":
-                new GetPublicTimeline(true, false, null, null, 40, null, null).setCallback(cb).exec(accountID);
+                new GetPublicTimeline(true, false, null, null, 80, null, null).setCallback(cb).exec(accountID);
                 break;
             case "federated":
-                new GetPublicTimeline(false, false, null, null, 40, null, null).setCallback(cb).exec(accountID);
+                new GetPublicTimeline(false, false, null, null, 80, null, null).setCallback(cb).exec(accountID);
                 break;
             case "list":
                 if (config.listId != null)
-                    new GetListTimeline(config.listId, null, null, 40, null, null).setCallback(cb).exec(accountID);
+                    new GetListTimeline(config.listId, null, null, 80, null, null).setCallback(cb).exec(accountID);
                 else 
                     latch.countDown();
                 break;
@@ -223,7 +223,7 @@ public class FeedEngineImpl implements FeedEngine {
             return;
         }
         
-        new GetHashtagTimeline(normalizedTag, null, null, 40, null, null, null, false, null).setCallback(new Callback<>() {
+        new GetHashtagTimeline(normalizedTag, null, null, 80, null, null, null, false, null).setCallback(new Callback<>() {
              @Override
              public void onSuccess(List<Status> items) {
                  if (items != null) result.addAll(items);

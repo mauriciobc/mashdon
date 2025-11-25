@@ -42,6 +42,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import me.grishka.appkit.Nav;
@@ -51,16 +53,18 @@ import me.grishka.appkit.api.SimpleCallback;
 import me.grishka.appkit.utils.V;
 
 public class SearchFragment extends BaseStatusListFragment<SearchResult>{
+	private static final String TAG="SearchFragment";
 	private String currentQuery;
 	private List<StatusDisplayItem> prevDisplayItems;
 	private EnumSet<SearchResult.Type> currentFilter=EnumSet.allOf(SearchResult.Type.class);
 	private List<SearchResult> unfilteredResults=Collections.emptyList();
 	private InputMethodManager imm;
 
-	private SemanticSearchEngine semanticSearchEngine;
-	private LocalPostRepository localPostRepository;
+	private volatile SemanticSearchEngine semanticSearchEngine;
+	private volatile LocalPostRepository localPostRepository;
 	private boolean semanticSearchEnabled = true;
-	private boolean engineReady = false;
+	private volatile boolean engineReady = false;
+	private ExecutorService backgroundExecutor;
 
 	public SearchFragment(){
 		setLayout(R.layout.fragment_search);
@@ -74,11 +78,14 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 		setEmptyText(R.string.sk_recent_searches_placeholder);
 		setHasOptionsMenu(true);
 		
+		// Initialize background executor for async tasks
+		backgroundExecutor = Executors.newSingleThreadExecutor();
+		
 		// Initialize semantic search engine in background
 		Context ctx = getActivity() != null ? getActivity().getApplicationContext() : null;
-		String accountId = accountID; // Store accountID for use in thread
+		String accountId = accountID; // Store accountID for use in executor
 		if (ctx != null) {
-			new Thread(() -> {
+			backgroundExecutor.execute(() -> {
 				SynonymDatabase db = new SynonymDatabase();
 				db.loadFromResources(ctx);
 				
@@ -99,10 +106,22 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 				}
 				
 				QueryExpander expander = new QueryExpander(db);
-				semanticSearchEngine = new SemanticSearchEngine(expander);
-				localPostRepository = new LocalPostRepository();
-				engineReady = true;
-			}).start();
+				SemanticSearchEngine engine = new SemanticSearchEngine(expander);
+				LocalPostRepository repository = new LocalPostRepository();
+				boolean ready = true;
+				
+				// Post final assignments to UI thread only if fragment is still active
+				Activity activity = getActivity();
+				if (activity != null && isAdded() && !isDetached()) {
+					activity.runOnUiThread(() -> {
+						if (isAdded() && !isDetached()) {
+							semanticSearchEngine = engine;
+							localPostRepository = repository;
+							engineReady = ready;
+						}
+					});
+				}
+			});
 		}
 		
 		loadData();
@@ -129,6 +148,15 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	public void onAttach(Activity activity){
 		super.onAttach(activity);
 		imm=activity.getSystemService(InputMethodManager.class);
+	}
+
+	@Override
+	public void onDestroy(){
+		super.onDestroy();
+		// Shutdown executor to prevent tasks from running after fragment destruction
+		if (backgroundExecutor != null && !backgroundExecutor.isShutdown()) {
+			backgroundExecutor.shutdownNow();
+		}
 	}
 
 	@Override
@@ -198,34 +226,57 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 		// If semantic search is enabled and engine is ready, perform semantic search first
 		if (semanticSearchEnabled && engineReady && semanticSearchEngine != null && localPostRepository != null) {
 			// Perform semantic search on local cache in background
-			new Thread(() -> {
-				List<Status> localPosts = localPostRepository.getAllCachedPosts(accountID);
-				if (localPosts != null && !localPosts.isEmpty()) {
-					List<SemanticSearchEngine.SearchResultWithScore> semanticResults = 
-						semanticSearchEngine.search(currentQuery, localPosts, 50);
-					
-					// Convert to SearchResult list
-					ArrayList<SearchResult> semanticSearchResults = new ArrayList<>();
-					for (SemanticSearchEngine.SearchResultWithScore scored : semanticResults) {
-						if (scored.result != null && scored.result.type == SearchResult.Type.STATUS) {
-							semanticSearchResults.add(scored.result);
+			// Capture local references to avoid accessing fragment fields from background thread
+			SemanticSearchEngine engine = semanticSearchEngine;
+			LocalPostRepository repository = localPostRepository;
+			String query = currentQuery;
+			String accId = accountID;
+			
+			// Use async callback-based API to avoid blocking
+			repository.getAllCachedPosts(accId, new Callback<List<Status>>() {
+				@Override
+				public void onSuccess(List<Status> localPosts) {
+					// Execute semantic search in background thread
+					backgroundExecutor.execute(() -> {
+						// Check if fragment is still active before proceeding
+						if (!isAdded() || isDetached()) {
+							return;
 						}
-					}
-					
-					// Now fetch API results and merge
-					fetchAndMergeResults(type, _offset, count, semanticSearchResults);
-				} else {
-					// No local posts, just do API search
-					fetchAndMergeResults(type, _offset, count, new ArrayList<>());
+						
+						if (localPosts != null && !localPosts.isEmpty()) {
+							List<SemanticSearchEngine.SearchResultWithScore> semanticResults = 
+								engine.search(query, localPosts, 50);
+							
+							// Filter to only STATUS results, preserving scores
+							List<SemanticSearchEngine.SearchResultWithScore> filteredSemanticResults = 
+								semanticResults.stream()
+									.filter(scored -> scored.result != null && scored.result.type == SearchResult.Type.STATUS)
+									.collect(Collectors.toList());
+							
+							// Now fetch API results and merge, passing scores directly
+							// fetchAndMergeResults will handle UI thread posting and lifecycle checks
+							fetchAndMergeResults(type, _offset, count, filteredSemanticResults);
+						} else {
+							// No local posts, just do API search
+							fetchAndMergeResults(type, _offset, count, Collections.emptyList());
+						}
+					});
 				}
-			}).start();
+				
+				@Override
+				public void onError(ErrorResponse error) {
+					// Log error and fall back to API-only search
+					android.util.Log.w(TAG, "Failed to load cached posts for semantic search: " + error);
+					fetchAndMergeResults(type, _offset, count, Collections.emptyList());
+				}
+			});
 		} else {
 			// Semantic search disabled or not ready, use standard API search
-			fetchAndMergeResults(type, _offset, count, new ArrayList<>());
+			fetchAndMergeResults(type, _offset, count, Collections.emptyList());
 		}
 	}
 
-	private void fetchAndMergeResults(GetSearchResults.Type type, int offset, int count, List<SearchResult> semanticResults) {
+	private void fetchAndMergeResults(GetSearchResults.Type type, int offset, int count, List<SemanticSearchEngine.SearchResultWithScore> semanticResults) {
 		String maxID=null;
 		// TODO server-side bug
 		/*int offset=0;
@@ -248,7 +299,7 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 						
 						// Add semantic search results first (if any)
 						if (!semanticResults.isEmpty() && semanticSearchEngine != null) {
-							// Convert API results to SearchResultWithScore for merging
+							// Convert API results to SearchResult for merging
 							List<SearchResult> apiResults = new ArrayList<>();
 							if(result.accounts!=null){
 								for(Account acc:result.accounts)
@@ -263,24 +314,32 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 									apiResults.add(new SearchResult(status));
 							}
 							
-							// Merge semantic and API results
-							List<SemanticSearchEngine.SearchResultWithScore> semanticScored = 
-								semanticResults.stream()
-									.map(sr -> {
-										SemanticSearchEngine.SearchResultWithScore srs = new SemanticSearchEngine.SearchResultWithScore();
-										srs.result = sr;
-										srs.relevanceScore = 1.0; // Default score
-										srs.isFromLocalCache = true;
-										return srs;
-									})
-									.collect(Collectors.toList());
-							
+							// Merge semantic and API results, preserving original scores
 							List<SemanticSearchEngine.SearchResultWithScore> merged = 
-								semanticSearchEngine.mergeResults(semanticScored, apiResults);
+								semanticSearchEngine.mergeResults(semanticResults, apiResults);
 							
 							// Convert back to SearchResult
+							// Filter out duplicate statuses that are already loaded
+							Set<String> alreadyLoadedStatuses = data.stream()
+								.filter(r -> r.type == SearchResult.Type.STATUS)
+								.map(r -> r.status.id)
+								.collect(Collectors.toSet());
+							
+							int skippedNulls = 0;
 							for (SemanticSearchEngine.SearchResultWithScore scored : merged) {
-								results.add(scored.result);
+								if (scored != null && scored.result != null) {
+									// Filter out duplicate statuses that are already loaded
+									if (scored.result.type == SearchResult.Type.STATUS 
+										&& alreadyLoadedStatuses.contains(scored.result.status.id)) {
+										continue;
+									}
+									results.add(scored.result);
+								} else {
+									skippedNulls++;
+								}
+							}
+							if (skippedNulls > 0) {
+								android.util.Log.w("SearchFragment", "Skipped " + skippedNulls + " null search results during merge");
 							}
 						} else {
 							// Standard API results only

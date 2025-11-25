@@ -690,6 +690,7 @@
 	<string name="create_list">Create list</string>
 	<string name="create_recipe">Create Recipe</string>
 	<string name="feed_chef">Feed Chef</string>
+	<string name="feed_chef_builder_title">Feed Recipe Builder</string>
 	<string name="remove_hashtag">Remove %s</string>
 	<string name="step_x_of_y">Step %1$d of %2$d</string>
 	<string name="create">Create</string>
@@ -822,4 +823,8 @@
 	<string name="feed_chef_trending_time_window">Time Window</string>
 	<string name="feed_chef_trending_growth_threshold">Growth Threshold</string>
 	<string name="feed_chef_sentiment_boost_value_label">Boost Amount</string>
+    <string name="recipe_name">Recipe Name</string>
+    <string name="recipe_name_hint">My Awesome Feed</string>
+    <string name="share">Share</string>
+    <string name="preview">Preview</string>
 </resources>

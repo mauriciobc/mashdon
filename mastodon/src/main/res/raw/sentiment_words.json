@@ -1,39 +1,52 @@
 {
   "_metadata": {
     "languages": ["pt", "en", "de", "es", "fr"],
-    "source": "Manual curation",
+    "source": "Manual curation + VADER-inspired rules",
     "last_updated": "2025-01-25"
   },
   "pt": {
     "positive": [
-      "feliz", "alegre", "ótimo", "excelente", "amor", "adoro", "incrível", "maravilhoso", "perfeito", "fantástico",
-      "bom", "bom", "ótimo", "legal", "show", "top", "demais", "sensacional", "espetacular", "genial",
-      "gratidão", "grato", "agradecido", "obrigado", "obrigada", "felicidade", "alegria", "prazer", "satisfação",
-      "sucesso", "vitória", "conquista", "realização", "orgulho", "esperança", "esperança", "otimismo", "confiança",
-      "carinho", "afeto", "ternura", "amizade", "amigo", "amiga", "querido", "querida", "especial", "único",
-      "lindo", "bonito", "belo", "encantador", "adorável", "fofo", "doce", "gentil", "carinhoso", "amável",
-      "divertido", "engraçado", "hilário", "sorridente", "alegre", "contente", "satisfeito", "realizado", "completo",
+      "feliz", "alegre", "otimo", "excelente", "amor", "adoro", "incrivel", "maravilhoso", "perfeito", "fantastico",
+      "bom", "legal", "show", "top", "demais", "sensacional", "espetacular", "genial",
+      "gratidao", "grato", "agradecido", "obrigado", "obrigada", "felicidade", "alegria", "prazer", "satisfacao",
+      "sucesso", "vitoria", "conquista", "realizacao", "orgulho", "esperanca", "otimismo", "confianca",
+      "carinho", "afeto", "ternura", "amizade", "amigo", "amiga", "querido", "querida", "especial", "unico",
+      "lindo", "bonito", "belo", "encantador", "adoravel", "fofo", "doce", "gentil", "carinhoso", "amavel",
+      "divertido", "engracado", "hilario", "sorridente", "contente", "satisfeito", "realizado", "completo",
       "inspirador", "motivador", "encorajador", "fortalecedor", "empoderador", "libertador", "transformador", "renovador",
-      "paz", "tranquilidade", "serenidade", "calma", "harmonia", "equilíbrio", "bem-estar", "saúde", "energia", "vitalidade"
+      "paz", "tranquilidade", "serenidade", "calma", "harmonia", "equilibrio", "bem-estar", "saude", "energia", "vitalidade"
     ],
     "negative": [
-      "triste", "ruim", "horrível", "ódio", "raiva", "terrível", "péssimo", "deprimido", "chateado", "frustrado",
-      "mal", "pior", "horror", "medo", "ansiedade", "angústia", "desespero", "desesperança", "tristeza", "melancolia",
-      "raiva", "fúria", "irritação", "irritado", "nervoso", "estressado", "tenso", "preocupado", "ansioso", "angustiado",
-      "decepção", "decepcionado", "frustração", "frustrado", "desapontado", "desapontamento", "insatisfação", "insatisfeito",
-      "dor", "sofrimento", "agonia", "tortura", "pena", "lástima", "miserável", "infeliz", "desgraçado", "azarado",
-      "ódio", "aversão", "repulsa", "nojo", "desgosto", "desprezo", "desprezo", "desdém", "menosprezo", "desrespeito",
-      "violência", "agressão", "brutalidade", "crueldade", "maldade", "perversidade", "maligno", "perverso", "cruel",
-      "medo", "pavor", "terror", "pânico", "susto", "sustado", "assustado", "amedrontado", "apavorado", "aterrorizado",
-      "solidão", "isolamento", "abandono", "rejeição", "exclusão", "marginalização", "discriminação", "preconceito",
-      "doença", "enfermidade", "dor", "mal-estar", "fraqueza", "cansaço", "exaustão", "esgotamento", "desânimo", "desmotivação"
-    ]
+      "triste", "ruim", "horrivel", "odio", "raiva", "terrivel", "pessimo", "deprimido", "chateado", "frustrado",
+      "mal", "pior", "horror", "medo", "ansiedade", "angustia", "desespero", "desesperanca", "tristeza", "melancolia",
+      "furia", "irritacao", "irritado", "nervoso", "estressado", "tenso", "preocupado", "ansioso", "angustiado",
+      "decepcao", "decepcionado", "frustracao", "desapontado", "desapontamento", "insatisfacao", "insatisfeito",
+      "dor", "sofrimento", "agonia", "tortura", "pena", "lastima", "miseravel", "infeliz", "desgracado", "azarado",
+      "aversao", "repulsa", "nojo", "desgosto", "desprezo", "desdem", "menosprezo", "desrespeito",
+      "violencia", "agressao", "brutalidade", "crueldade", "maldade", "perversidade", "maligno", "perverso", "cruel",
+      "pavor", "terror", "panico", "susto", "sustado", "assustado", "amedrontado", "apavorado", "aterrorizado",
+      "solidao", "isolamento", "abandono", "rejeicao", "exclusao", "marginalizacao", "discriminacao", "preconceito",
+      "doenca", "enfermidade", "mal-estar", "fraqueza", "cansaco", "exaustao", "esgotamento", "desanimo", "desmotivacao"
+    ],
+    "intensifiers": {
+      "muito": 1.25,
+      "extremamente": 1.5,
+      "super": 1.25,
+      "totalmente": 1.5,
+      "completamente": 1.5,
+      "absolutamente": 1.5,
+      "realmente": 1.25,
+      "pouco": 0.5,
+      "ligeiramente": 0.5
+    },
+    "negators": ["nao", "nunca", "jamais", "nem", "nenhum", "nenhuma"],
+    "contrast": ["mas", "porem", "contudo", "todavia", "entretanto"]
   },
   "en": {
     "positive": [
       "happy", "great", "excellent", "love", "amazing", "wonderful", "perfect", "fantastic", "awesome", "joy",
-      "good", "nice", "cool", "awesome", "brilliant", "outstanding", "superb", "marvelous", "splendid", "magnificent",
-      "gratitude", "grateful", "thankful", "thanks", "appreciation", "happiness", "joy", "pleasure", "satisfaction",
+      "good", "nice", "cool", "brilliant", "outstanding", "superb", "marvelous", "splendid", "magnificent",
+      "gratitude", "grateful", "thankful", "thanks", "appreciation", "happiness", "pleasure", "satisfaction",
       "success", "victory", "achievement", "accomplishment", "pride", "hope", "optimism", "confidence", "trust",
       "affection", "tenderness", "friendship", "friend", "dear", "special", "unique", "cherished", "beloved",
       "beautiful", "lovely", "charming", "adorable", "cute", "sweet", "kind", "gentle", "caring", "loving",
@@ -45,89 +58,140 @@
       "sad", "bad", "horrible", "hate", "angry", "terrible", "awful", "depressed", "upset", "frustrated",
       "evil", "worse", "horror", "fear", "anxiety", "anguish", "despair", "hopelessness", "sadness", "melancholy",
       "anger", "rage", "irritation", "irritated", "nervous", "stressed", "tense", "worried", "anxious", "distressed",
-      "disappointment", "disappointed", "frustration", "frustrated", "disappointed", "dissatisfaction", "dissatisfied",
+      "disappointment", "disappointed", "frustration", "dissatisfaction", "dissatisfied",
       "pain", "suffering", "agony", "torture", "pity", "miserable", "unhappy", "wretched", "unlucky",
-      "hate", "aversion", "disgust", "disgusting", "contempt", "scorn", "disrespect", "disrespectful",
+      "aversion", "disgust", "disgusting", "contempt", "scorn", "disrespect", "disrespectful",
       "violence", "aggression", "brutality", "cruelty", "malice", "malignancy", "malignant", "cruel",
-      "fear", "dread", "terror", "panic", "fright", "frightened", "scared", "afraid", "terrified",
+      "dread", "terror", "panic", "fright", "frightened", "scared", "afraid", "terrified",
       "loneliness", "isolation", "abandonment", "rejection", "exclusion", "marginalization", "discrimination", "prejudice",
-      "disease", "illness", "pain", "discomfort", "weakness", "tired", "exhausted", "drained", "discouraged", "demotivated"
-    ]
+      "disease", "illness", "discomfort", "weakness", "tired", "exhausted", "drained", "discouraged", "demotivated"
+    ],
+    "intensifiers": {
+      "very": 1.25,
+      "extremely": 1.5,
+      "absolutely": 1.5,
+      "completely": 1.5,
+      "totally": 1.5,
+      "really": 1.25,
+      "super": 1.25,
+      "slightly": 0.5,
+      "somewhat": 0.5
+    },
+    "negators": ["not", "no", "never", "neither", "nor"],
+    "contrast": ["but", "however", "although", "though", "yet", "nevertheless"]
   },
   "de": {
     "positive": [
-      "glücklich", "großartig", "ausgezeichnet", "liebe", "erstaunlich", "wunderbar", "perfekt", "fantastisch", "toll", "freude",
-      "gut", "schön", "cool", "brillant", "hervorragend", "großartig", "prächtig", "herrlich", "wunderschön",
-      "dankbarkeit", "dankbar", "dank", "wertschätzung", "glück", "freude", "vergnügen", "zufriedenheit",
+      "glucklich", "grossartig", "ausgezeichnet", "liebe", "erstaunlich", "wunderbar", "perfekt", "fantastisch", "toll", "freude",
+      "gut", "schon", "cool", "brillant", "hervorragend", "prachtig", "herrlich", "wunderschon",
+      "dankbarkeit", "dankbar", "dank", "wertschatzung", "gluck", "vergnugen", "zufriedenheit",
       "erfolg", "sieg", "leistung", "stolz", "hoffnung", "optimismus", "vertrauen",
-      "zuneigung", "zärtlichkeit", "freundschaft", "freund", "lieb", "besonders", "einzigartig",
-      "schön", "lieblich", "charmant", "niedlich", "süß", "freundlich", "sanft", "fürsorglich", "liebevoll",
-      "lustig", "fröhlich", "zufrieden", "erfüllt", "vollständig",
-      "inspirierend", "motivierend", "ermutigend", "befähigend", "befreiend",
-      "frieden", "ruhe", "harmonie", "gleichgewicht", "wohlbefinden", "gesundheit", "energie", "vitalität"
+      "zuneigung", "zartlichkeit", "freundschaft", "freund", "lieb", "besonders", "einzigartig",
+      "lieblich", "charmant", "niedlich", "suss", "freundlich", "sanft", "fursorglich", "liebevoll",
+      "lustig", "frohlich", "zufrieden", "erfullt", "vollstandig",
+      "inspirierend", "motivierend", "ermutigend", "befahigend", "befreiend",
+      "frieden", "ruhe", "harmonie", "gleichgewicht", "wohlbefinden", "gesundheit", "energie", "vitalitat"
     ],
     "negative": [
-      "traurig", "schlecht", "schrecklich", "hass", "wütend", "furchtbar", "schrecklich", "deprimiert", "verärgert", "frustriert",
-      "böse", "schlimmer", "horror", "angst", "angst", "verzweiflung", "hoffnungslosigkeit", "traurigkeit", "melancholie",
-      "wut", "zorn", "irritation", "nervös", "gestresst", "angespannt", "besorgt", "ängstlich",
-      "enttäuschung", "enttäuscht", "frustration", "unzufriedenheit", "unzufrieden",
-      "schmerz", "leiden", "qual", "elend", "unglücklich",
-      "hass", "aversion", "ekel", "verachtung", "respektlosigkeit",
-      "gewalt", "aggression", "brutalität", "grausamkeit", "bösartigkeit", "grausam",
-      "angst", "panik", "erschrocken", "verängstigt", "terrorisiert",
+      "traurig", "schlecht", "schrecklich", "hass", "wutend", "furchtbar", "deprimiert", "verargert", "frustriert",
+      "bose", "schlimmer", "horror", "angst", "verzweiflung", "hoffnungslosigkeit", "traurigkeit", "melancholie",
+      "wut", "zorn", "irritation", "nervos", "gestresst", "angespannt", "besorgt", "angstlich",
+      "enttauschung", "enttauscht", "frustration", "unzufriedenheit", "unzufrieden",
+      "schmerz", "leiden", "qual", "elend", "unglucklich",
+      "aversion", "ekel", "verachtung", "respektlosigkeit",
+      "gewalt", "aggression", "brutalitat", "grausamkeit", "bosartigkeit", "grausam",
+      "panik", "erschrocken", "verangstigt", "terrorisiert",
       "einsamkeit", "isolation", "verlassenheit", "ablehnung", "ausgrenzung", "diskriminierung",
-      "krankheit", "schmerz", "unbehagen", "schwäche", "müde", "erschöpft", "entmutigt"
-    ]
+      "krankheit", "unbehagen", "schwache", "mude", "erschopft", "entmutigt"
+    ],
+    "intensifiers": {
+      "sehr": 1.25,
+      "extrem": 1.5,
+      "absolut": 1.5,
+      "vollig": 1.5,
+      "total": 1.5,
+      "wirklich": 1.25,
+      "super": 1.25,
+      "etwas": 0.5,
+      "ziemlich": 0.75
+    },
+    "negators": ["nicht", "nie", "niemals", "kein", "keine", "keines"],
+    "contrast": ["aber", "jedoch", "trotzdem", "dennoch", "allerdings"]
   },
   "es": {
     "positive": [
-      "feliz", "genial", "excelente", "amor", "increíble", "maravilloso", "perfecto", "fantástico", "impresionante", "alegría",
-      "bueno", "bonito", "genial", "brillante", "excepcional", "magnífico", "espléndido",
-      "gratitud", "agradecido", "gracias", "apreciación", "felicidad", "alegría", "placer", "satisfacción",
-      "éxito", "victoria", "logro", "orgullo", "esperanza", "optimismo", "confianza",
-      "afecto", "ternura", "amistad", "amigo", "querido", "especial", "único",
-      "hermoso", "encantador", "adorable", "lindo", "dulce", "amable", "gentil", "cariñoso", "amoroso",
+      "feliz", "genial", "excelente", "amor", "increible", "maravilloso", "perfecto", "fantastico", "impresionante", "alegria",
+      "bueno", "bonito", "brillante", "excepcional", "magnifico", "esplendido",
+      "gratitud", "agradecido", "gracias", "apreciacion", "felicidad", "placer", "satisfaccion",
+      "exito", "victoria", "logro", "orgullo", "esperanza", "optimismo", "confianza",
+      "afecto", "ternura", "amistad", "amigo", "querido", "especial", "unico",
+      "hermoso", "encantador", "adorable", "lindo", "dulce", "amable", "gentil", "carinoso", "amoroso",
       "divertido", "alegre", "contento", "satisfecho", "completo",
       "inspirador", "motivador", "alentador", "empoderador", "liberador",
-      "paz", "tranquilidad", "armonía", "equilibrio", "bienestar", "salud", "energía", "vitalidad"
+      "paz", "tranquilidad", "armonia", "equilibrio", "bienestar", "salud", "energia", "vitalidad"
     ],
     "negative": [
-      "triste", "malo", "horrible", "odio", "enojado", "terrible", "horrible", "deprimido", "molesto", "frustrado",
-      "mal", "peor", "horror", "miedo", "ansiedad", "angustia", "desesperación", "tristeza", "melancolía",
-      "ira", "rabia", "irritación", "nervioso", "estresado", "tenso", "preocupado", "ansioso",
-      "decepción", "decepcionado", "frustración", "insatisfacción", "insatisfecho",
-      "dolor", "sufrimiento", "agonía", "miserable", "infeliz",
-      "odio", "aversión", "asco", "desprecio", "falta de respeto",
-      "violencia", "agresión", "brutalidad", "crueldad", "malicia", "cruel",
-      "miedo", "pánico", "asustado", "aterrorizado",
-      "soledad", "aislamiento", "abandono", "rechazo", "exclusión", "discriminación",
-      "enfermedad", "dolor", "malestar", "debilidad", "cansado", "agotado", "desanimado"
-    ]
+      "triste", "malo", "horrible", "odio", "enojado", "terrible", "deprimido", "molesto", "frustrado",
+      "mal", "peor", "horror", "miedo", "ansiedad", "angustia", "desesperacion", "tristeza", "melancolia",
+      "ira", "rabia", "irritacion", "nervioso", "estresado", "tenso", "preocupado", "ansioso",
+      "decepcion", "decepcionado", "frustracion", "insatisfaccion", "insatisfecho",
+      "dolor", "sufrimiento", "agonia", "miserable", "infeliz",
+      "aversion", "asco", "desprecio",
+      "violencia", "agresion", "brutalidad", "crueldad", "malicia", "cruel",
+      "panico", "asustado", "aterrorizado",
+      "soledad", "aislamiento", "abandono", "rechazo", "exclusion", "discriminacion",
+      "enfermedad", "malestar", "debilidad", "cansado", "agotado", "desanimado"
+    ],
+    "intensifiers": {
+      "muy": 1.25,
+      "extremadamente": 1.5,
+      "absolutamente": 1.5,
+      "completamente": 1.5,
+      "totalmente": 1.5,
+      "realmente": 1.25,
+      "super": 1.25,
+      "poco": 0.5,
+      "ligeramente": 0.5
+    },
+    "negators": ["no", "nunca", "jamas", "ni", "ningun", "ninguna"],
+    "contrast": ["pero", "sin embargo", "aunque", "no obstante"]
   },
   "fr": {
     "positive": [
-      "heureux", "génial", "excellent", "amour", "incroyable", "merveilleux", "parfait", "fantastique", "formidable", "joie",
+      "heureux", "genial", "excellent", "amour", "incroyable", "merveilleux", "parfait", "fantastique", "formidable", "joie",
       "bon", "beau", "cool", "brillant", "exceptionnel", "magnifique", "splendide",
-      "gratitude", "reconnaissant", "merci", "appréciation", "bonheur", "joie", "plaisir", "satisfaction",
-      "succès", "victoire", "accomplissement", "fierté", "espoir", "optimisme", "confiance",
-      "affection", "tendresse", "amitié", "ami", "cher", "spécial", "unique",
-      "beau", "charmant", "adorable", "mignon", "doux", "gentil", "tendre", "attentionné", "aimant",
-      "drôle", "joyeux", "content", "satisfait", "complet",
-      "inspirant", "motivant", "encourageant", "autonomisant", "libérateur",
-      "paix", "tranquillité", "harmonie", "équilibre", "bien-être", "santé", "énergie", "vitalité"
+      "gratitude", "reconnaissant", "merci", "appreciation", "bonheur", "plaisir", "satisfaction",
+      "succes", "victoire", "accomplissement", "fierte", "espoir", "optimisme", "confiance",
+      "affection", "tendresse", "amitie", "ami", "cher", "special", "unique",
+      "charmant", "adorable", "mignon", "doux", "gentil", "tendre", "attentionne", "aimant",
+      "drole", "joyeux", "content", "satisfait", "complet",
+      "inspirant", "motivant", "encourageant", "autonomisant", "liberateur",
+      "paix", "tranquillite", "harmonie", "equilibre", "bien-etre", "sante", "energie", "vitalite"
     ],
     "negative": [
-      "triste", "mauvais", "horrible", "haine", "en colère", "terrible", "affreux", "déprimé", "contrarié", "frustré",
-      "mal", "pire", "horreur", "peur", "anxiété", "angoisse", "désespoir", "tristesse", "mélancolie",
-      "colère", "rage", "irritation", "nerveux", "stressé", "tendu", "inquiet", "anxieux",
-      "déception", "déçu", "frustration", "insatisfaction", "insatisfait",
-      "douleur", "souffrance", "agonie", "misérable", "malheureux",
-      "haine", "aversion", "dégoût", "mépris", "manque de respect",
-      "violence", "agression", "brutalité", "cruauté", "malice", "cruel",
-      "peur", "panique", "effrayé", "terrifié",
+      "triste", "mauvais", "horrible", "haine", "terrible", "affreux", "deprime", "contrarie", "frustre",
+      "mal", "pire", "horreur", "peur", "anxiete", "angoisse", "desespoir", "tristesse", "melancolie",
+      "colere", "rage", "irritation", "nerveux", "stresse", "tendu", "inquiet", "anxieux",
+      "deception", "decu", "frustration", "insatisfaction", "insatisfait",
+      "douleur", "souffrance", "agonie", "miserable", "malheureux",
+      "aversion", "degout", "mepris",
+      "violence", "agression", "brutalite", "cruaute", "malice", "cruel",
+      "panique", "effraye", "terrifie",
       "solitude", "isolement", "abandon", "rejet", "exclusion", "discrimination",
-      "maladie", "douleur", "malaise", "faiblesse", "fatigué", "épuisé", "découragé"
-    ]
+      "maladie", "malaise", "faiblesse", "fatigue", "epuise", "decourage"
+    ],
+    "intensifiers": {
+      "tres": 1.25,
+      "extremement": 1.5,
+      "absolument": 1.5,
+      "completement": 1.5,
+      "totalement": 1.5,
+      "vraiment": 1.25,
+      "super": 1.25,
+      "legerement": 0.5,
+      "assez": 0.75
+    },
+    "negators": ["ne", "pas", "jamais", "ni", "aucun", "aucune", "rien"],
+    "contrast": ["mais", "cependant", "pourtant", "neanmoins", "toutefois"]
   }
 }
-

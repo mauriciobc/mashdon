@@ -23,6 +23,13 @@ public class PostSimilarityCalculator {
     }
 
     public double calculateSimilarity(Status post1, Status post2) {
+        if (post1 == null) {
+            throw new IllegalArgumentException("post1 cannot be null");
+        }
+        if (post2 == null) {
+            throw new IllegalArgumentException("post2 cannot be null");
+        }
+        
         double hashtagSim = hashtagSimilarity(post1, post2);
         double textSim = textSimilarity(post1, post2);
         double authorSim = authorSimilarity(post1, post2);
@@ -31,6 +38,12 @@ public class PostSimilarityCalculator {
     }
 
     public double textSimilarity(Status post1, Status post2) {
+        if (post1 == null) {
+            throw new IllegalArgumentException("post1 cannot be null");
+        }
+        if (post2 == null) {
+            throw new IllegalArgumentException("post2 cannot be null");
+        }
         Map<String, Double> vec1 = tfidfCalculator.calculateTFIDFVector(post1);
         Map<String, Double> vec2 = tfidfCalculator.calculateTFIDFVector(post2);
         return tfidfCalculator.calculateCosineSimilarity(vec1, vec2);
@@ -69,10 +82,6 @@ public class PostSimilarityCalculator {
     private double authorSimilarity(Status post1, Status post2) {
         if (post1.account == null || post2.account == null) return 0.0;
         return post1.account.id.equals(post2.account.id) ? 1.0 : 0.0;
-    }
-    
-    public TFIDFCalculator getTfidfCalculator() {
-        return tfidfCalculator;
     }
 }
 

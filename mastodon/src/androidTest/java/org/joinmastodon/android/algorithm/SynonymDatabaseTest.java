@@ -4,8 +4,6 @@ import android.content.Context;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
@@ -20,14 +18,10 @@ import static org.mockito.Mockito.*;
 @RunWith(RobolectricTestRunner.class)
 public class SynonymDatabaseTest {
     
-    @Mock
-    private Context mockContext;
-    
     private SynonymDatabase synonymDatabase;
     
     @Before
     public void setUp() {
-        MockitoAnnotations.initMocks(this);
         synonymDatabase = new SynonymDatabase();
     }
     
@@ -76,10 +70,16 @@ public class SynonymDatabaseTest {
         Set<String> synonyms2 = synonymDatabase.getSynonyms("test", "pt-PT");
         Set<String> synonyms3 = synonymDatabase.getSynonyms("test", "pt");
         
-        // Todos devem retornar resultados do mesmo idioma (pt)
+        // Todos devem retornar resultados não-nulos
         assertNotNull(synonyms1);
         assertNotNull(synonyms2);
         assertNotNull(synonyms3);
+        
+        // Todos devem retornar os mesmos resultados (normalização funciona)
+        // pt-BR e pt-PT devem normalizar para pt e produzir sinônimos idênticos
+        assertEquals("pt-BR deve normalizar para pt e retornar mesmos sinônimos", synonyms3, synonyms1);
+        assertEquals("pt-PT deve normalizar para pt e retornar mesmos sinônimos", synonyms3, synonyms2);
+        assertEquals("pt-BR e pt-PT devem retornar mesmos sinônimos", synonyms1, synonyms2);
     }
     
     @Test

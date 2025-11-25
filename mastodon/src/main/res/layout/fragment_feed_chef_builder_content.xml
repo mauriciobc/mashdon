@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?android:windowBackground">
+
+    <!-- Recipe Name Input at the top -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="16dp">
+
+        <ImageButton
+            android:id="@+id/recipe_icon_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_m3_outlined_text_field_nopad"
+            android:minHeight="48dp"
+            android:minWidth="48dp"
+            android:src="@drawable/ic_fluent_food_pizza_24_regular"
+            android:tint="?colorM3OnSurface"
+            android:tooltipText="@string/sk_timeline_icon"
+            android:contentDescription="@string/sk_timeline_icon" />
+
+        <EditText
+            android:id="@+id/recipe_name_input"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginTop="4dp"
+            android:layout_marginStart="6dp"
+            android:layout_marginEnd="24dp"
+            android:inputType="textCapWords"
+            android:hint="Recipe Name" />
+
+    </LinearLayout>
+
+    <!-- TabLayout for Pantry, Diet, Kitchen -->
+    <org.joinmastodon.android.ui.tabs.TabLayout
+        android:id="@+id/tabbar"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        app:tabGravity="fill"
+        app:tabIndicator="@drawable/tab_indicator_m3"
+        app:tabIndicatorAnimationMode="elastic"
+        app:tabIndicatorColor="?colorM3Primary"
+        app:tabIndicatorFullWidth="false"
+        app:tabMinWidth="0dp"
+        app:tabMode="fixed"
+        android:background="?colorM3Surface"/>
+
+    <View
+        android:id="@+id/tabs_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?colorM3SurfaceVariant"/>
+
+    <!-- ViewPager2 for tab content -->
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/pager"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"/>
+
+    <!-- Fixed buttons at the bottom -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:padding="16dp"
+        android:background="?colorM3Surface"
+        android:elevation="8dp">
+
+        <Button
+            android:id="@+id/btn_save_recipe"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="Save"
+            android:layout_marginEnd="8dp"
+            style="@style/Widget.Mastodon.M3.Button.Filled"/>
+
+        <Button
+            android:id="@+id/btn_share_recipe"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="Share"
+            android:layout_marginEnd="8dp"
+            style="@style/Widget.Mastodon.M3.Button.Outlined"/>
+
+        <Button
+            android:id="@+id/btn_preview_recipe"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="Preview"
+            style="@style/Widget.Mastodon.M3.Button.Outlined"/>
+    </LinearLayout>
+
+</LinearLayout>
+

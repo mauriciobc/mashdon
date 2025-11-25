@@ -7,8 +7,14 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class QueryExpander {
+    // Pattern para extrair hashtags: # seguido de caracteres não-whitespace (similar a StatusTextEncoder)
+    // Usa [^\\s]+ para capturar hashtags até encontrar espaço, permitindo caracteres Unicode válidos
+    private static final Pattern HASHTAG_PATTERN = Pattern.compile("#([^\\s]+)", Pattern.CASE_INSENSITIVE);
+    
     private final SynonymDatabase synonymDatabase;
     private final CoOccurrenceAnalyzer coOccurrenceAnalyzer;
     private final TextProcessor textProcessor;
@@ -40,17 +46,24 @@ public class QueryExpander {
         // 1. Detectar idioma da query
         String detectedLanguage = detectQueryLanguage(originalQuery);
         
+        // Normalize query to match corpus processing
+        String normalizedQuery = textProcessor.normalizeText(originalQuery);
+        result.normalizedQuery = normalizedQuery;
+
         // 2. Analyze corpus for co-occurrence if provided
         if (corpus != null && !corpus.isEmpty()) {
             coOccurrenceAnalyzer.analyze(corpus);
         }
 
         // 3. Process query terms
-        String[] terms = originalQuery.toLowerCase().split("\\s+");
+        String[] terms = normalizedQuery.split("\\s+");
+        List<String> termList = new ArrayList<>();
+        Collections.addAll(termList, terms);
         
-        for (String term : terms) {
-            // Clean term
-            String cleanTerm = term.replaceAll("[^a-zA-Z0-9áàâãéêíóôõúçñäöüß]", "");
+        // Filter stop words
+        List<String> filteredTerms = textProcessor.removeStopWords(termList);
+        
+        for (String cleanTerm : filteredTerms) {
             if (cleanTerm.isEmpty()) continue;
 
             // 4. Get Synonyms no idioma detectado
@@ -73,12 +86,15 @@ public class QueryExpander {
 
             // 6. Get Related Terms (Co-occurrence)
             if (corpus != null) {
-                Set<String> related = coOccurrenceAnalyzer.getRelatedTerms(cleanTerm, 5);
+                List<String> related = coOccurrenceAnalyzer.getRelatedTerms(cleanTerm, 5);
                 if (related != null) {
                     result.relatedTerms.addAll(related);
                 }
             }
         }
+
+        // 7. Extract and normalize hashtags from query
+        extractHashtags(originalQuery, result.relatedHashtags);
 
         return result;
     }
@@ -150,8 +166,31 @@ public class QueryExpander {
         }
     }
 
+    /**
+     * Extrai hashtags da query e adiciona ao conjunto de hashtags relacionadas.
+     * Hashtags são normalizadas para lowercase (padrão Mastodon).
+     * 
+     * @param query Query original que pode conter hashtags
+     * @param hashtags Set onde as hashtags normalizadas serão adicionadas
+     */
+    private void extractHashtags(String query, Set<String> hashtags) {
+        if (query == null || query.isEmpty()) {
+            return;
+        }
+
+        Matcher matcher = HASHTAG_PATTERN.matcher(query);
+        while (matcher.find()) {
+            String hashtag = matcher.group(1);
+            if (hashtag != null && !hashtag.isEmpty()) {
+                // Normalizar para lowercase (padrão Mastodon)
+                hashtags.add(hashtag.toLowerCase());
+            }
+        }
+    }
+
     public static class ExpandedQuery {
         public String originalQuery;
+        public String normalizedQuery;
         public Set<String> synonyms = new HashSet<>();
         public Set<String> relatedTerms = new HashSet<>();
         public Set<String> relatedHashtags = new HashSet<>();
@@ -159,6 +198,9 @@ public class QueryExpander {
         public List<String> getAllTerms() {
             Set<String> all = new HashSet<>();
             all.add(originalQuery);
+            if (normalizedQuery != null) {
+                all.add(normalizedQuery);
+            }
             all.addAll(synonyms);
             all.addAll(relatedTerms);
             all.addAll(relatedHashtags);

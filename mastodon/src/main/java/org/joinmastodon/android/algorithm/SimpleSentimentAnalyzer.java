@@ -1,22 +1,24 @@
 package org.joinmastodon.android.algorithm;
 
 import android.content.Context;
+import android.util.JsonReader;
 import android.util.Log;
-import org.json.JSONArray;
-import org.json.JSONObject;
+
+import org.joinmastodon.android.R;
 import org.joinmastodon.android.model.Status;
 
-import java.io.BufferedReader;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * Analisador de sentimento simples baseado em léxico (dicionário de palavras).
@@ -28,11 +30,28 @@ import java.util.Set;
  */
 public class SimpleSentimentAnalyzer {
     private static final String TAG = "SimpleSentimentAnalyzer";
+    private static final Pattern SPLIT_PATTERN = Pattern.compile("\\s+");
+    private static final int MIN_WORD_LENGTH = 1;
     
-    // Dicionários por idioma: language -> (positive/negative -> Set<String>)
-    private final Map<String, Map<String, Set<String>>> dictionaries = new HashMap<>();
+    // Constantes VADER (Seção 6.1 do Deep Dive)
+    private static final double ALPHA = 15.0;
+    private static final double EXCLAMATION_AMP = 0.292;
+    private static final double CAPS_BOOST = 0.733;
+    private static final int MAX_PUNCTUATION = 4;
+    
+    // Classe interna para evitar lookups aninhados em Maps
+    private static class LanguageDict {
+        final Set<String> positive = new HashSet<>();
+        final Set<String> negative = new HashSet<>();
+        final Map<String, Double> intensifiers = new HashMap<>();  // palavra -> multiplicador
+        final Set<String> negators = new HashSet<>();              // palavras de negação
+        final Set<String> contrastWords = new HashSet<>();         // palavras de contraste (mas, but)
+    }
+    
+    // Dicionários por idioma: language -> LanguageDict (Thread-safe)
+    private final Map<String, LanguageDict> dictionaries = new ConcurrentHashMap<>();
     private final TextProcessor textProcessor;
-    private boolean isLoaded = false;
+    private volatile boolean isLoaded = false;
     
     public SimpleSentimentAnalyzer() {
         this.textProcessor = new TextProcessor();
@@ -41,74 +60,89 @@ public class SimpleSentimentAnalyzer {
     /**
      * Carrega dicionários de palavras positivas/negativas do arquivo de recursos.
      */
-    public void loadFromResources(Context context) {
+    public synchronized void loadFromResources(Context context) {
         if (isLoaded) return;
         
         try {
-            int resourceId = context.getResources().getIdentifier("sentiment_words", "raw", context.getPackageName());
-            if (resourceId == 0) {
-                Log.w(TAG, "sentiment_words.json not found in resources");
-                return;
-            }
+            // Usar recurso diretamente em vez de getIdentifier (reflexão)
+            // Se R.raw.sentiment_words não for acessível (ex: módulo diferente), reverter ou usar overload
+            int resourceId = R.raw.sentiment_words;
 
-            InputStream is = context.getResources().openRawResource(resourceId);
-            BufferedReader reader = new BufferedReader(new InputStreamReader(is, "UTF-8"));
-            StringBuilder sb = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                sb.append(line);
-            }
-            
-            JSONObject json = new JSONObject(sb.toString());
-            Iterator<String> keys = json.keys();
-            
-            while (keys.hasNext()) {
-                String key = keys.next();
-                // Skip metadata fields
-                if (key.startsWith("_")) {
-                    continue;
-                }
-                
-                try {
-                    JSONObject langData = json.getJSONObject(key);
-                    String language = key.toLowerCase();
-                    
-                    Map<String, Set<String>> langDict = new HashMap<>();
-                    langDict.put("positive", new HashSet<>());
-                    langDict.put("negative", new HashSet<>());
-                    
-                    // Load positive words
-                    if (langData.has("positive")) {
-                        JSONArray positiveArray = langData.getJSONArray("positive");
-                        for (int i = 0; i < positiveArray.length(); i++) {
-                            String word = positiveArray.getString(i).toLowerCase();
-                            langDict.get("positive").add(word);
-                        }
+            try (InputStream is = context.getResources().openRawResource(resourceId);
+                 InputStreamReader isr = new InputStreamReader(is, StandardCharsets.UTF_8);
+                 JsonReader reader = new JsonReader(isr)) {
+
+                reader.beginObject();
+                while (reader.hasNext()) {
+                    String name = reader.nextName();
+                    if (name.startsWith("_")) {
+                        reader.skipValue(); // Skip metadata
+                    } else {
+                        parseLanguageObject(reader, name.toLowerCase());
                     }
-                    
-                    // Load negative words
-                    if (langData.has("negative")) {
-                        JSONArray negativeArray = langData.getJSONArray("negative");
-                        for (int i = 0; i < negativeArray.length(); i++) {
-                            String word = negativeArray.getString(i).toLowerCase();
-                            langDict.get("negative").add(word);
-                        }
-                    }
-                    
-                    dictionaries.put(language, langDict);
-                    Log.d(TAG, "Loaded " + langDict.get("positive").size() + " positive and " + 
-                          langDict.get("negative").size() + " negative words for language: " + language);
-                } catch (Exception e) {
-                    Log.w(TAG, "Error processing language: " + key, e);
                 }
+                reader.endObject();
+
+                isLoaded = true;
+                Log.i(TAG, "Loaded sentiment dictionaries for " + dictionaries.size() + " languages");
+
             }
-            
-            isLoaded = true;
-            Log.i(TAG, "Loaded sentiment dictionaries for " + dictionaries.size() + " languages");
             
         } catch (Exception e) {
             Log.e(TAG, "Error loading sentiment dictionaries", e);
         }
+    }
+
+    private void parseLanguageObject(JsonReader reader, String languageCode) throws IOException {
+        LanguageDict dict = new LanguageDict();
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String type = reader.nextName();
+            switch (type) {
+                case "positive":
+                    readStringArray(reader, dict.positive);
+                    break;
+                case "negative":
+                    readStringArray(reader, dict.negative);
+                    break;
+                case "intensifiers":
+                    readIntensifiersMap(reader, dict.intensifiers);
+                    break;
+                case "negators":
+                    readStringArray(reader, dict.negators);
+                    break;
+                case "contrast":
+                    readStringArray(reader, dict.contrastWords);
+                    break;
+                default:
+                    reader.skipValue(); // Retrocompatibilidade
+                    break;
+            }
+        }
+        reader.endObject();
+        dictionaries.put(languageCode, dict);
+        Log.d(TAG, "Loaded " + dict.positive.size() + " positive, " + 
+              dict.negative.size() + " negative, " +
+              dict.intensifiers.size() + " intensifiers, " +
+              dict.negators.size() + " negators for language: " + languageCode);
+    }
+
+    private void readStringArray(JsonReader reader, Set<String> destination) throws IOException {
+        reader.beginArray();
+        while (reader.hasNext()) {
+            destination.add(reader.nextString().toLowerCase());
+        }
+        reader.endArray();
+    }
+    
+    private void readIntensifiersMap(JsonReader reader, Map<String, Double> destination) throws IOException {
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String word = reader.nextName().toLowerCase();
+            double value = reader.nextDouble();
+            destination.put(word, value);
+        }
+        reader.endObject();
     }
     
     /**
@@ -133,6 +167,12 @@ public class SimpleSentimentAnalyzer {
     /**
      * Analisa sentimento de um texto.
      * Retorna score de -1.0 (negativo) a +1.0 (positivo).
+     * 
+     * Implementa regras inspiradas no VADER:
+     * - Negação multilíngue
+     * - Intensificadores multilíngues
+     * - Amplificação por pontuação
+     * - Fórmula de normalização VADER
      */
     public double analyzeSentiment(String text, String language) {
         if (text == null || text.isEmpty()) {
@@ -148,56 +188,96 @@ public class SimpleSentimentAnalyzer {
         String lang = normalizeLanguageCode(language);
         
         // Try to get dictionary for detected language, fallback to English
-        Map<String, Set<String>> langDict = dictionaries.get(lang);
-        if (langDict == null) {
-            langDict = dictionaries.get("en"); // Fallback to English
+        LanguageDict dict = dictionaries.get(lang);
+        if (dict == null) {
+            dict = dictionaries.get("en"); // Fallback to English
         }
-        if (langDict == null) {
+        if (dict == null) {
             // If no dictionary available, return neutral
             return 0.0;
         }
         
+        // Contar pontuação ANTES de normalizar (perde info)
+        int exclamationCount = Math.min(countChar(text, '!'), MAX_PUNCTUATION);
+        
         // Normalize and tokenize text
         String normalized = textProcessor.normalizeText(text);
-        // Tokenize manually (TextProcessor.tokenize is private)
-        List<String> tokens = new ArrayList<>();
-        if (!normalized.isEmpty()) {
-            String[] parts = normalized.split("\\s+");
-            for (String part : parts) {
-                if (part.length() > 2) {
-                    tokens.add(part);
+        if (normalized.isEmpty()) return 0.0;
+        
+        // Use Pattern compilado para split
+        String[] tokens = SPLIT_PATTERN.split(normalized);
+        
+        // Lista de scores para cada palavra de sentimento encontrada
+        List<Double> scores = new ArrayList<>();
+        
+        Set<String> positiveWords = dict.positive;
+        Set<String> negativeWords = dict.negative;
+        Map<String, Double> intensifiers = dict.intensifiers;
+        Set<String> negators = dict.negators;
+        
+        for (int i = 0; i < tokens.length; i++) {
+            String token = tokens[i];
+            if (token.length() <= MIN_WORD_LENGTH) continue;
+            
+            // Score base do léxico
+            double score = 0.0;
+            if (positiveWords.contains(token)) {
+                score = 1.0;
+            } else if (negativeWords.contains(token)) {
+                score = -1.0;
+            } else {
+                continue; // Palavra neutra, pular
+            }
+            
+            // Aplicar intensificador (token anterior)
+            if (i > 0) {
+                String prevToken = tokens[i - 1];
+                Double multiplier = intensifiers.get(prevToken);
+                if (multiplier != null) {
+                    score *= multiplier;
                 }
             }
+            
+            // Aplicar negação (token anterior)
+            if (i > 0 && negators.contains(tokens[i - 1])) {
+                score *= -1.0;
+            }
+            
+            scores.add(score);
         }
         
-        // Count positive and negative words
-        int positiveCount = 0;
-        int negativeCount = 0;
-        
-        Set<String> positiveWords = langDict.get("positive");
-        Set<String> negativeWords = langDict.get("negative");
-        
-        for (String token : tokens) {
-            if (positiveWords != null && positiveWords.contains(token)) {
-                positiveCount++;
-            }
-            if (negativeWords != null && negativeWords.contains(token)) {
-                negativeCount++;
-            }
-        }
-        
-        // Calculate sentiment score
-        // Formula: (positive - negative) / (positive + negative + 1)
-        // The +1 prevents division by zero and normalizes the result
-        int total = positiveCount + negativeCount;
-        if (total == 0) {
+        if (scores.isEmpty()) {
             return 0.0; // Neutral if no sentiment words found
         }
         
-        double score = (double)(positiveCount - negativeCount) / (total + 1);
+        // Somar todos os scores
+        double sum = 0.0;
+        for (Double s : scores) {
+            sum += s;
+        }
+        
+        // Aplicar amplificação de pontuação
+        if (exclamationCount > 0 && sum != 0) {
+            double amp = exclamationCount * EXCLAMATION_AMP;
+            sum += (sum > 0) ? amp : -amp;
+        }
+        
+        // Fórmula VADER: sum / sqrt(sum^2 + ALPHA)
+        double compound = sum / Math.sqrt(sum * sum + ALPHA);
         
         // Clamp to [-1.0, 1.0]
-        return Math.max(-1.0, Math.min(1.0, score));
+        return Math.max(-1.0, Math.min(1.0, compound));
+    }
+    
+    /**
+     * Conta ocorrências de um caractere no texto.
+     */
+    private int countChar(String text, char c) {
+        int count = 0;
+        for (int i = 0; i < text.length(); i++) {
+            if (text.charAt(i) == c) count++;
+        }
+        return count;
     }
     
     /**
@@ -208,19 +288,11 @@ public class SimpleSentimentAnalyzer {
             return "en"; // Default to English
         }
         
-        language = language.toLowerCase();
+        String lower = language.toLowerCase();
         
-        // Normalize Portuguese variants
-        if (language.startsWith("pt")) {
-            return "pt";
-        }
-        
-        // Return base code (en, de, es, fr, etc)
-        if (language.length() > 2 && language.contains("-")) {
-            return language.substring(0, 2);
-        }
-        
-        return language;
+        // Generic normalization: take first part before hyphen
+        int hyphenIndex = lower.indexOf('-');
+        return (hyphenIndex > 0) ? lower.substring(0, hyphenIndex) : lower;
     }
     
     /**

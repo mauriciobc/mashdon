@@ -12,9 +12,15 @@ public class ClusterSelector {
         
         if (clusters == null || clusters.isEmpty()) return result;
         
-        // Sort items within each cluster based on strategy
+        // Create defensive copies of posts for each cluster to avoid mutating originals
+        List<List<Status>> sortedPostsLists = new ArrayList<>();
         for (PostCluster cluster : clusters) {
-            sortClusterPosts(cluster, strategy);
+            if (cluster == null || cluster.posts == null) {
+                continue; // Skip invalid clusters
+            }
+            List<Status> postsCopy = new ArrayList<>(cluster.posts);
+            sortClusterPosts(postsCopy, cluster, strategy);
+            sortedPostsLists.add(postsCopy);
         }
         
         // Round-robin selection to ensure diversity
@@ -23,9 +29,9 @@ public class ClusterSelector {
         
         while (itemsRemaining && round < maxPerCluster) {
             itemsRemaining = false;
-            for (PostCluster cluster : clusters) {
-                if (round < cluster.posts.size()) {
-                    result.add(cluster.posts.get(round));
+            for (List<Status> sortedPosts : sortedPostsLists) {
+                if (round < sortedPosts.size()) {
+                    result.add(sortedPosts.get(round));
                     itemsRemaining = true;
                 }
             }
@@ -35,7 +41,7 @@ public class ClusterSelector {
         return result;
     }
     
-    private void sortClusterPosts(PostCluster cluster, String strategy) {
+    private void sortClusterPosts(List<Status> posts, PostCluster cluster, String strategy) {
         Comparator<Status> comparator;
         
         switch (strategy != null ? strategy : "best_score") {
@@ -57,12 +63,12 @@ public class ClusterSelector {
                 break;
         }
         
-        Collections.sort(cluster.posts, comparator);
+        Collections.sort(posts, comparator);
         
         // If strategy is centroid, move centroid to top
         if ("centroid".equals(strategy) && cluster.centroid != null) {
-            if (cluster.posts.remove(cluster.centroid)) {
-                cluster.posts.add(0, cluster.centroid);
+            if (posts.remove(cluster.centroid)) {
+                posts.add(0, cluster.centroid);
             }
         }
     }
