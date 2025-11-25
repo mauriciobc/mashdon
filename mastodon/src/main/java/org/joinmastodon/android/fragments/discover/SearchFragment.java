@@ -1,22 +1,32 @@
 package org.joinmastodon.android.fragments.discover;
 
 import android.app.Activity;
+import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.Menu;
+import android.view.MenuInflater;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 
 import org.joinmastodon.android.GlobalUserPreferences;
 import org.joinmastodon.android.R;
+import org.joinmastodon.android.algorithm.LocalPostRepository;
+import org.joinmastodon.android.algorithm.QueryExpander;
+import org.joinmastodon.android.algorithm.SemanticSearchEngine;
+import org.joinmastodon.android.algorithm.SynonymDatabase;
 import org.joinmastodon.android.api.requests.search.GetSearchResults;
+import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
+import org.joinmastodon.android.utils.MastodonLanguage;
 import org.joinmastodon.android.fragments.BaseStatusListFragment;
 import org.joinmastodon.android.fragments.ProfileFragment;
 import org.joinmastodon.android.fragments.ThreadFragment;
 import org.joinmastodon.android.model.Account;
 import org.joinmastodon.android.model.FilterContext;
 import org.joinmastodon.android.model.Hashtag;
+import org.joinmastodon.android.model.Instance;
 import org.joinmastodon.android.model.SearchResult;
 import org.joinmastodon.android.model.SearchResults;
 import org.joinmastodon.android.model.Status;
@@ -30,6 +40,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -46,6 +57,11 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	private List<SearchResult> unfilteredResults=Collections.emptyList();
 	private InputMethodManager imm;
 
+	private SemanticSearchEngine semanticSearchEngine;
+	private LocalPostRepository localPostRepository;
+	private boolean semanticSearchEnabled = true;
+	private boolean engineReady = false;
+
 	public SearchFragment(){
 		setLayout(R.layout.fragment_search);
 	}
@@ -56,7 +72,57 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 		if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.N)
 			setRetainInstance(true);
 		setEmptyText(R.string.sk_recent_searches_placeholder);
+		setHasOptionsMenu(true);
+		
+		// Initialize semantic search engine in background
+		Context ctx = getActivity() != null ? getActivity().getApplicationContext() : null;
+		String accountId = accountID; // Store accountID for use in thread
+		if (ctx != null) {
+			new Thread(() -> {
+				SynonymDatabase db = new SynonymDatabase();
+				db.loadFromResources(ctx);
+				
+				// Configure language resolver for better language detection
+				try {
+					AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
+					if (session != null) {
+						Optional<Instance> instanceOpt = session.getInstance();
+						if (instanceOpt.isPresent()) {
+							MastodonLanguage.LanguageResolver resolver = 
+								new MastodonLanguage.LanguageResolver(instanceOpt.get());
+							db.setLanguageResolver(resolver);
+						}
+					}
+				} catch (Exception e) {
+					// If language resolver setup fails, continue without it
+					// Database will use Locale.getDefault() as fallback
+				}
+				
+				QueryExpander expander = new QueryExpander(db);
+				semanticSearchEngine = new SemanticSearchEngine(expander);
+				localPostRepository = new LocalPostRepository();
+				engineReady = true;
+			}).start();
+		}
+		
 		loadData();
+	}
+
+	@Override
+	public void onCreateOptionsMenu(Menu menu, MenuInflater inflater) {
+		super.onCreateOptionsMenu(menu, inflater);
+		menu.add(0, 1001, 0, R.string.semantic_search_toggle)
+				.setCheckable(true)
+				.setChecked(semanticSearchEnabled)
+				.setOnMenuItemClickListener(item -> {
+					semanticSearchEnabled = !semanticSearchEnabled;
+					item.setChecked(semanticSearchEnabled);
+					if (currentQuery != null) {
+						refreshing = true;
+						loadData();
+					}
+					return true;
+				});
 	}
 
 	@Override
@@ -128,6 +194,38 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 			dataLoaded();
 			return;
 		}
+
+		// If semantic search is enabled and engine is ready, perform semantic search first
+		if (semanticSearchEnabled && engineReady && semanticSearchEngine != null && localPostRepository != null) {
+			// Perform semantic search on local cache in background
+			new Thread(() -> {
+				List<Status> localPosts = localPostRepository.getAllCachedPosts(accountID);
+				if (localPosts != null && !localPosts.isEmpty()) {
+					List<SemanticSearchEngine.SearchResultWithScore> semanticResults = 
+						semanticSearchEngine.search(currentQuery, localPosts, 50);
+					
+					// Convert to SearchResult list
+					ArrayList<SearchResult> semanticSearchResults = new ArrayList<>();
+					for (SemanticSearchEngine.SearchResultWithScore scored : semanticResults) {
+						if (scored.result != null && scored.result.type == SearchResult.Type.STATUS) {
+							semanticSearchResults.add(scored.result);
+						}
+					}
+					
+					// Now fetch API results and merge
+					fetchAndMergeResults(type, _offset, count, semanticSearchResults);
+				} else {
+					// No local posts, just do API search
+					fetchAndMergeResults(type, _offset, count, new ArrayList<>());
+				}
+			}).start();
+		} else {
+			// Semantic search disabled or not ready, use standard API search
+			fetchAndMergeResults(type, _offset, count, new ArrayList<>());
+		}
+	}
+
+	private void fetchAndMergeResults(GetSearchResults.Type type, int offset, int count, List<SearchResult> semanticResults) {
 		String maxID=null;
 		// TODO server-side bug
 		/*int offset=0;
@@ -141,27 +239,68 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 				offset=_offset;
 			}
 		}*/
-		int offset=_offset;
+		
 		currentRequest=new GetSearchResults(currentQuery, type, type==null, maxID, offset, type==null ? 0 : count)
 				.setCallback(new SimpleCallback<SearchResults>(this){
 					@Override
 					public void onSuccess(SearchResults result){
 						ArrayList<SearchResult> results=new ArrayList<>();
-						if(result.accounts!=null){
-							for(Account acc:result.accounts)
-								results.add(new SearchResult(acc));
-						}
-						if(result.hashtags!=null){
-							for(Hashtag tag:result.hashtags)
-								results.add(new SearchResult(tag));
-						}
-						if(result.statuses!=null){
-							Set<String> alreadyLoadedStatuses=data.stream().filter(r->r.type==SearchResult.Type.STATUS).map(r->r.status.id).collect(Collectors.toSet());
-							for(Status status:result.statuses){
-								if(!alreadyLoadedStatuses.contains(status.id))
-									results.add(new SearchResult(status));
+						
+						// Add semantic search results first (if any)
+						if (!semanticResults.isEmpty() && semanticSearchEngine != null) {
+							// Convert API results to SearchResultWithScore for merging
+							List<SearchResult> apiResults = new ArrayList<>();
+							if(result.accounts!=null){
+								for(Account acc:result.accounts)
+									apiResults.add(new SearchResult(acc));
+							}
+							if(result.hashtags!=null){
+								for(Hashtag tag:result.hashtags)
+									apiResults.add(new SearchResult(tag));
+							}
+							if(result.statuses!=null){
+								for(Status status:result.statuses)
+									apiResults.add(new SearchResult(status));
+							}
+							
+							// Merge semantic and API results
+							List<SemanticSearchEngine.SearchResultWithScore> semanticScored = 
+								semanticResults.stream()
+									.map(sr -> {
+										SemanticSearchEngine.SearchResultWithScore srs = new SemanticSearchEngine.SearchResultWithScore();
+										srs.result = sr;
+										srs.relevanceScore = 1.0; // Default score
+										srs.isFromLocalCache = true;
+										return srs;
+									})
+									.collect(Collectors.toList());
+							
+							List<SemanticSearchEngine.SearchResultWithScore> merged = 
+								semanticSearchEngine.mergeResults(semanticScored, apiResults);
+							
+							// Convert back to SearchResult
+							for (SemanticSearchEngine.SearchResultWithScore scored : merged) {
+								results.add(scored.result);
+							}
+						} else {
+							// Standard API results only
+							if(result.accounts!=null){
+								for(Account acc:result.accounts)
+									results.add(new SearchResult(acc));
+							}
+							if(result.hashtags!=null){
+								for(Hashtag tag:result.hashtags)
+									results.add(new SearchResult(tag));
+							}
+							if(result.statuses!=null){
+								Set<String> alreadyLoadedStatuses=data.stream().filter(r->r.type==SearchResult.Type.STATUS).map(r->r.status.id).collect(Collectors.toSet());
+								for(Status status:result.statuses){
+									if(!alreadyLoadedStatuses.contains(status.id))
+										results.add(new SearchResult(status));
+								}
 							}
 						}
+						
 						prevDisplayItems=new ArrayList<>(displayItems);
 						unfilteredResults=results;
 						boolean wasRefreshing=refreshing;

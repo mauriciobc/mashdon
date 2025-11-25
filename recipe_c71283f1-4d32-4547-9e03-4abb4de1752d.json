@@ -1,0 +1,51 @@
+{
+  "diet": {
+    "hard_filters": {
+      "min_content_length": 56,
+      "must_have_alt_text": false,
+      "must_have_media": false,
+      "no_sensitive_media": false,
+      "positive_only": false
+    },
+    "keyword_blocklist": []
+  },
+  "id": "c71283f1-4d32-4547-9e03-4abb4de1752d",
+  "kitchen": {
+    "base_sort": "score",
+    "modifiers": [
+      {
+        "decay_minutes": 360,
+        "type": "freshness"
+      },
+      {
+        "diversity_dimensions": [],
+        "max_per_cluster": 2,
+        "type": "diversity"
+      },
+      {
+        "cluster_strategy": "best_score",
+        "max_per_cluster": 3,
+        "similarity_threshold": 0.6,
+        "type": "similarity_cluster"
+      }
+    ]
+  },
+  "meta": {
+    "name": "Testing",
+    "version": 0
+  },
+  "pantry": {
+    "fetch_strategy": "mix",
+    "hashtags_exclude": [],
+    "hashtags_include": [
+      "#ux",
+      "#userexperience"
+    ],
+    "network_reach": {
+      "enabled": false,
+      "include_self": true,
+      "include_unknown": false
+    },
+    "scope": "home"
+  }
+}

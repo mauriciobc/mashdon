@@ -97,6 +97,10 @@ As this app is using Java 17 features, you need JDK 17 or newer to build it. Oth
 
 This project is released under the [GPL-3 License](./LICENSE).
 
+### Third-Party Data
+
+Synonym data for semantic search includes English terms from [OpenThesaurus](https://www.openthesaurus.de/) licensed under LGPL. Portuguese synonym data is maintained manually.
+
 ## Contact & Support
 
 **<a rel="me" href="https://floss.social/@moshidon">@moshidon@floss.social</a>**

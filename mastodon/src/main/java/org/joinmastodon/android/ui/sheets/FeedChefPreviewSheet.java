@@ -40,8 +40,9 @@ public class FeedChefPreviewSheet extends BottomSheet {
         super(context);
         this.recipe = recipe;
         this.accountID = accountID;
-        this.engine = new FeedEngineImpl(accountID);
-        this.engine.initPreload();
+        FeedEngineImpl engineImpl = new FeedEngineImpl(accountID);
+        this.engine = engineImpl;
+        engineImpl.initPreload();
 
         View content = context.getSystemService(LayoutInflater.class).inflate(R.layout.sheet_feed_chef_preview, null);
         setContentView(content);

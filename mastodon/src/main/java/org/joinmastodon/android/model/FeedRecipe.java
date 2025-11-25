@@ -76,6 +76,8 @@ public class FeedRecipe extends BaseModel {
             public boolean noSensitiveMedia;
             @SerializedName("min_content_length")
             public int minContentLength;
+            @SerializedName("positive_only")
+            public boolean positiveOnly;
         }
     }
 
@@ -94,6 +96,20 @@ public class FeedRecipe extends BaseModel {
             public Integer bonusScore;
             @SerializedName("percentile_threshold")
             public Integer percentileThreshold;
+            @SerializedName("similarity_threshold")
+            public Double similarityThreshold;
+            @SerializedName("max_per_cluster")
+            public Integer maxPerCluster;
+            @SerializedName("cluster_strategy")
+            public String clusterStrategy;
+            @SerializedName("diversity_dimensions")
+            public List<String> diversityDimensions;
+            @SerializedName("sentiment_boost")
+            public Double sentimentBoost;
+            @SerializedName("time_window_hours")
+            public Integer timeWindowHours;
+            @SerializedName("growth_threshold")
+            public Double growthThreshold;
         }
     }
 }

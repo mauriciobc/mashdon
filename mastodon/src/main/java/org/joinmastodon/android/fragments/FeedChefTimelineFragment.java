@@ -54,8 +54,9 @@ public class FeedChefTimelineFragment extends StatusListFragment {
             }
             
             // Only create engine if recipe is valid
-            engine = new FeedEngineImpl(accountID);
-            engine.initPreload();
+            FeedEngineImpl engineImpl = new FeedEngineImpl(accountID);
+            engine = engineImpl;
+            engineImpl.initPreload();
         } catch (Exception e) {
             // Handle any unexpected errors during recipe loading
             if (getActivity() != null) {

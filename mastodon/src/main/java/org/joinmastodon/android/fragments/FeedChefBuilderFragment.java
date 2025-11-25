@@ -1,5 +1,7 @@
 package org.joinmastodon.android.fragments;
 
+import static com.hootsuite.nachos.terminator.ChipTerminatorHandler.BEHAVIOR_CHIPIFY_ALL;
+
 import android.app.Fragment;
 import android.os.Bundle;
 import android.os.Handler;
@@ -22,9 +24,15 @@ import android.widget.RadioButton;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.CheckBox;
 import android.util.Log;
+import android.content.Intent;
+import android.net.Uri;
+import android.util.Base64;
+import java.nio.charset.StandardCharsets;
 
 import org.joinmastodon.android.R;
+import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.algorithm.FeedEngine;
 import org.joinmastodon.android.algorithm.FeedEngineImpl;
 import org.joinmastodon.android.ui.utils.UiUtils;
@@ -37,8 +45,11 @@ import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.sheets.FeedChefPreviewSheet;
 import org.joinmastodon.android.ui.views.FloatingHintEditTextLayout;
 
+import com.hootsuite.nachos.NachoTextView;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import androidx.annotation.NonNull;
@@ -57,9 +68,10 @@ public class FeedChefBuilderFragment extends Fragment {
     private FloatingHintEditTextLayout scopeSpinnerLayout;
     private FloatingHintEditTextLayout listInputLayout;
     private EditText listInput;
-    private FloatingHintEditTextLayout hashtagInputLayout;
-    private EditText hashtagInput;
-    private ViewGroup hashtagsGroup;
+    
+    private NachoTextView pantryHashtagsInclude;
+    private NachoTextView pantryHashtagsExclude;
+    private NachoTextView dietKeywordsBlocklist;
     
     private LinearLayout networkReachRow;
     private M3Switch networkReachSwitch;
@@ -74,12 +86,45 @@ public class FeedChefBuilderFragment extends Fragment {
 
     private M3Switch altTextSwitch;
     private M3Switch sensitiveSwitch;
+    private LinearLayout positiveOnlyRow;
+    private M3Switch positiveOnlySwitch;
     private SeekBar lengthSlider;
     
     private RadioGroup sortGroup;
     private SeekBar heatSlider;
     private TextView heatLabel;
     private M3Switch freshnessCheck;
+    
+    // Similarity & Clustering
+    private LinearLayout similarityRow;
+    private M3Switch similaritySwitch;
+    private LinearLayout similarityControls;
+    private SeekBar similarityThresholdSlider;
+    private SeekBar maxClusterSlider;
+    private Spinner clusterStrategySpinner;
+
+    // Diversity
+    private LinearLayout diversityRow;
+    private M3Switch diversitySwitch;
+    private LinearLayout diversityControls;
+    private CheckBox diversityAuthorCheck;
+    private SeekBar diversityMaxSlider;
+    
+    // Sentiment Boost
+    private LinearLayout sentimentBoostRow;
+    private M3Switch sentimentBoostSwitch;
+    private LinearLayout sentimentBoostControls;
+    private SeekBar sentimentBoostSlider;
+    private TextView sentimentBoostValue;
+    
+    // Trending Topics
+    private LinearLayout trendingRow;
+    private M3Switch trendingSwitch;
+    private LinearLayout trendingControls;
+    private SeekBar trendingTimeWindowSlider;
+    private TextView trendingTimeWindowValue;
+    private SeekBar trendingGrowthThresholdSlider;
+    private TextView trendingGrowthThresholdValue;
     
     private Button saveButton;
     private Button shareButton;
@@ -101,12 +146,9 @@ public class FeedChefBuilderFragment extends Fragment {
             }
         }
         
-        engine = new FeedEngineImpl(accountID);
-        engine.initPreload();
-        
-        // Initialize new recipe (loading existing recipe will be done in onCreateView after storage is initialized)
-        // Don't create recipe here - wait until onCreateView when storage is available
-        // This prevents creating recipes with IDs that might conflict
+        FeedEngineImpl engineImpl = new FeedEngineImpl(accountID);
+        engine = engineImpl;
+        engineImpl.initPreload();
     }
     
     @Override
@@ -119,25 +161,21 @@ public class FeedChefBuilderFragment extends Fragment {
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_feed_chef_builder, container, false);
         bindViews(view);
-        setupListeners(view);
         
-        // Initialize storage once (moved from onViewCreated to ensure it's available before setupInitialState)
+        // Initialize storage
         storage = new FeedRecipeStorage(getActivity(), accountID);
         
-        // Load existing recipe if ID was passed, or create new one
+        // Load or Create Recipe
         String recipeId = getArguments() != null ? getArguments().getString("recipe_id") : null;
         if (recipeId != null && !recipeId.isEmpty()) {
-            // Editing existing recipe
             storage.getRecipeById(recipeId).ifPresent(r -> {
                 currentRecipe = r;
-                // Ensure ID is preserved (should always be present, but be safe)
                 if (currentRecipe.id == null || currentRecipe.id.isEmpty()) {
                     currentRecipe.id = recipeId;
                 }
             });
         }
         
-        // If no recipe loaded (new recipe or recipe not found), create new one
         if (currentRecipe == null) {
             currentRecipe = new FeedRecipe();
             currentRecipe.id = UUID.randomUUID().toString();
@@ -150,12 +188,12 @@ public class FeedChefBuilderFragment extends Fragment {
             currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
         }
         
-        // Final validation: ensure ID is always present
         if (currentRecipe.id == null || currentRecipe.id.isEmpty()) {
             currentRecipe.id = UUID.randomUUID().toString();
         }
         
         setupInitialState();
+        setupListeners(view);
         return view;
     }
     
@@ -167,9 +205,10 @@ public class FeedChefBuilderFragment extends Fragment {
         scopeSpinner = view.findViewById(R.id.pantry_scope_spinner);
         listInputLayout = view.findViewById(R.id.pantry_list_input_layout);
         listInput = view.findViewById(R.id.pantry_list_input);
-        hashtagInputLayout = view.findViewById(R.id.pantry_hashtag_input_layout);
-        hashtagInput = view.findViewById(R.id.pantry_hashtag_input);
-        hashtagsGroup = view.findViewById(R.id.pantry_hashtags_group);
+        
+        pantryHashtagsInclude = view.findViewById(R.id.pantry_hashtags_include);
+        pantryHashtagsExclude = view.findViewById(R.id.pantry_hashtags_exclude);
+        dietKeywordsBlocklist = view.findViewById(R.id.diet_keywords_blocklist);
         
         networkReachRow = view.findViewById(R.id.pantry_network_reach_row);
         networkReachSwitch = view.findViewById(R.id.pantry_network_reach_switch);
@@ -181,12 +220,41 @@ public class FeedChefBuilderFragment extends Fragment {
 
         altTextSwitch = view.findViewById(R.id.diet_alt_text_switch);
         sensitiveSwitch = view.findViewById(R.id.diet_sensitive_switch);
+        positiveOnlyRow = view.findViewById(R.id.diet_positive_only_row);
+        positiveOnlySwitch = view.findViewById(R.id.diet_positive_only_switch);
         lengthSlider = view.findViewById(R.id.diet_length_slider);
         
         sortGroup = view.findViewById(R.id.kitchen_sort_group);
         heatSlider = view.findViewById(R.id.kitchen_heat_slider);
         heatLabel = view.findViewById(R.id.kitchen_heat_label);
         freshnessCheck = view.findViewById(R.id.kitchen_freshness_check);
+        
+        similarityRow = view.findViewById(R.id.kitchen_similarity_row);
+        similaritySwitch = view.findViewById(R.id.kitchen_similarity_switch);
+        similarityControls = view.findViewById(R.id.kitchen_similarity_controls);
+        similarityThresholdSlider = view.findViewById(R.id.kitchen_similarity_threshold_slider);
+        maxClusterSlider = view.findViewById(R.id.kitchen_max_cluster_slider);
+        clusterStrategySpinner = view.findViewById(R.id.kitchen_cluster_strategy_spinner);
+
+        diversityRow = view.findViewById(R.id.kitchen_diversity_row);
+        diversitySwitch = view.findViewById(R.id.kitchen_diversity_switch);
+        diversityControls = view.findViewById(R.id.kitchen_diversity_controls);
+        diversityAuthorCheck = view.findViewById(R.id.kitchen_diversity_author_check);
+        diversityMaxSlider = view.findViewById(R.id.kitchen_diversity_slider);
+        
+        sentimentBoostRow = view.findViewById(R.id.kitchen_sentiment_boost_row);
+        sentimentBoostSwitch = view.findViewById(R.id.kitchen_sentiment_boost_switch);
+        sentimentBoostControls = view.findViewById(R.id.kitchen_sentiment_boost_controls);
+        sentimentBoostSlider = view.findViewById(R.id.kitchen_sentiment_boost_slider);
+        sentimentBoostValue = view.findViewById(R.id.kitchen_sentiment_boost_value);
+        
+        trendingRow = view.findViewById(R.id.kitchen_trending_row);
+        trendingSwitch = view.findViewById(R.id.kitchen_trending_switch);
+        trendingControls = view.findViewById(R.id.kitchen_trending_controls);
+        trendingTimeWindowSlider = view.findViewById(R.id.kitchen_trending_time_window_slider);
+        trendingTimeWindowValue = view.findViewById(R.id.kitchen_trending_time_window_value);
+        trendingGrowthThresholdSlider = view.findViewById(R.id.kitchen_trending_growth_threshold_slider);
+        trendingGrowthThresholdValue = view.findViewById(R.id.kitchen_trending_growth_threshold_value);
         
         saveButton = view.findViewById(R.id.btn_save_recipe);
         shareButton = view.findViewById(R.id.btn_share_recipe);
@@ -196,15 +264,14 @@ public class FeedChefBuilderFragment extends Fragment {
     private void setupInitialState() {
         if (getActivity() == null) return;
         
-        // Setup Spinner
+        // Setup Scope Spinner
         String[] scopes = new String[]{"home", "local", "federated", "list"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(getActivity(), R.layout.item_spinner, scopes);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         scopeSpinner.setAdapter(adapter);
         
-        // Set initial selection
         int position = 0;
-        String scope = "home"; // valor padrão seguro
+        String scope = "home";
         if (currentRecipe.pantry != null && currentRecipe.pantry.scope != null) {
             scope = currentRecipe.pantry.scope;
         }
@@ -216,20 +283,40 @@ public class FeedChefBuilderFragment extends Fragment {
         }
         scopeSpinner.setSelection(position);
         
-        // Restore UI from recipe defaults
+        // Configure label for Spinner (needed because FloatingHintEditTextLayout expects EditText)
+        // When child is Spinner, edit is null, so we need to set hint explicitly
+        scopeSpinnerLayout.setHint("Scope");
+        // Adjust label margin to match Spinner margin (16dp)
+        ViewGroup.MarginLayoutParams labelParams = (ViewGroup.MarginLayoutParams) scopeSpinnerLayout.getLabel().getLayoutParams();
+        labelParams.setMarginStart(labelParams.getMarginStart() + (int) (16 * getResources().getDisplayMetrics().density));
+        
+        // Setup Cluster Strategy Spinner
+        String[] strategies = new String[]{"best_score", "most_recent", "centroid"};
+        String[] strategyLabels = new String[]{
+            getString(R.string.feed_chef_cluster_strategy_best_score),
+            getString(R.string.feed_chef_cluster_strategy_most_recent),
+            getString(R.string.feed_chef_cluster_strategy_centroid)
+        };
+        
+        ArrayAdapter<String> strategyAdapter = new ArrayAdapter<>(getActivity(), R.layout.item_spinner, strategyLabels);
+        strategyAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        clusterStrategySpinner.setAdapter(strategyAdapter);
+        
+        // Setup NachoTextViews
+        prepareChipTextView(pantryHashtagsInclude);
+        prepareChipTextView(pantryHashtagsExclude);
+        prepareChipTextView(dietKeywordsBlocklist);
+        
         updateUIFromRecipe();
     }
 
     private void setupListeners(View view) {
-        // Name
         nameInput.addTextChangedListener(new android.text.TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                if (currentRecipe.meta == null) {
-                    currentRecipe.meta = new FeedRecipe.RecipeMeta();
-                }
+                if (currentRecipe.meta == null) currentRecipe.meta = new FeedRecipe.RecipeMeta();
                 currentRecipe.meta.name = s.toString();
             }
             @Override
@@ -240,35 +327,11 @@ public class FeedChefBuilderFragment extends Fragment {
             @Override
             public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                 String selected = (String) parent.getItemAtPosition(position);
-                if (currentRecipe.pantry == null) {
-                    currentRecipe.pantry = new FeedRecipe.PantryConfig();
-                }
+                if (currentRecipe.pantry == null) currentRecipe.pantry = new FeedRecipe.PantryConfig();
                 currentRecipe.pantry.scope = selected;
                 listInputLayout.setVisibility("list".equals(selected) ? View.VISIBLE : View.GONE);
             }
-            
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {
-                // Do nothing
-            }
-        });
-        
-        // Hashtags
-        hashtagInput.setOnEditorActionListener((v, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE || (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER && event.getAction() == android.view.KeyEvent.ACTION_DOWN)) {
-                addHashtagFromInput();
-                return true;
-            }
-            return false;
-        });
-        
-        // Also handle Enter key press
-        hashtagInput.setOnKeyListener((v, keyCode, event) -> {
-            if (keyCode == android.view.KeyEvent.KEYCODE_ENTER && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                addHashtagFromInput();
-                return true;
-            }
-            return false;
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
         });
         
         // Network Reach
@@ -286,8 +349,6 @@ public class FeedChefBuilderFragment extends Fragment {
                 updateNetworkReachValue(progress);
                 if (currentRecipe.pantry == null) currentRecipe.pantry = new FeedRecipe.PantryConfig();
                 if (currentRecipe.pantry.networkReach == null) currentRecipe.pantry.networkReach = new FeedRecipe.NetworkReachConfig();
-                
-                // 0=1, 1=2, 2=3, 3=4, 4=5, 5=Unlimited
                 if (progress == 5) {
                     currentRecipe.pantry.networkReach.maxDegrees = null;
                 } else {
@@ -298,7 +359,6 @@ public class FeedChefBuilderFragment extends Fragment {
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         
-        // Include Unknown connections option
         networkReachIncludeUnknownRow.setOnClickListener(l -> 
             networkReachIncludeUnknownSwitch.setChecked(!networkReachIncludeUnknownSwitch.isChecked()));
         networkReachIncludeUnknownSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -307,49 +367,44 @@ public class FeedChefBuilderFragment extends Fragment {
             currentRecipe.pantry.networkReach.includeUnknown = isChecked;
         });
 
-        // Diet - Make LinearLayout rows clickable to toggle switches
+        // Diet
         View altTextRow = view.findViewById(R.id.diet_alt_text_row);
         altTextRow.setOnClickListener(l -> altTextSwitch.setChecked(!altTextSwitch.isChecked()));
         altTextSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (currentRecipe.diet == null) {
-                currentRecipe.diet = new FeedRecipe.DietConfig();
-            }
-            if (currentRecipe.diet.hardFilters == null) {
-                currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
-            }
+            if (currentRecipe.diet == null) currentRecipe.diet = new FeedRecipe.DietConfig();
+            if (currentRecipe.diet.hardFilters == null) currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
             currentRecipe.diet.hardFilters.mustHaveAltText = isChecked;
         });
         
         View sensitiveRow = view.findViewById(R.id.diet_sensitive_row);
         sensitiveRow.setOnClickListener(l -> sensitiveSwitch.setChecked(!sensitiveSwitch.isChecked()));
         sensitiveSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (currentRecipe.diet == null) {
-                currentRecipe.diet = new FeedRecipe.DietConfig();
-            }
-            if (currentRecipe.diet.hardFilters == null) {
-                currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
-            }
+            if (currentRecipe.diet == null) currentRecipe.diet = new FeedRecipe.DietConfig();
+            if (currentRecipe.diet.hardFilters == null) currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
             currentRecipe.diet.hardFilters.noSensitiveMedia = isChecked;
         });
+        
         lengthSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                 if (currentRecipe.diet == null) {
-                     currentRecipe.diet = new FeedRecipe.DietConfig();
-                 }
-                 if (currentRecipe.diet.hardFilters == null) {
-                     currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
-                 }
+                 if (currentRecipe.diet == null) currentRecipe.diet = new FeedRecipe.DietConfig();
+                 if (currentRecipe.diet.hardFilters == null) currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
                  currentRecipe.diet.hardFilters.minContentLength = progress;
             }
             @Override public void onStartTrackingTouch(SeekBar seekBar) {}
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
         
+        positiveOnlyRow.setOnClickListener(l -> positiveOnlySwitch.setChecked(!positiveOnlySwitch.isChecked()));
+        positiveOnlySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (currentRecipe.diet == null) currentRecipe.diet = new FeedRecipe.DietConfig();
+            if (currentRecipe.diet.hardFilters == null) currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
+            currentRecipe.diet.hardFilters.positiveOnly = isChecked;
+        });
+        
+        // Kitchen
         sortGroup.setOnCheckedChangeListener((group, checkedId) -> {
-            if (currentRecipe.kitchen == null) {
-                currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
-            }
+            if (currentRecipe.kitchen == null) currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
             currentRecipe.kitchen.baseSort = (checkedId == R.id.sort_chrono) ? "chronological" : "score";
         });
         
@@ -365,331 +420,512 @@ public class FeedChefBuilderFragment extends Fragment {
         
         View freshnessRow = view.findViewById(R.id.kitchen_freshness_row);
         freshnessRow.setOnClickListener(l -> freshnessCheck.setChecked(!freshnessCheck.isChecked()));
-        freshnessCheck.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            updateFreshnessModifier(isChecked);
+        freshnessCheck.setOnCheckedChangeListener((buttonView, isChecked) -> updateFreshnessModifier(isChecked));
+        
+        // Similarity
+        similarityRow.setOnClickListener(l -> similaritySwitch.setChecked(!similaritySwitch.isChecked()));
+        similaritySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            similarityControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            updateSimilarityModifier(isChecked);
         });
         
+        SeekBar.OnSeekBarChangeListener similarityListener = new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (similaritySwitch.isChecked()) updateSimilarityModifier(true);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        };
+        similarityThresholdSlider.setOnSeekBarChangeListener(similarityListener);
+        maxClusterSlider.setOnSeekBarChangeListener(similarityListener);
+        
+        clusterStrategySpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (similaritySwitch.isChecked()) updateSimilarityModifier(true);
+            }
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+        });
+        
+        // Diversity
+        diversityRow.setOnClickListener(l -> diversitySwitch.setChecked(!diversitySwitch.isChecked()));
+        diversitySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            diversityControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            updateDiversityModifier(isChecked);
+        });
+        
+        diversityAuthorCheck.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (diversitySwitch.isChecked()) updateDiversityModifier(true);
+        });
+        
+        diversityMaxSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (diversitySwitch.isChecked()) updateDiversityModifier(true);
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        
+        // Sentiment Boost
+        sentimentBoostRow.setOnClickListener(l -> sentimentBoostSwitch.setChecked(!sentimentBoostSwitch.isChecked()));
+        sentimentBoostSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            sentimentBoostControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            updateSentimentBoostModifier(isChecked);
+        });
+        
+        sentimentBoostSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                // progress is 0-100, convert to 0.0-1.0 for sentimentBoost
+                double boostValue = progress / 100.0;
+                sentimentBoostValue.setText(String.format(getString(R.string.feed_chef_sentiment_boost_value), boostValue * 100));
+                if (sentimentBoostSwitch.isChecked()) {
+                    updateSentimentBoostModifier(true);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        
+        // Trending Topics
+        trendingRow.setOnClickListener(l -> trendingSwitch.setChecked(!trendingSwitch.isChecked()));
+        trendingSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            trendingControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            updateTrendingModifier(isChecked);
+        });
+        
+        trendingTimeWindowSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                // progress is 0-168 (0 to 168 hours = 7 days)
+                // Ensure minimum of 1 hour
+                int hours = Math.max(1, progress);
+                trendingTimeWindowValue.setText(hours + " hours");
+                if (trendingSwitch.isChecked()) {
+                    updateTrendingModifier(true);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        
+        trendingGrowthThresholdSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                // progress is 0-100, convert to 0.0-1.0 for growthThreshold
+                double threshold = progress / 100.0;
+                trendingGrowthThresholdValue.setText(String.format("%.0f%%", threshold * 100));
+                if (trendingSwitch.isChecked()) {
+                    updateTrendingModifier(true);
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+        
+        // Buttons
         saveButton.setOnClickListener(v -> {
-            // Validate recipe before saving
-            if (currentRecipe == null) {
-                Toast.makeText(getActivity(), "Error: Recipe is null", Toast.LENGTH_SHORT).show();
-                return;
-            }
+            if (currentRecipe == null) return;
+            if (currentRecipe.id == null || currentRecipe.id.isEmpty()) currentRecipe.id = UUID.randomUUID().toString();
+            if (currentRecipe.meta == null) currentRecipe.meta = new FeedRecipe.RecipeMeta();
+            if (currentRecipe.meta.name == null || currentRecipe.meta.name.trim().isEmpty()) currentRecipe.meta.name = "Unnamed Recipe";
             
-            // Ensure ID is always present (should already be set, but be safe)
-            if (currentRecipe.id == null || currentRecipe.id.isEmpty()) {
-                currentRecipe.id = UUID.randomUUID().toString();
-            }
+            // Save chips
+            if (currentRecipe.pantry == null) currentRecipe.pantry = new FeedRecipe.PantryConfig();
+            pantryHashtagsInclude.chipifyAllUnterminatedTokens();
+            currentRecipe.pantry.hashtagsInclude = pantryHashtagsInclude.getChipValues();
             
-            // Validate meta exists
-            if (currentRecipe.meta == null) {
-                currentRecipe.meta = new FeedRecipe.RecipeMeta();
-            }
+            pantryHashtagsExclude.chipifyAllUnterminatedTokens();
+            currentRecipe.pantry.hashtagsExclude = pantryHashtagsExclude.getChipValues();
             
-            // Ensure name is not empty
-            if (currentRecipe.meta.name == null || currentRecipe.meta.name.trim().isEmpty()) {
-                currentRecipe.meta.name = "Unnamed Recipe";
-            }
+            if (currentRecipe.diet == null) currentRecipe.diet = new FeedRecipe.DietConfig();
+            dietKeywordsBlocklist.chipifyAllUnterminatedTokens();
+            currentRecipe.diet.keywordBlocklist = dietKeywordsBlocklist.getChipValues();
             
             try {
                 storage.saveRecipe(currentRecipe);
                 Toast.makeText(getActivity(), "Recipe Saved!", Toast.LENGTH_SHORT).show();
-                if (getActivity() != null) {
-                    getActivity().onBackPressed();
-                }
+                if (getActivity() != null) getActivity().onBackPressed();
             } catch (Exception e) {
-                android.util.Log.e("FeedChefBuilder", "Error saving recipe", e);
-                Toast.makeText(getActivity(), "Error saving recipe: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Log.e("FeedChef", "Error saving", e);
+                Toast.makeText(getActivity(), "Error saving: " + e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         });
-
-        shareButton.setOnClickListener(v -> {
-            try {
-                String json = org.joinmastodon.android.api.MastodonAPIController.gson.toJson(currentRecipe);
-                String encoded = android.util.Base64.encodeToString(json.getBytes(java.nio.charset.StandardCharsets.UTF_8), android.util.Base64.NO_WRAP | android.util.Base64.URL_SAFE);
-                String link = "moshidon://feedchef?recipe=" + encoded;
-
-                android.content.Intent shareIntent = new android.content.Intent(android.content.Intent.ACTION_SEND);
-                shareIntent.setType("text/plain");
-                shareIntent.putExtra(android.content.Intent.EXTRA_TEXT, "Check out my Feed Chef recipe: " + link);
-                startActivity(android.content.Intent.createChooser(shareIntent, "Share Recipe"));
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        });
-
+        
         previewButton.setOnClickListener(v -> {
-            if (getActivity() == null) return;
-            
-            // Ensure recipe is properly initialized before preview
             if (currentRecipe == null) {
-                Toast.makeText(getActivity(), "Error: Recipe is null", Toast.LENGTH_SHORT).show();
+                Toast.makeText(getActivity(), "Recipe not initialized", Toast.LENGTH_SHORT).show();
                 return;
             }
             
-            // Ensure ID is present
-            if (currentRecipe.id == null || currentRecipe.id.isEmpty()) {
-                currentRecipe.id = UUID.randomUUID().toString();
-            }
+            // Sync current form data to recipe before preview
+            syncRecipeFromForm();
             
-            // Ensure meta exists
-            if (currentRecipe.meta == null) {
-                currentRecipe.meta = new FeedRecipe.RecipeMeta();
-            }
-            
-            // Ensure name is not empty
-            if (currentRecipe.meta.name == null || currentRecipe.meta.name.trim().isEmpty()) {
-                currentRecipe.meta.name = "Unnamed Recipe";
-            }
-            
-            try {
+            // Show preview sheet
+            if (getActivity() != null) {
                 FeedChefPreviewSheet previewSheet = new FeedChefPreviewSheet(getActivity(), currentRecipe, accountID);
                 previewSheet.show();
-            } catch (Exception e) {
-                android.util.Log.e("FeedChefBuilder", "Error showing preview", e);
-                Toast.makeText(getActivity(), "Error showing preview: " + e.getMessage(), Toast.LENGTH_LONG).show();
             }
         });
-    }
-
-    private void addHashtagFromInput() {
-        Editable text = hashtagInput.getText();
-        if (text != null && !TextUtils.isEmpty(text.toString())) {
-            String input = text.toString().trim();
-            // Remove # if present at the start
-            String tag = input.startsWith("#") ? input.substring(1).trim() : input.trim();
+        
+        shareButton.setOnClickListener(v -> {
+            if (currentRecipe == null) {
+                Toast.makeText(getActivity(), "Recipe not initialized", Toast.LENGTH_SHORT).show();
+                return;
+            }
             
-            if (currentRecipe.pantry == null) {
-                currentRecipe.pantry = new FeedRecipe.PantryConfig();
+            // Sync current form data to recipe before sharing
+            syncRecipeFromForm();
+            
+            // Share recipe
+            shareRecipe();
+        });
+    }
+    
+    /**
+     * Shares the current recipe as a deep link URL.
+     * Encodes the recipe JSON as Base64 and creates a moshidon://feedchef link.
+     */
+    private void shareRecipe() {
+        if (getActivity() == null) return;
+        
+        try {
+            // Convert recipe to JSON
+            String json = MastodonAPIController.gson.toJson(currentRecipe);
+            
+            // Encode to Base64 URL Safe (no padding)
+            String encoded = Base64.encodeToString(
+                json.getBytes(StandardCharsets.UTF_8),
+                Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING
+            );
+            
+            // Create deep link URL
+            Uri shareUri = Uri.parse("moshidon://feedchef")
+                .buildUpon()
+                .appendQueryParameter("recipe", encoded)
+                .build();
+            
+            // Create share intent
+            Intent shareIntent = new Intent(Intent.ACTION_SEND);
+            shareIntent.setType("text/plain");
+            
+            // Prepare share text
+            String recipeName = (currentRecipe.meta != null && currentRecipe.meta.name != null) 
+                ? currentRecipe.meta.name 
+                : "Feed Recipe";
+            
+            String shareText = String.format(
+                "Check out my Feed Chef recipe: %s\n\n%s",
+                recipeName,
+                shareUri.toString()
+            );
+            
+            shareIntent.putExtra(Intent.EXTRA_TEXT, shareText);
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Feed Chef Recipe: " + recipeName);
+            
+            // Start share chooser
+            Intent chooser = Intent.createChooser(
+                shareIntent,
+                getString(R.string.share_toot_title) // Reuse existing string or create new one
+            );
+            
+            if (shareIntent.resolveActivity(getActivity().getPackageManager()) != null) {
+                startActivity(chooser);
+            } else {
+                // Fallback: copy to clipboard
+                android.content.ClipboardManager clipboard = (android.content.ClipboardManager) 
+                    getActivity().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                android.content.ClipData clip = android.content.ClipData.newPlainText(
+                    "Feed Recipe Link",
+                    shareText
+                );
+                clipboard.setPrimaryClip(clip);
+                Toast.makeText(getActivity(), "Recipe link copied to clipboard", Toast.LENGTH_SHORT).show();
             }
-            if (currentRecipe.pantry.hashtagsInclude == null) {
-                currentRecipe.pantry.hashtagsInclude = new ArrayList<>();
-            }
-            if (!tag.isEmpty() && !currentRecipe.pantry.hashtagsInclude.contains(tag)) {
-                currentRecipe.pantry.hashtagsInclude.add(tag);
-                addChip(tag);
-            }
-            hashtagInput.setText("");
+        } catch (Exception e) {
+            Log.e("FeedChef", "Error sharing recipe", e);
+            Toast.makeText(getActivity(), "Error sharing recipe: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }
     
-    private void addChip(String tag) {
-        if (getActivity() == null) return;
+    /**
+     * Synchronizes the current form state to the currentRecipe object.
+     * This ensures the preview uses the latest user input.
+     */
+    private void syncRecipeFromForm() {
+        if (currentRecipe == null) {
+            currentRecipe = new FeedRecipe();
+            currentRecipe.id = UUID.randomUUID().toString();
+        }
         
-        // Create a horizontal LinearLayout for the chip
-        LinearLayout chipContainer = new LinearLayout(getActivity());
-        chipContainer.setOrientation(LinearLayout.HORIZONTAL);
-        chipContainer.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        chipContainer.setBackgroundResource(R.drawable.bg_role_chip);
-        chipContainer.setPadding((int)(12 * getResources().getDisplayMetrics().density), 
-                                 (int)(8 * getResources().getDisplayMetrics().density),
-                                 (int)(8 * getResources().getDisplayMetrics().density),
-                                 (int)(8 * getResources().getDisplayMetrics().density));
+        // Sync name
+        if (currentRecipe.meta == null) currentRecipe.meta = new FeedRecipe.RecipeMeta();
+        String nameText = nameInput != null ? nameInput.getText().toString() : null;
+        if (nameText != null && !nameText.trim().isEmpty()) {
+            currentRecipe.meta.name = nameText.trim();
+        }
         
-        // Create TextView for the hashtag text
-        TextView chipText = new TextView(getActivity());
-        chipText.setText("#" + tag);
-        chipText.setTextAppearance(R.style.m3_label_medium);
-        chipText.setTextColor(UiUtils.getThemeColor(getActivity(), R.attr.colorM3OnSurfaceVariant));
-        chipText.setPadding(0, 0, (int)(8 * getResources().getDisplayMetrics().density), 0);
-        chipContainer.addView(chipText);
+        // Sync pantry chips
+        if (currentRecipe.pantry == null) currentRecipe.pantry = new FeedRecipe.PantryConfig();
+        if (pantryHashtagsInclude != null) {
+            pantryHashtagsInclude.chipifyAllUnterminatedTokens();
+            currentRecipe.pantry.hashtagsInclude = pantryHashtagsInclude.getChipValues();
+        }
+        if (pantryHashtagsExclude != null) {
+            pantryHashtagsExclude.chipifyAllUnterminatedTokens();
+            currentRecipe.pantry.hashtagsExclude = pantryHashtagsExclude.getChipValues();
+        }
         
-        // Create ImageButton for close icon
-        ImageButton closeButton = new ImageButton(getActivity());
-        closeButton.setImageResource(R.drawable.ic_fluent_dismiss_24_regular);
-        closeButton.setBackground(null);
-        closeButton.setPadding((int)(4 * getResources().getDisplayMetrics().density), 0, 0, 0);
-        closeButton.setContentDescription(getString(R.string.remove_hashtag, tag));
-        closeButton.setColorFilter(UiUtils.getThemeColor(getActivity(), R.attr.colorM3OnSurfaceVariant));
-        closeButton.setOnClickListener(v -> {
-            hashtagsGroup.removeView(chipContainer);
-            if (currentRecipe.pantry != null && currentRecipe.pantry.hashtagsInclude != null) {
-                currentRecipe.pantry.hashtagsInclude.remove(tag);
-            }
-        });
-        chipContainer.addView(closeButton);
+        // Sync diet chips
+        if (currentRecipe.diet == null) currentRecipe.diet = new FeedRecipe.DietConfig();
+        if (dietKeywordsBlocklist != null) {
+            dietKeywordsBlocklist.chipifyAllUnterminatedTokens();
+            currentRecipe.diet.keywordBlocklist = dietKeywordsBlocklist.getChipValues();
+        }
         
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.setMargins((int)(8 * getResources().getDisplayMetrics().density), 
-                          (int)(4 * getResources().getDisplayMetrics().density), 
-                          (int)(8 * getResources().getDisplayMetrics().density), 
-                          (int)(4 * getResources().getDisplayMetrics().density));
-        chipContainer.setLayoutParams(params);
-        
-        hashtagsGroup.addView(chipContainer);
+        // Note: Other fields (scope, switches, sliders, etc.) are already synced
+        // in real-time through their listeners in setupListeners()
     }
     
     private void updateUIFromRecipe() {
         if (currentRecipe == null) return;
         
-        // Name
         if (currentRecipe.meta != null && currentRecipe.meta.name != null) {
             nameInput.setText(currentRecipe.meta.name);
         }
-
-        // Scope Spinner - verificar pantry
-        String[] scopes = new String[]{"home", "local", "federated", "list"};
-        int scopePosition = 0;
-        String scope = "home"; // valor padrão seguro
-        if (currentRecipe.pantry != null && currentRecipe.pantry.scope != null) {
-            scope = currentRecipe.pantry.scope;
+        
+        // Populate hashtags and keywords
+        if (currentRecipe.pantry != null) {
+            setTagListContent(pantryHashtagsInclude, currentRecipe.pantry.hashtagsInclude);
+            setTagListContent(pantryHashtagsExclude, currentRecipe.pantry.hashtagsExclude);
         }
-        for (int i = 0; i < scopes.length; i++) {
-            if (scopes[i].equals(scope)) {
-                scopePosition = i;
+        if (currentRecipe.diet != null) {
+            setTagListContent(dietKeywordsBlocklist, currentRecipe.diet.keywordBlocklist);
+        }
+        
+        if (currentRecipe.pantry != null && currentRecipe.pantry.networkReach != null) {
+            networkReachSwitch.setChecked(currentRecipe.pantry.networkReach.enabled);
+            networkReachControls.setVisibility(currentRecipe.pantry.networkReach.enabled ? View.VISIBLE : View.GONE);
+            
+            if (currentRecipe.pantry.networkReach.maxDegrees == null) {
+                networkReachSlider.setProgress(5);
+            } else {
+                networkReachSlider.setProgress(Math.max(0, currentRecipe.pantry.networkReach.maxDegrees - 1));
+            }
+            updateNetworkReachValue(networkReachSlider.getProgress());
+            
+            networkReachIncludeUnknownSwitch.setChecked(currentRecipe.pantry.networkReach.includeUnknown);
+        }
+        
+        if (currentRecipe.diet != null && currentRecipe.diet.hardFilters != null) {
+            altTextSwitch.setChecked(currentRecipe.diet.hardFilters.mustHaveAltText);
+            sensitiveSwitch.setChecked(currentRecipe.diet.hardFilters.noSensitiveMedia);
+            positiveOnlySwitch.setChecked(currentRecipe.diet.hardFilters.positiveOnly);
+            lengthSlider.setProgress(currentRecipe.diet.hardFilters.minContentLength);
+        }
+        
+        if (currentRecipe.kitchen != null) {
+            if ("chronological".equals(currentRecipe.kitchen.baseSort)) {
+                sortGroup.check(R.id.sort_chrono);
+            } else {
+                sortGroup.check(R.id.sort_algo);
+            }
+            
+            if (currentRecipe.kitchen.modifiers != null) {
+                for (FeedRecipe.KitchenConfig.Modifier mod : currentRecipe.kitchen.modifiers) {
+                    if ("heat".equals(mod.type)) {
+                        if (mod.percentileThreshold != null) {
+                            heatSlider.setProgress(mod.percentileThreshold);
+                            updateHeatLabel(mod.percentileThreshold);
+                        }
+                    } else if ("freshness".equals(mod.type)) {
+                        freshnessCheck.setChecked(true);
+                    } else if ("similarity_cluster".equals(mod.type)) {
+                        similaritySwitch.setChecked(true);
+                        similarityControls.setVisibility(View.VISIBLE);
+                        if (mod.similarityThreshold != null) {
+                            similarityThresholdSlider.setProgress((int)(mod.similarityThreshold * 100));
+                        }
+                        if (mod.maxPerCluster != null) {
+                            maxClusterSlider.setProgress(mod.maxPerCluster);
+                        }
+                        if (mod.clusterStrategy != null) {
+                            setSpinnerSelection(clusterStrategySpinner, mod.clusterStrategy);
+                        }
+                    } else if ("diversity".equals(mod.type)) {
+                        diversitySwitch.setChecked(true);
+                        diversityControls.setVisibility(View.VISIBLE);
+                        if (mod.maxPerCluster != null) {
+                            diversityMaxSlider.setProgress(mod.maxPerCluster);
+                        }
+                        if (mod.diversityDimensions != null) {
+                            diversityAuthorCheck.setChecked(mod.diversityDimensions.contains("author"));
+                        }
+                    } else if ("sentiment_boost".equals(mod.type)) {
+                        sentimentBoostSwitch.setChecked(true);
+                        sentimentBoostControls.setVisibility(View.VISIBLE);
+                        if (mod.sentimentBoost != null) {
+                            // Convert 0.0-1.0 to 0-100 for slider
+                            sentimentBoostSlider.setProgress((int)(mod.sentimentBoost * 100));
+                            sentimentBoostValue.setText(String.format(getString(R.string.feed_chef_sentiment_boost_value), mod.sentimentBoost * 100));
+                        }
+                    } else if ("trending".equals(mod.type)) {
+                        trendingSwitch.setChecked(true);
+                        trendingControls.setVisibility(View.VISIBLE);
+                        if (mod.timeWindowHours != null) {
+                            // Ensure minimum of 1 hour
+                            int hours = Math.max(1, mod.timeWindowHours);
+                            trendingTimeWindowSlider.setProgress(hours);
+                            trendingTimeWindowValue.setText(hours + " hours");
+                        }
+                        if (mod.growthThreshold != null) {
+                            trendingGrowthThresholdSlider.setProgress((int)(mod.growthThreshold * 100));
+                            trendingGrowthThresholdValue.setText(String.format("%.0f%%", mod.growthThreshold * 100));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    private void updateNetworkReachValue(int progress) {
+        if (progress == 5) {
+            networkReachValue.setText(R.string.sk_network_reach_unlimited);
+        } else {
+            networkReachValue.setText(getString(R.string.sk_network_reach_degrees_fmt, progress + 1));
+        }
+    }
+    
+    private void updateHeatLabel(int progress) {
+        if (progress < 25) heatLabel.setText("Cool (Show All)");
+        else if (progress < 50) heatLabel.setText("Warm (Filtered)");
+        else if (progress < 75) heatLabel.setText("Hot (Trending)");
+        else heatLabel.setText("Fire (Viral Only)");
+    }
+    
+    private void updateHeatModifier(int progress) {
+        updateModifier("heat", mod -> mod.percentileThreshold = progress);
+    }
+    
+    private void updateFreshnessModifier(boolean enabled) {
+        if (enabled) {
+            updateModifier("freshness", mod -> mod.decayMinutes = 360);
+        } else {
+            removeModifier("freshness");
+        }
+    }
+    
+    private void updateSimilarityModifier(boolean enabled) {
+        if (enabled) {
+            updateModifier("similarity_cluster", mod -> {
+                mod.similarityThreshold = similarityThresholdSlider.getProgress() / 100.0;
+                mod.maxPerCluster = maxClusterSlider.getProgress();
+                
+                int pos = clusterStrategySpinner.getSelectedItemPosition();
+                String[] strategies = new String[]{"best_score", "most_recent", "centroid"};
+                if (pos >= 0 && pos < strategies.length) {
+                    mod.clusterStrategy = strategies[pos];
+                } else {
+                    mod.clusterStrategy = "best_score";
+                }
+            });
+        } else {
+            removeModifier("similarity_cluster");
+        }
+    }
+    
+    private void updateDiversityModifier(boolean enabled) {
+        if (enabled) {
+            updateModifier("diversity", mod -> {
+                mod.maxPerCluster = diversityMaxSlider.getProgress();
+                mod.diversityDimensions = new ArrayList<>();
+                if (diversityAuthorCheck.isChecked()) mod.diversityDimensions.add("author");
+            });
+        } else {
+            removeModifier("diversity");
+        }
+    }
+    
+    private void updateSentimentBoostModifier(boolean enabled) {
+        if (enabled) {
+            updateModifier("sentiment_boost", mod -> {
+                // progress is 0-100, convert to 0.0-1.0 for sentimentBoost
+                mod.sentimentBoost = sentimentBoostSlider.getProgress() / 100.0;
+            });
+        } else {
+            removeModifier("sentiment_boost");
+        }
+    }
+    
+    private void updateTrendingModifier(boolean enabled) {
+        if (enabled) {
+            updateModifier("trending", mod -> {
+                // timeWindowHours: 1-168 (1 hour to 7 days), ensure minimum of 1
+                int progress = trendingTimeWindowSlider.getProgress();
+                mod.timeWindowHours = Math.max(1, progress);
+                // growthThreshold: 0.0-1.0
+                mod.growthThreshold = trendingGrowthThresholdSlider.getProgress() / 100.0;
+            });
+        } else {
+            removeModifier("trending");
+        }
+    }
+    
+    private void updateModifier(String type, java.util.function.Consumer<FeedRecipe.KitchenConfig.Modifier> updater) {
+        if (currentRecipe.kitchen == null) currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
+        if (currentRecipe.kitchen.modifiers == null) currentRecipe.kitchen.modifiers = new ArrayList<>();
+        
+        FeedRecipe.KitchenConfig.Modifier mod = null;
+        for (FeedRecipe.KitchenConfig.Modifier m : currentRecipe.kitchen.modifiers) {
+            if (type.equals(m.type)) {
+                mod = m;
                 break;
             }
         }
-        scopeSpinner.setSelection(scopePosition);
-        listInputLayout.setVisibility("list".equals(scope) ? View.VISIBLE : View.GONE);
         
-        // Chips - verificar pantry e hashtagsInclude
-        hashtagsGroup.removeAllViews();
-        if (currentRecipe.pantry != null && currentRecipe.pantry.hashtagsInclude != null) {
-            for (String tag : currentRecipe.pantry.hashtagsInclude) {
-                addChip(tag);
-            }
+        if (mod == null) {
+            mod = new FeedRecipe.KitchenConfig.Modifier();
+            mod.type = type;
+            currentRecipe.kitchen.modifiers.add(mod);
         }
         
-        // Network Reach
-        if (currentRecipe.pantry != null && currentRecipe.pantry.networkReach != null) {
-            boolean enabled = currentRecipe.pantry.networkReach.enabled;
-            networkReachSwitch.setChecked(enabled);
-            networkReachControls.setVisibility(enabled ? View.VISIBLE : View.GONE);
-            
-            Integer max = currentRecipe.pantry.networkReach.maxDegrees;
-            int progress = 5; // Default to unlimited
-            if (max != null) {
-                if (max >= 1 && max <= 5) {
-                    progress = max - 1;
-                }
-            }
-            networkReachSlider.setProgress(progress);
-            updateNetworkReachValue(progress);
-            
-            // Include Unknown option
-            networkReachIncludeUnknownSwitch.setChecked(currentRecipe.pantry.networkReach.includeUnknown);
-        } else {
-            networkReachSwitch.setChecked(false);
-            networkReachControls.setVisibility(View.GONE);
-            networkReachSlider.setProgress(5); // Default Unlimited if enabled
-            updateNetworkReachValue(5);
-            networkReachIncludeUnknownSwitch.setChecked(false);
-        }
-
-        // Switches - verificar diet e hardFilters
-        boolean mustHaveAltText = false; // valor padrão seguro
-        boolean noSensitiveMedia = false; // valor padrão seguro
-        int minContentLength = 0; // valor padrão seguro
-        
-        if (currentRecipe.diet != null && currentRecipe.diet.hardFilters != null) {
-            mustHaveAltText = currentRecipe.diet.hardFilters.mustHaveAltText;
-            noSensitiveMedia = currentRecipe.diet.hardFilters.noSensitiveMedia;
-            minContentLength = currentRecipe.diet.hardFilters.minContentLength;
-        }
-        
-        altTextSwitch.setChecked(mustHaveAltText);
-        sensitiveSwitch.setChecked(noSensitiveMedia);
-        lengthSlider.setProgress(minContentLength);
-        
-        // Kitchen - verificar kitchen
-        if (currentRecipe.kitchen != null && currentRecipe.kitchen.baseSort != null) {
-            sortGroup.check("chronological".equals(currentRecipe.kitchen.baseSort) ? R.id.sort_chrono : R.id.sort_algo);
-        } else {
-            sortGroup.check(R.id.sort_algo); // valor padrão seguro
-        }
-        freshnessCheck.setChecked(hasModifier("freshness"));
-        
-        // Heat - verificar kitchen antes de acessar modifiers
-        int heatVal = 0; // Cool - valor padrão seguro
+        updater.accept(mod);
+    }
+    
+    private void removeModifier(String type) {
         if (currentRecipe.kitchen != null && currentRecipe.kitchen.modifiers != null) {
-            for (FeedRecipe.KitchenConfig.Modifier m : currentRecipe.kitchen.modifiers) {
-                if ("heat".equals(m.type) && m.percentileThreshold != null) {
-                    if (m.percentileThreshold >= 90) heatVal = 3;
-                    else if (m.percentileThreshold >= 75) heatVal = 2;
-                    else if (m.percentileThreshold >= 50) heatVal = 1;
-                    break;
-                }
+            currentRecipe.kitchen.modifiers.removeIf(m -> type.equals(m.type));
+        }
+    }
+    
+    private void setSpinnerSelection(Spinner spinner, String value) {
+        String[] strategies = new String[]{"best_score", "most_recent", "centroid"};
+        for (int i = 0; i < strategies.length; i++) {
+            if (strategies[i].equals(value)) {
+                spinner.setSelection(i);
+                return;
             }
         }
-        heatSlider.setProgress(heatVal);
-        updateHeatLabel(heatVal);
-    }
-    
-    private boolean hasModifier(String type) {
-        if (currentRecipe.kitchen == null || currentRecipe.kitchen.modifiers == null) return false;
-        for (FeedRecipe.KitchenConfig.Modifier m : currentRecipe.kitchen.modifiers) {
-            if (type.equals(m.type)) return true;
-        }
-        return false;
-    }
-    
-    private void updateHeatModifier(int value) {
-        // 0=Cool (0%), 1=Warm (50%), 2=Hot (75%), 3=Fire (90%)
-        int percentile = 0;
-        switch (value) {
-            case 1: percentile = 50; break;
-            case 2: percentile = 75; break;
-            case 3: percentile = 90; break;
-        }
-        
-        // Garantir que kitchen existe
-        if (currentRecipe.kitchen == null) {
-            currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
-        }
-        
-        // Remove existing heat modifier
-        if (currentRecipe.kitchen.modifiers == null) currentRecipe.kitchen.modifiers = new ArrayList<>();
-        currentRecipe.kitchen.modifiers.removeIf(m -> "heat".equals(m.type));
-        
-        if (percentile > 0) {
-            FeedRecipe.KitchenConfig.Modifier m = new FeedRecipe.KitchenConfig.Modifier();
-            m.type = "heat";
-            m.percentileThreshold = percentile;
-            currentRecipe.kitchen.modifiers.add(m);
-        }
-    }
-    
-    private void updateFreshnessModifier(boolean checked) {
-        // Garantir que kitchen existe
-        if (currentRecipe.kitchen == null) {
-            currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
-        }
-        
-        if (currentRecipe.kitchen.modifiers == null) currentRecipe.kitchen.modifiers = new ArrayList<>();
-        currentRecipe.kitchen.modifiers.removeIf(m -> "freshness".equals(m.type));
-        
-        if (checked) {
-            FeedRecipe.KitchenConfig.Modifier m = new FeedRecipe.KitchenConfig.Modifier();
-            m.type = "freshness";
-            m.decayMinutes = 360;
-            currentRecipe.kitchen.modifiers.add(m);
-        }
-    }
-    
-    private void updateHeatLabel(int value) {
-        String text = "";
-        switch (value) {
-            case 0: text = "Cool (Show All)"; break;
-            case 1: text = "Warm (Top 50%)"; break;
-            case 2: text = "Hot (Top 25%)"; break;
-            case 3: text = "Fire (Top 10%)"; break;
-        }
-        heatLabel.setText(text);
     }
 
-    private void updateNetworkReachValue(int progress) {
-        // 0=1st, 1=2nd, 2=3rd, 3=4th, 4=5th, 5=Unlimited
-        String text;
-        if (progress == 5) {
-            text = getString(R.string.sk_network_reach_unlimited);
-        } else {
-            int degrees = progress + 1;
-            if (degrees == 1) text = getString(R.string.sk_network_reach_1_degree);
-            else if (degrees == 2) text = getString(R.string.sk_network_reach_2_degree);
-            else if (degrees == 3) text = getString(R.string.sk_network_reach_3_degree);
-            else text = getString(R.string.sk_network_reach_degrees_fmt, degrees);
-        }
-        networkReachValue.setText(text);
+    private boolean setTagListContent(NachoTextView editText, @Nullable List<String> tags){
+        if(tags==null || tags.isEmpty()) return false;
+        editText.setText(tags);
+        editText.chipifyAllUnterminatedTokens();
+        return true;
+    }
+
+    private NachoTextView prepareChipTextView(NachoTextView nacho){
+        nacho.setChipTerminators(
+                Map.of(
+                        ',', BEHAVIOR_CHIPIFY_ALL,
+                        '\n', BEHAVIOR_CHIPIFY_ALL,
+                        ' ', BEHAVIOR_CHIPIFY_ALL,
+                        ';', BEHAVIOR_CHIPIFY_ALL
+                )
+        );
+        nacho.enableEditChipOnTouch(true, true);
+        nacho.setOnFocusChangeListener((v, hasFocus)->nacho.chipifyAllUnterminatedTokens());
+        return nacho;
     }
 }

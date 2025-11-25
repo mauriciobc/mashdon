@@ -171,6 +171,7 @@
 	<string name="instance_rules_title">Server rules</string>
 	<string name="instance_rules_subtitle">By continuing, you agree to follow by the following rules set and enforced by the %s moderators.</string>
 	<string name="signup_title">Create account</string>
+	<string name="signup_random_server_explain">We will pick a server for you at random</string>
 	<string name="display_name">Name</string>
 	<string name="username">Username</string>
 	<string name="email">Email</string>
@@ -303,6 +304,7 @@
 	<string name="local_timeline">Local</string>
 	<string name="trending_posts_info_banner">These are the posts gaining traction across Mastodon.</string>
 	<string name="trending_links_info_banner">These are the news stories getting talked about on Mastodon.</string>
+	<string name="popular_on_mastodon">Popular on Mastodon</string>
 	<!-- %s is the server domain -->
 	<string name="local_timeline_info_banner">These are all the posts from all users in your server (%s).</string>
 	<string name="recommended_accounts_info_banner">You might like these accounts based on others you follow.</string>
@@ -393,7 +395,8 @@
 	<string name="server_filter_region_oceania">Oceania</string>
 	<string name="not_accepting_new_members">Not accepting new members</string>
 	<string name="category_special_interests">Special interests</string>
-	<string name="signup_passwords_dont_match">Passwords don’t match</string>
+	<string name="signup_passwords_dont_match">Passwords do not match</string>
+	<string name="pick_server_for_me">Pick for me</string>
 	<string name="profile_add_row">Add row</string>
 	<string name="profile_setup">Profile setup</string>
 	<string name="profile_setup_subtitle">You can always complete this later in the Profile tab.</string>
@@ -667,6 +670,8 @@
 	<string name="remove">Remove</string>
 	<string name="add_list_member">Add member</string>
 	<string name="search_among_people_you_follow">Search among people you follow</string>
+	<string name="semantic_search_toggle">Semantic Search</string>
+	<string name="semantic_search_expanded_terms">Expanded terms: %s</string>
 	<string name="add_user_to_list">Add/remove from lists…</string>
 	<string name="add_user_to_list_title">Add to list</string>
 	<!-- %s is a username -->
@@ -796,4 +801,25 @@
 	<string name="sk_network_reach_degrees_fmt">%d Degrees</string>
 	<string name="sk_network_reach_include_unknown">Include unknown connections</string>
 	<string name="sk_network_reach_include_unknown_hint">Show posts from accounts not yet analyzed</string>
+	<string name="feed_chef_similarity_cluster">Group Similar Posts</string>
+	<string name="feed_chef_similarity_threshold">Similarity Threshold</string>
+	<string name="feed_chef_max_per_cluster">Max per group</string>
+	<string name="feed_chef_cluster_strategy">Selection Strategy</string>
+	<string name="feed_chef_cluster_strategy_best_score">Best Score</string>
+	<string name="feed_chef_cluster_strategy_most_recent">Most Recent</string>
+	<string name="feed_chef_cluster_strategy_centroid">Centroid</string>
+	<string name="feed_chef_diversity">Ensure Diversity</string>
+	<string name="feed_chef_diversity_by_author">By Author</string>
+	<string name="feed_chef_diversity_by_hashtag">By Hashtag</string>
+	<string name="feed_chef_diversity_by_topic">By Topic</string>
+	<string name="feed_chef_positive_only">Positive Content Only</string>
+	<string name="feed_chef_positive_only_hint">Hide posts with negative sentiment</string>
+	<string name="feed_chef_sentiment_boost">Sentiment Boost</string>
+	<string name="feed_chef_sentiment_boost_hint">Prioritize positive posts</string>
+	<string name="feed_chef_sentiment_boost_value">+%.0f%%</string>
+	<string name="feed_chef_trending_topics">Trending Topics</string>
+	<string name="feed_chef_trending_topics_hint">Prioritize emerging topics</string>
+	<string name="feed_chef_trending_time_window">Time Window</string>
+	<string name="feed_chef_trending_growth_threshold">Growth Threshold</string>
+	<string name="feed_chef_sentiment_boost_value_label">Boost Amount</string>
 </resources>

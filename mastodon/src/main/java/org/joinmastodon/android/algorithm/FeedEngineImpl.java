@@ -4,6 +4,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import org.joinmastodon.android.MastodonApp;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.api.requests.timelines.GetHashtagTimeline;
 import org.joinmastodon.android.api.requests.timelines.GetHomeTimeline;
@@ -14,8 +15,10 @@ import org.joinmastodon.android.model.Status;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -27,6 +30,8 @@ public class FeedEngineImpl implements FeedEngine {
     private static final String TAG = "FeedEngine";
     private final String accountID;
     private final NetworkReachCalculator networkReachCalculator;
+    private final SimpleSentimentAnalyzer sentimentAnalyzer;
+    private final TrendAnalyzer trendAnalyzer;
     private volatile boolean cancelled = false;
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean preloadInitiated = new AtomicBoolean(false);
@@ -34,6 +39,12 @@ public class FeedEngineImpl implements FeedEngine {
     public FeedEngineImpl(String accountID) {
         this.accountID = accountID;
         this.networkReachCalculator = new NetworkReachCalculator(accountID);
+        this.sentimentAnalyzer = new SimpleSentimentAnalyzer();
+        this.trendAnalyzer = new TrendAnalyzer();
+        // Load sentiment dictionaries if context is available
+        if (MastodonApp.context != null) {
+            sentimentAnalyzer.loadFromResources(MastodonApp.context);
+        }
         // Preload is now triggered asynchronously via initPreload() to avoid blocking the main thread
     }
 
@@ -189,8 +200,30 @@ public class FeedEngineImpl implements FeedEngine {
         }
     }
 
+    /**
+     * Normaliza uma hashtag removendo o '#' do início (se presente) e convertendo para lowercase.
+     * Isso garante que hashtags como "#ux" sejam tratadas como "ux" para comparação e busca.
+     */
+    private String normalizeHashtag(String tag) {
+        if (tag == null) return null;
+        String normalized = tag.trim();
+        // Remove '#' do início se presente
+        if (normalized.startsWith("#")) {
+            normalized = normalized.substring(1);
+        }
+        return normalized.toLowerCase();
+    }
+
     private void fetchHashtag(String tag, List<Status> result, CountDownLatch latch) {
-        new GetHashtagTimeline(tag, null, null, 40, null, null, null, false, null).setCallback(new Callback<>() {
+        // Normalizar hashtag removendo '#' antes de buscar na API
+        String normalizedTag = normalizeHashtag(tag);
+        if (normalizedTag == null || normalizedTag.isEmpty()) {
+            Log.w(TAG, "Invalid hashtag: " + tag);
+            latch.countDown();
+            return;
+        }
+        
+        new GetHashtagTimeline(normalizedTag, null, null, 40, null, null, null, false, null).setCallback(new Callback<>() {
              @Override
              public void onSuccess(List<Status> items) {
                  if (items != null) result.addAll(items);
@@ -198,7 +231,7 @@ public class FeedEngineImpl implements FeedEngine {
              }
              @Override
              public void onError(ErrorResponse error) {
-                 Log.w(TAG, "Error fetching hashtag " + tag + ": " + error);
+                 Log.w(TAG, "Error fetching hashtag " + normalizedTag + ": " + error);
                  latch.countDown();
              }
         }).exec(accountID);
@@ -215,11 +248,12 @@ public class FeedEngineImpl implements FeedEngine {
             return false; // Post sem tags não pode ter hashtags requeridas
         }
 
-        // Normalizar hashtags requeridas para lowercase
+        // Normalizar hashtags requeridas removendo '#' e convertendo para lowercase
         List<String> normalizedRequired = new ArrayList<>();
         for (String tag : requiredHashtags) {
-            if (tag != null && !tag.trim().isEmpty()) {
-                normalizedRequired.add(tag.trim().toLowerCase());
+            String normalized = normalizeHashtag(tag);
+            if (normalized != null && !normalized.isEmpty()) {
+                normalizedRequired.add(normalized);
             }
         }
 
@@ -288,6 +322,14 @@ public class FeedEngineImpl implements FeedEngine {
             String text = contentStatus.getStrippedText();
             if (text == null || text.length() < config.hardFilters.minContentLength) {
                 return false;
+            }
+        }
+
+        // 5. Positive Only Filter
+        if (config.hardFilters.positiveOnly) {
+            double sentiment = sentimentAnalyzer.analyzeSentiment(contentStatus);
+            if (sentiment < 0.0) {
+                return false; // Filter out negative posts
             }
         }
 
@@ -365,9 +407,23 @@ public class FeedEngineImpl implements FeedEngine {
         List<StatusWithScore> scored = new ArrayList<>();
         java.time.Instant now = java.time.Instant.now();
 
+        // 0. Analyze trends if trending modifier is enabled
+        Map<String, Double> trendScores = null;
+        FeedRecipe.KitchenConfig.Modifier trendingMod = null;
+        if (config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("trending".equals(mod.type)) {
+                    trendingMod = mod;
+                    int timeWindow = (mod.timeWindowHours != null && mod.timeWindowHours > 0) ? mod.timeWindowHours : 24;
+                    trendScores = trendAnalyzer.analyzeTrends(input, timeWindow);
+                    break;
+                }
+            }
+        }
+
         // 1. Calculate Scores
         for (Status s : input) {
-            double score = calculateScore(s, config, now);
+            double score = calculateScore(s, config, now, trendScores, trendingMod);
             scored.add(new StatusWithScore(s, score));
         }
 
@@ -380,28 +436,112 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             }
         }
-
-        // 3. Sort
-        if ("chronological".equals(config.baseSort)) {
-            Collections.sort(scored, (a, b) -> {
-                if (b.status.createdAt == null) return -1;
-                if (a.status.createdAt == null) return 1;
-                return b.status.createdAt.compareTo(a.status.createdAt);
-            });
-        } else {
-            // Default to score
-            Collections.sort(scored, (a, b) -> Double.compare(b.score, a.score));
+        
+        // Unwrap scored for clustering steps
+        List<Status> currentList = new ArrayList<>();
+        for (StatusWithScore sws : scored) {
+            currentList.add(sws.status);
+        }
+        
+        // NEW: Apply Clustering and Diversity
+        if (config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("similarity_cluster".equals(mod.type)) {
+                    currentList = applySimilarityClustering(currentList, mod);
+                } else if ("diversity".equals(mod.type)) {
+                    currentList = applyDiversity(currentList, mod);
+                }
+            }
         }
 
-        // 4. Unwrap
+        // 3. Sort
+        final List<Status> finalList = currentList;
+        if ("chronological".equals(config.baseSort)) {
+            Collections.sort(finalList, (a, b) -> {
+                Status contentA = a.reblog != null ? a.reblog : a;
+                Status contentB = b.reblog != null ? b.reblog : b;
+                if (contentB.createdAt == null) return -1;
+                if (contentA.createdAt == null) return 1;
+                return contentB.createdAt.compareTo(contentA.createdAt);
+            });
+        } else {
+            // Default to score - create a map for quick score lookup
+            Map<String, Double> scoreMap = new HashMap<>();
+            for (StatusWithScore sws : scored) {
+                Status content = sws.status.reblog != null ? sws.status.reblog : sws.status;
+                if (content.id != null) {
+                    scoreMap.put(content.id, sws.score);
+                }
+            }
+            
+            // Use cached scores when available, otherwise recalculate
+            final Map<String, Double> finalTrendScores = trendScores;
+            final FeedRecipe.KitchenConfig.Modifier finalTrendingMod = trendingMod;
+            Collections.sort(finalList, (a, b) -> {
+                Status contentA = a.reblog != null ? a.reblog : a;
+                Status contentB = b.reblog != null ? b.reblog : b;
+                Double scoreA = (contentA.id != null) ? scoreMap.get(contentA.id) : null;
+                Double scoreB = (contentB.id != null) ? scoreMap.get(contentB.id) : null;
+                
+                // If scores not in cache (e.g., from clustering/diversity), recalculate
+                if (scoreA == null) scoreA = calculateScore(a, config, now, finalTrendScores, finalTrendingMod);
+                if (scoreB == null) scoreB = calculateScore(b, config, now, finalTrendScores, finalTrendingMod);
+                
+                return Double.compare(scoreB, scoreA);
+            });
+        }
+
+        return finalList;
+    }
+    
+    private List<Status> applySimilarityClustering(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod) {
+        if (posts.size() < 5) return posts;
+        
+        PostSimilarityCalculator simCalc = new PostSimilarityCalculator();
+        simCalc.prepare(posts);
+        
+        KMeansClustering clustering = new KMeansClustering();
+        int k = Math.max(1, posts.size() / 5); 
+        
+        List<PostCluster> clusters = clustering.cluster(posts, k, simCalc);
+        
+        ClusterSelector selector = new ClusterSelector();
+        int maxPerCluster = mod.maxPerCluster != null ? mod.maxPerCluster : 1;
+        String strategy = mod.clusterStrategy != null ? mod.clusterStrategy : "best_score";
+        
+        return selector.selectDiversePosts(clusters, maxPerCluster, strategy);
+    }
+    
+    private List<Status> applyDiversity(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod) {
+        if (posts.isEmpty()) return posts;
+        
         List<Status> result = new ArrayList<>();
-        for (StatusWithScore sws : scored) {
-            result.add(sws.status);
+        Map<String, Integer> authorCounts = new HashMap<>();
+        
+        int maxPerDimension = mod.maxPerCluster != null ? mod.maxPerCluster : 1; 
+        
+        for (Status s : posts) {
+             boolean allow = true;
+             
+             if (mod.diversityDimensions == null || mod.diversityDimensions.contains("author")) {
+                 String authorId = s.account != null ? s.account.id : "unknown";
+                 int count = authorCounts.getOrDefault(authorId, 0);
+                 if (count >= maxPerDimension) {
+                     allow = false;
+                 } else {
+                     authorCounts.put(authorId, count + 1);
+                 }
+             }
+             
+             if (allow) {
+                 result.add(s);
+             }
         }
         return result;
     }
 
-    private double calculateScore(Status status, FeedRecipe.KitchenConfig config, java.time.Instant now) {
+    private double calculateScore(Status status, FeedRecipe.KitchenConfig config, java.time.Instant now, 
+                                  Map<String, Double> trendScores, FeedRecipe.KitchenConfig.Modifier trendingMod) {
         Status content = status.reblog != null ? status.reblog : status;
         double score = (content.favouritesCount * 1.0) + (content.reblogsCount * 2.5) + (content.repliesCount * 1.5);
 
@@ -412,6 +552,24 @@ public class FeedEngineImpl implements FeedEngine {
                     // Linear decay: Factor decreases from 1.0 to 0.0 over decayMinutes
                     double factor = Math.max(0, 1.0 - ((double)ageMinutes / mod.decayMinutes));
                     score *= factor;
+                }
+                if ("sentiment_boost".equals(mod.type) && mod.sentimentBoost != null) {
+                    double sentiment = sentimentAnalyzer.analyzeSentiment(content);
+                    if (sentiment > 0.0) {
+                        // Boost proportional to sentiment: score *= (1.0 + sentiment * boost)
+                        // Example: sentiment=0.5, boost=0.2 -> score *= 1.1 (10% boost)
+                        score *= (1.0 + (sentiment * mod.sentimentBoost));
+                    }
+                }
+                if ("trending".equals(mod.type) && trendScores != null && !trendScores.isEmpty()) {
+                    double postTrendScore = trendAnalyzer.getPostTrendScore(status, trendScores);
+                    double threshold = (mod.growthThreshold != null && mod.growthThreshold > 0.0) ? mod.growthThreshold : 0.3;
+                    
+                    if (postTrendScore >= threshold) {
+                        // Apply boost proportional to trend score
+                        // Example: trendScore=0.8 -> boost of 80% (score *= 1.8)
+                        score *= (1.0 + postTrendScore);
+                    }
                 }
                 // connection bonus not implemented yet
             }

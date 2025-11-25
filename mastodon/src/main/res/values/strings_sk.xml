@@ -46,6 +46,7 @@
     <string name="sk_lists_with_user">Lists with %s</string>
     <string name="sk_settings_always_reveal_content_warnings">Always reveal content warnings</string>
     <string name="sk_settings_enable_marquee">Enable scrolling text in title bars</string>
+    <string name="sk_disable_marquee">Disable scrolling text in title bars</string>
     <string name="sk_settings_contribute">Contribute to Megalodon</string>
     <string name="sk_settings_show_federated_timeline">Show federated timeline</string>
     <string name="sk_notification_type_status">Posts</string>
@@ -73,6 +74,7 @@
     <string name="sk_example_domain">example.social</string>
     <string name="sk_app_username" translatable="false">\@megalodon</string>
     <string name="sk_settings_tabs_disable_swipe">Disable swiping between tabs</string>
+    <string name="sk_tabs_disable_swipe">Disable swiping between tabs</string>
     <string name="sk_settings_profile">Set up profile</string>
     <string name="sk_settings_posting">Posting preferences</string>
     <string name="sk_settings_filters">Configure filters</string>
@@ -87,6 +89,7 @@
     <string name="sk_clear_all_notifications_confirm_action">Delete all</string>
     <string name="sk_clear_all_notifications_confirm">Are you sure you want to clear all notifications\?</string>
     <string name="sk_settings_enable_delete_notifications">Enable deleting notifications</string>
+    <string name="sk_enable_delete_notifications">Enable deleting notifications</string>
     <string name="sk_settings_publish_button_text">Publish button text</string>
     <string name="sk_settings_publish_button_text_title">Customize Publish button text</string>
     <string name="sk_settings_translate_only_opened">Only translate opened posts</string>
@@ -129,6 +132,7 @@
     <string name="sk_scheduled_too_soon">Post must be scheduled at least 10 minutes in the future.</string>
     <string name="sk_confirm_save_draft">Save draft?</string>
     <string name="sk_confirm_save_changes">Save changes?</string>
+    <string name="sk_save_changes">Save changes?</string>
     <string name="sk_mark_as_draft">Mark as draft</string>
     <string name="sk_schedule_post">Schedule post</string>
     <string name="sk_schedule_or_draft">Schedule or draft</string>
@@ -169,6 +173,7 @@
     <string name="sk_publish_anyway">Publish anyway</string>
     <string name="sk_settings_disable_alt_text_reminder">Disable reminder to add alt text</string>
     <string name="sk_notify_posts_info_banner">If you enable post notifications for some people, their new posts will appear here.</string>
+    <string name="sk_notify_posts">Post notifications</string>
     <string name="sk_timelines">Timelines</string>
     <string name="sk_timeline_posts">Posts</string>
     <string name="sk_timelines_add">Add</string>
@@ -277,7 +282,8 @@
     <string name="sk_settings_show_alt_indicator">Indicator for alt texts</string>
     <string name="sk_settings_show_no_alt_indicator">Indicator for missing alt texts</string>
     <string name="sk_updater_enable_pre_releases">Enable pre-releases</string>
-    <string name="sk_settings_see_new_posts_button">“See new posts” button</string>
+    <string name="sk_settings_see_new_posts_button">"See new posts" button</string>
+    <string name="sk_settings_show_new_posts_button">"See new posts" button</string>
     <string name="sk_inline_local_only">local-only</string>
     <string name="sk_inline_direct">mentioned-only</string>
     <string name="sk_separator">·</string>
@@ -326,6 +332,7 @@
     <string name="sk_instance_info_unavailable">Instance info temporarily unavailable</string>
     <string name="sk_open_in_app">Open in app</string>
     <string name="sk_open_in_app_failed">Could not open in app</string>
+    <string name="sk_open_in_account">Open with other account</string>
     <string name="sk_external_share_title">Share with account</string>
     <string name="sk_external_share_or_open_title">Share or open with account</string>
     <string name="sk_no_remote_info_hint">remote info unavailable</string>
@@ -355,13 +362,17 @@
     <string name="sk_settings_display_pronouns_in_timelines">Display pronouns in timelines</string>
     <string name="sk_settings_display_pronouns_in_threads">Display pronouns in threads</string>
     <string name="sk_settings_display_pronouns_in_user_listings">Display pronouns in user listings</string>
+    <string name="sk_spectator_mode">Spectator mode</string>
+    <string name="sk_again_for_system_keyboard">Tap again for system keyboard</string>
     <string name="sk_tab_home">Home</string>
     <string name="sk_tab_search">Search</string>
     <string name="sk_tab_notifications">Notifications</string>
     <string name="sk_tab_profile">Profile</string>
     <string name="sk_settings_show_labels_in_navigation_bar">Show tab labels in the navigation bar</string>
     <string name="sk_settings_emoji_reactions">Enable emoji reactions</string>
-    <string name="sk_settings_emoji_reactions_explanation">Displays emoji reactions to posts and lets you add yours. Various Fediverse servers support this, but Mastodon doesn’t.</string>
+    <string name="sk_settings_emoji_reactions_explanation">Displays emoji reactions to posts and lets you add yours. Various Fediverse servers support this, but Mastodon doesn\'t.</string>
+    <string name="sk_settings_emoji_reactions_in_lists">Show emoji reactions in timelines</string>
+    <string name="sk_settings_emoji_reactions_in_lists_explanation">Whether emoji reactions should be displayed in timelines. If this option is off, emoji reactions will only be shown when viewing a thread.</string>
     <string name="sk_settings_show_emoji_reactions">Show emoji reactions in timelines</string>
     <string name="sk_settings_show_emoji_reactions_hide_empty">Hide empty emoji reactions</string>
     <string name="sk_settings_show_emoji_reactions_only_opened">Only when post is opened</string>
@@ -396,6 +407,9 @@
     <string name="sk_post_contains_media">Post contains media</string>
     <string name="sk_load_missing_posts_above">Load newer posts</string>
     <string name="sk_load_missing_posts_below">Load older posts</string>
+    <string name="sk_load_missing_posts_newest_first">Newest first (descending)</string>
+    <string name="sk_load_missing_posts_oldest_first">Oldest first (ascending)</string>
+    <string name="sk_settings_load_missing_posts">Load missing posts behavior</string>
     <plurals name="sk_time_seconds">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
@@ -421,11 +435,13 @@
 	<string name="sk_edit_alt_text">Edit alt text</string>
     <string name="sk_settings_clear_timeline_cache">Clear home timeline cache</string>
 	<string name="sk_timeline_cache_cleared">Cleared home timeline cache</string>
+	<string name="sk_message_cache_cleared">Message cache cleared</string>
     <string name="sk_settings_lock_account">Manually approve new followers</string>
 	<string name="sk_settings_default_visibility">Default posting visibility</string>
 	<string name="sk_button_mutuals">Mutuals</string>
 	<string name="sk_private_note_hint">Add a personal note about this profile</string>
 	<string name="sk_confirm_changes">Confirm changes</string>
+	<string name="sk_private_note_confirm">Confirm changes to note</string>
 	<string name="sk_private_note_update_failed">Failed to save note</string>
 	<string name="sk_private_note_confirm_delete">Delete personal note about %s?</string>
 	<string name="sk_delete_note">Delete personal note</string>

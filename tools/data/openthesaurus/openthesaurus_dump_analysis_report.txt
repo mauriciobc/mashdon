@@ -1,0 +1,12 @@
+RELATÓRIO DE ANÁLISE - OpenThesaurus Dump
+============================================================
+
+Arquivo analisado: tools/data/openthesaurus/openthesaurus_dump.sql
+
+Idiomas: 2
+Synsets: 0 (visíveis: 0)
+Termos: 200,316
+
+Idiomas disponíveis:
+  1: en - English (3 termos)
+  2: de - German (200,313 termos)

@@ -128,9 +128,12 @@
 
 	<!--	Temporary Strings. They exist in strings_sk.xml, but are not available on Megalodon's weblate-->
 	<string name="mo_muted_accounts">Muted accounts</string>
-	<!--	<string name="mo_mutes">Mutes</string>-->
+	<string name="mo_mutes">Mutes</string>
 	<string name="mo_blocked_accounts">Blocked accounts</string>
-<!--	<string name="mo_blocks">Blocks</string>-->
+	<string name="mo_blocks">Blocks</string>
+	<string name="mo_disable_dividers">Disable post dividers</string>
+	<string name="mo_disable_double_tap_to_swipe_between_tabs">Disable double tap to swipe between tabs</string>
+	<string name="mo_miscellaneous_settings">Miscellaneous settings</string>
 	<string name="mo_mute_notifications">Hide notifications from this user?</string>
 	<string name="import_settings_confirm">Confirm to import settings?</string>
 	<string name="import_settings_confirm_body">All current settings and timelines will be overwritten! This action cannot be undone.</string>

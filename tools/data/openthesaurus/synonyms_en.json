@@ -1,0 +1,14 @@
+{
+  "personalcomputer": [
+    "pc",
+    "personal computer"
+  ],
+  "pc": [
+    "personal computer",
+    "personalcomputer"
+  ],
+  "personal computer": [
+    "pc",
+    "personalcomputer"
+  ]
+}
