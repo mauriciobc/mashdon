@@ -5,13 +5,17 @@
     android:layout_height="wrap_content"
     android:layout_margin="8dp"
     android:padding="2dp"
-    android:background="@drawable/bg_filled_card">
+    android:background="@drawable/bg_filled_card"
+    android:clickable="false"
+    android:focusable="false">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:padding="16dp"
+        android:clickable="false"
+        android:focusable="false">
 
         <TextView
             android:id="@+id/recipe_name"
@@ -32,7 +36,9 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:orientation="horizontal"
-            android:gravity="end">
+            android:gravity="end"
+            android:clickable="false"
+            android:focusable="false">
 
             <Button
                 android:id="@+id/btn_delete"

@@ -19,6 +19,7 @@ public class FeedChefTimelineFragment extends StatusListFragment {
     private FeedRecipe recipe;
     private FeedEngine engine;
     private String recipeId;
+    private String maxID;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -75,7 +76,13 @@ public class FeedChefTimelineFragment extends StatusListFragment {
             return;
         }
 
-        engine.processFeed(recipe, new FeedEngine.FeedEngineCallback() {
+        // Get maxID for pagination using base class method (returns null if refreshing)
+        String paginationMaxID = getMaxID();
+        
+        // Use default count if not specified
+        int requestCount = (count > 0) ? count : 20;
+
+        engine.processFeed(recipe, paginationMaxID, requestCount, new FeedEngine.FeedEngineCallback() {
             @Override
             public void onStageComplete(FeedEngine.Stage stage, List<Status> intermediate) {
                 // Optional: show progress
@@ -84,8 +91,17 @@ public class FeedChefTimelineFragment extends StatusListFragment {
             @Override
             public void onComplete(List<Status> finalFeed) {
                 if (getActivity() == null) return;
-                // Pagination not supported by FeedEngine yet, so hasMore=false
-                onDataLoaded(finalFeed, false);
+                
+                // Follow exact pattern from other timelines (FederatedTimelineFragment, LocalTimelineFragment, HashtagTimelineFragment):
+                // 1. applyMaxID first (updates maxID and returns !empty)
+                boolean more = applyMaxID(finalFeed);
+                
+                // 2. Apply filters after applyMaxID
+                org.joinmastodon.android.api.session.AccountSessionManager.get(accountID)
+                    .filterStatuses(finalFeed, getFilterContext());
+                
+                // 3. Use the return value from applyMaxID for hasMore (same as other timelines)
+                onDataLoaded(finalFeed, more);
             }
 
             @Override
@@ -95,6 +111,15 @@ public class FeedChefTimelineFragment extends StatusListFragment {
                 onDataLoaded(new ArrayList<>(), false);
             }
         });
+    }
+
+    @Override
+    public void onRefresh() {
+        // Cancel any ongoing feed processing
+        if (engine != null) {
+            engine.cancel();
+        }
+        super.onRefresh();
     }
 
     @Override

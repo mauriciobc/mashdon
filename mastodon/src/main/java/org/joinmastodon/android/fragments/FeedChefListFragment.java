@@ -109,7 +109,8 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
             return; // Fragmento em estado seguro no-op
         }
         
-        storage = new FeedRecipeStorage(getActivity(), accountID);
+        // Use ApplicationContext for storage to avoid lifecycle issues
+        storage = new FeedRecipeStorage(getActivity().getApplicationContext(), accountID);
         
         // Add FAB programmatically to content_wrap
         View contentWrap = view.findViewById(me.grishka.appkit.R.id.content_wrap);
@@ -154,15 +155,25 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
             return;
         }
         
-        if (storage == null) {
-            storage = new FeedRecipeStorage(getActivity(), accountID);
-        }
-        
         // Execute loading and deduplication on background thread to avoid blocking UI
         MastodonAPIController.runInBackground(() -> {
             try {
+                // Ensure storage is initialized with ApplicationContext (more stable than Activity context)
+                android.app.Activity activity = getActivity();
+                if (activity == null) {
+                    Log.e(TAG, "Cannot load recipes: activity is null");
+                    return;
+                }
+                
+                // Always create storage with ApplicationContext to avoid lifecycle issues
+                FeedRecipeStorage storageToUse = new FeedRecipeStorage(activity.getApplicationContext(), accountID);
+                if (storage == null) {
+                    storage = storageToUse;
+                }
+                
                 // Load recipes from storage (this may involve I/O operations)
-                List<FeedRecipe> recipes = storage.loadRecipes();
+                List<FeedRecipe> recipes = storageToUse.loadRecipes();
+                Log.d(TAG, "Raw load returned " + recipes.size() + " recipes from storage");
                 
                 // Remove duplicates by ID (keep the last occurrence) - storage should handle this, but be safe
                 java.util.Map<String, FeedRecipe> uniqueRecipes = new java.util.LinkedHashMap<>();
@@ -173,10 +184,14 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
                 }
                 recipes = new ArrayList<>(uniqueRecipes.values());
                 
-                Log.d(TAG, "Loaded " + recipes.size() + " recipes from storage");
+                Log.d(TAG, "Loaded " + recipes.size() + " unique recipes from storage (accountID: " + accountID + ")");
+                // Log all recipe IDs for debugging
+                for (FeedRecipe r : recipes) {
+                    Log.d(TAG, "  Recipe in storage: " + (r != null ? r.id : "null"));
+                }
                 
                 // Post results back to UI thread
-                android.app.Activity activity = getActivity();
+                // Reuse activity variable already declared above
                 if (activity == null) {
                     Log.w(TAG, "Activity is null, cannot update UI");
                     return;
@@ -199,14 +214,15 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
                 Log.e(TAG, "Error loading recipes", e);
                 
                 // Post error handling to UI thread
-                android.app.Activity activity = getActivity();
-                if (activity == null) {
+                // Get activity for error handling (may be different from the one in try block)
+                android.app.Activity errorActivity = getActivity();
+                if (errorActivity == null) {
                     Log.w(TAG, "Activity is null, cannot show error toast");
                     return;
                 }
                 
-                activity.runOnUiThread(() -> {
-                    Toast.makeText(activity, R.string.error_loading_recipes, Toast.LENGTH_SHORT).show();
+                errorActivity.runOnUiThread(() -> {
+                    Toast.makeText(errorActivity, R.string.error_loading_recipes, Toast.LENGTH_SHORT).show();
                     onDataLoaded(new ArrayList<>(), false);
                 });
             }
@@ -238,145 +254,255 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
             }
             
             // Store the recipe ID in the holder's tag to avoid issues with position changes
+            // Using the main tag for recipe ID (most reliable)
             holder.itemView.setTag(recipe.id);
             
-            holder.editBtn.setOnClickListener(v -> {
-                Bundle args = new Bundle();
-                args.putString("account", accountID);
-                args.putString("recipe_id", recipe.id);
-                Nav.go(getActivity(), FeedChefBuilderFragment.class, args);
-            });
+            // Configurar listeners apenas se os botões existirem
+            if (holder.editBtn != null) {
+                holder.editBtn.setOnClickListener(v -> {
+                    Bundle args = new Bundle();
+                    args.putString("account", accountID);
+                    args.putString("recipe_id", recipe.id);
+                    Nav.go(getActivity(), FeedChefBuilderFragment.class, args);
+                });
+            }
             
-            holder.openBtn.setOnClickListener(v -> {
-                Bundle args = new Bundle();
-                args.putString("account", accountID);
-                args.putString("recipe_id", recipe.id);
-                Nav.go(getActivity(), FeedChefTimelineFragment.class, args);
-            });
+            if (holder.openBtn != null) {
+                holder.openBtn.setOnClickListener(v -> {
+                    Bundle args = new Bundle();
+                    args.putString("account", accountID);
+                    args.putString("recipe_id", recipe.id);
+                    Nav.go(getActivity(), FeedChefTimelineFragment.class, args);
+                });
+            }
             
-            holder.deleteBtn.setOnClickListener(v -> {
-                // Get the current position (may have changed since binding)
-                int currentPos = holder.getAdapterPosition();
-                if (currentPos == RecyclerView.NO_POSITION) {
-                    return; // Item no longer exists
-                }
-                
-                FeedRecipe recipeToDelete = data.get(currentPos);
-                String recipeId = recipeToDelete.id;
-                String recipeName = recipeToDelete.meta != null && recipeToDelete.meta.name != null 
-                    ? recipeToDelete.meta.name 
-                    : "this recipe";
-                new M3AlertDialogBuilder(getActivity())
-                    .setTitle(R.string.delete)
-                    .setMessage(getString(R.string.sk_delete_list_confirm, recipeName))
-                    .setPositiveButton(R.string.delete, (dlg, which) -> {
-                        // Validação defensiva: garantir accountID válido
-                        if (accountID == null || accountID.isEmpty()) {
-                            Log.e(TAG, "accountID is invalid when deleting recipe");
-                            Toast.makeText(getActivity(), R.string.err_not_logged_in, Toast.LENGTH_SHORT).show();
-                            return;
+            if (holder.deleteBtn != null) {
+                holder.deleteBtn.setOnClickListener(v -> {
+                    Log.d(TAG, "Delete button clicked!");
+                    
+                    // Get recipe ID from the itemView tag (most reliable method)
+                    // This avoids issues with RecyclerView position changes
+                    String recipeId = null;
+                    Object tag = holder.itemView.getTag();
+                    if (tag instanceof String) {
+                        recipeId = (String) tag;
+                        Log.d(TAG, "Got recipe ID from itemView tag: " + recipeId);
+                    } else {
+                        // Fallback: try to get from position if tag is not available
+                        int currentPos = holder.getBindingAdapterPosition();
+                        if (currentPos == RecyclerView.NO_POSITION) {
+                            currentPos = holder.getAdapterPosition();
                         }
-                        
-                        Log.d(TAG, "Deleting recipe: " + recipeId);
-                        
-                        // Execute deletion and preference save on background thread to avoid blocking UI
-                        MastodonAPIController.runInBackground(() -> {
-                            try {
-                                // Delete from storage (this involves I/O operations with commit())
-                                storage.deleteRecipe(recipeId);
-                                
-                                // Also remove from timelines if it exists there
-                                AccountLocalPreferences prefs = AccountSessionManager.get(accountID).getLocalPreferences();
-                                if (prefs.timelines != null) {
-                                    int removedCount = 0;
-                                    for (int i = prefs.timelines.size() - 1; i >= 0; i--) {
-                                        TimelineDefinition tl = prefs.timelines.get(i);
-                                        if (tl != null 
-                                            && tl.getType() == TimelineDefinition.TimelineType.FEED_CHEF 
-                                            && recipeId.equals(tl.getRecipeId())) {
-                                            prefs.timelines.remove(i);
-                                            removedCount++;
+                        if (currentPos != RecyclerView.NO_POSITION && currentPos >= 0 && currentPos < data.size()) {
+                            FeedRecipe recipeFromPos = data.get(currentPos);
+                            if (recipeFromPos != null && recipeFromPos.id != null) {
+                                recipeId = recipeFromPos.id;
+                                Log.d(TAG, "Got recipe ID from position " + currentPos + ": " + recipeId);
+                            }
+                        }
+                    }
+                    
+                    int currentPos = RecyclerView.NO_POSITION;
+                    
+                    if (recipeId == null || recipeId.isEmpty()) {
+                        Log.e(TAG, "Cannot delete: recipe ID is null or empty");
+                        Toast.makeText(getActivity(), "Error: Could not identify recipe to delete", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    
+                    // Find the recipe by ID (more reliable than using position)
+                    FeedRecipe recipeToDelete = null;
+                    int foundPosition = -1;
+                    for (int i = 0; i < data.size(); i++) {
+                        FeedRecipe r = data.get(i);
+                        if (r != null && r.id != null && r.id.equals(recipeId)) {
+                            recipeToDelete = r;
+                            foundPosition = i;
+                            break;
+                        }
+                    }
+                    
+                    if (recipeToDelete == null) {
+                        Log.e(TAG, "Cannot delete: recipe not found in data list with ID: " + recipeId);
+                        Toast.makeText(getActivity(), "Error: Recipe not found", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    
+                    // Update currentPos with the found position
+                    currentPos = foundPosition;
+                    String recipeName = recipeToDelete.meta != null && recipeToDelete.meta.name != null 
+                        ? recipeToDelete.meta.name 
+                        : "this recipe";
+                    
+                    // Create final variable for use in lambda
+                    final String finalRecipeId = recipeId;
+                    
+                    Log.d(TAG, "Showing delete confirmation dialog for recipe: " + finalRecipeId + " (" + recipeName + ")");
+                    new M3AlertDialogBuilder(getActivity())
+                        .setTitle(R.string.delete)
+                        .setMessage(getString(R.string.sk_delete_list_confirm, recipeName))
+                        .setPositiveButton(R.string.delete, (dlg, which) -> {
+                            Log.d(TAG, "Delete confirmation dialog: User confirmed deletion");
+                            // Validação defensiva: garantir accountID válido
+                            if (accountID == null || accountID.isEmpty()) {
+                                Log.e(TAG, "accountID is invalid when deleting recipe");
+                                Toast.makeText(getActivity(), R.string.err_not_logged_in, Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            
+                            Log.d(TAG, "Deleting recipe: " + finalRecipeId);
+                            
+                            // Remove from UI immediately for better responsiveness
+                            int positionToRemove = -1;
+                            for (int i = 0; i < data.size(); i++) {
+                                FeedRecipe r = data.get(i);
+                                if (r != null && r.id != null && r.id.equals(finalRecipeId)) {
+                                    positionToRemove = i;
+                                    break;
+                                }
+                            }
+                            
+                            if (positionToRemove >= 0) {
+                                data.remove(positionToRemove);
+                                // Notify adapter - use list.getAdapter() as fallback
+                                RecyclerView.Adapter<?> adapterToNotify = adapter != null ? adapter : (list != null ? list.getAdapter() : null);
+                                if (adapterToNotify != null) {
+                                    adapterToNotify.notifyItemRemoved(positionToRemove);
+                                    Log.d(TAG, "Notified adapter of removal at position: " + positionToRemove);
+                                } else {
+                                    Log.w(TAG, "Adapter not available, UI may not update immediately");
+                                }
+                                Log.d(TAG, "Removed recipe from UI at position: " + positionToRemove);
+                            } else {
+                                Log.w(TAG, "Recipe not found in data list for removal: " + finalRecipeId);
+                            }
+                            
+                            // Execute deletion from storage and preferences on background thread
+                            // Capture activity and accountID before going to background thread
+                            android.app.Activity activity = getActivity();
+                            if (activity == null) {
+                                Log.e(TAG, "Activity is null, cannot delete recipe");
+                                return;
+                            }
+                            
+                            // Use application context to avoid issues with activity lifecycle
+                            android.content.Context appContext = activity.getApplicationContext();
+                            final String finalAccountID = accountID;
+                            
+                            MastodonAPIController.runInBackground(() -> {
+                                try {
+                                    // Create storage instance with application context (more stable than activity context)
+                                    FeedRecipeStorage storageToUse = new FeedRecipeStorage(appContext, finalAccountID);
+                                    
+                                    Log.d(TAG, "Attempting to delete recipe: " + finalRecipeId);
+                                    
+                                    // Delete from storage (this involves I/O operations with commit())
+                                    storageToUse.deleteRecipe(finalRecipeId);
+                                    
+                                    // Verify deletion by trying to load the recipe
+                                    java.util.Optional<FeedRecipe> verifyRecipe = storageToUse.getRecipeById(finalRecipeId);
+                                    if (verifyRecipe.isPresent()) {
+                                        Log.e(TAG, "VERIFICATION FAILED: Recipe still exists after deletion: " + finalRecipeId);
+                                    } else {
+                                        Log.d(TAG, "VERIFICATION SUCCESS: Recipe confirmed deleted from storage: " + finalRecipeId);
+                                    }
+                                    
+                                    // Update the fragment's storage reference if it exists
+                                    if (storage == null) {
+                                        storage = storageToUse;
+                                    }
+                                    
+                                    // Also remove from timelines if it exists there
+                                    AccountLocalPreferences prefs = AccountSessionManager.get(finalAccountID).getLocalPreferences();
+                                    if (prefs.timelines != null) {
+                                        int removedCount = 0;
+                                        for (int i = prefs.timelines.size() - 1; i >= 0; i--) {
+                                            TimelineDefinition tl = prefs.timelines.get(i);
+                                            if (tl != null 
+                                                && tl.getType() == TimelineDefinition.TimelineType.FEED_CHEF 
+                                                && finalRecipeId.equals(tl.getRecipeId())) {
+                                                prefs.timelines.remove(i);
+                                                removedCount++;
+                                            }
+                                        }
+                                        if (removedCount > 0) {
+                                            prefs.save();
+                                            Log.d(TAG, "Removed " + removedCount + " timeline(s) for recipe: " + finalRecipeId);
                                         }
                                     }
-                                    if (removedCount > 0) {
-                                        prefs.save();
-                                        Log.d(TAG, "Removed " + removedCount + " timeline(s) for recipe: " + recipeId);
+                                    
+                                    // Show success toast on UI thread
+                                    final android.app.Activity finalActivity = activity;
+                                    if (finalActivity != null) {
+                                        finalActivity.runOnUiThread(() -> {
+                                            Toast.makeText(finalActivity, R.string.recipe_deleted, Toast.LENGTH_SHORT).show();
+                                        });
+                                    }
+                                } catch (Exception e) {
+                                    // Log error on background thread
+                                    Log.e(TAG, "Failed to delete recipe: " + finalRecipeId, e);
+                                    e.printStackTrace();
+                                    
+                                    // Post error handling to UI thread
+                                    final android.app.Activity finalActivity = activity;
+                                    if (finalActivity != null) {
+                                        finalActivity.runOnUiThread(() -> {
+                                            Toast.makeText(finalActivity, R.string.error_deleting_recipe, Toast.LENGTH_LONG).show();
+                                            // Reload data to ensure UI consistency in case of error
+                                            loadData();
+                                        });
                                     }
                                 }
-                                
-                                // Post UI updates back to main thread
-                                android.app.Activity activity = getActivity();
-                                if (activity == null) {
-                                    Log.w(TAG, "Activity is null, cannot update UI after deletion");
-                                    return;
-                                }
-                                
-                                activity.runOnUiThread(() -> {
-                                    // Reload data from storage to ensure UI is in sync
-                                    // This is safer than manually removing from the list
-                                    loadData();
-                                    Toast.makeText(activity, R.string.recipe_deleted, Toast.LENGTH_SHORT).show();
-                                });
-                            } catch (Exception e) {
-                                // Log error on background thread
-                                Log.e(TAG, "Failed to delete recipe: " + recipeId, e);
-                                
-                                // Post error handling to UI thread
-                                android.app.Activity activity = getActivity();
-                                if (activity == null) {
-                                    Log.w(TAG, "Activity is null, cannot show error toast");
-                                    return;
-                                }
-                                
-                                activity.runOnUiThread(() -> {
-                                    Toast.makeText(activity, R.string.error_deleting_recipe, Toast.LENGTH_LONG).show();
-                                    // Reload data anyway to ensure UI consistency
-                                    loadData();
-                                });
-                            }
-                        });
-                    })
-                    .setNegativeButton(R.string.cancel, null)
-                    .show();
-            });
+                            });
+                        })
+                        .setNegativeButton(R.string.cancel, null)
+                        .show();
+                });
+            } else {
+                Log.e(TAG, "Cannot set delete button listener: button is null");
+            }
             
-            holder.addToTimelinesBtn.setOnClickListener(v -> {
-                // Validação defensiva: garantir accountID válido
-                if (accountID == null || accountID.isEmpty()) {
-                    Log.e(TAG, "accountID is invalid when adding timeline");
-                    Toast.makeText(getActivity(), R.string.err_not_logged_in, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                
-                String recipeName = recipe.meta != null && recipe.meta.name != null 
-                    ? recipe.meta.name 
-                    : "Custom Feed";
-                TimelineDefinition timelineDef = TimelineDefinition.ofFeedChef(recipe.id, recipeName);
-                
-                AccountLocalPreferences prefs = AccountSessionManager.get(accountID).getLocalPreferences();
-                
-                // Get current timelines list (create new if null)
-                ArrayList<TimelineDefinition> currentTimelines = prefs.timelines != null 
-                    ? new ArrayList<>(prefs.timelines) 
-                    : new ArrayList<>();
-                
-                // Check if already added
-                boolean alreadyExists = currentTimelines.stream().anyMatch(tl -> 
-                    tl != null 
-                    && tl.getType() == TimelineDefinition.TimelineType.FEED_CHEF 
-                    && recipe.id.equals(tl.getRecipeId())
-                );
-                
-                if (alreadyExists) {
-                    Toast.makeText(getActivity(), "Timeline already added", Toast.LENGTH_SHORT).show();
-                } else {
-                    // Add new timeline and save
-                    currentTimelines.add(timelineDef);
-                    prefs.timelines = currentTimelines;
-                    prefs.save();
-                    Toast.makeText(getActivity(), "Added to timelines: " + recipeName, Toast.LENGTH_SHORT).show();
-                }
-            });
+            if (holder.addToTimelinesBtn != null) {
+                holder.addToTimelinesBtn.setOnClickListener(v -> {
+                    // Validação defensiva: garantir accountID válido
+                    if (accountID == null || accountID.isEmpty()) {
+                        Log.e(TAG, "accountID is invalid when adding timeline");
+                        Toast.makeText(getActivity(), R.string.err_not_logged_in, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    
+                    String recipeName = recipe.meta != null && recipe.meta.name != null 
+                        ? recipe.meta.name 
+                        : "Custom Feed";
+                    TimelineDefinition timelineDef = TimelineDefinition.ofFeedChef(recipe.id, recipeName);
+                    
+                    AccountLocalPreferences prefs = AccountSessionManager.get(accountID).getLocalPreferences();
+                    
+                    // Get current timelines list (create new if null)
+                    ArrayList<TimelineDefinition> currentTimelines = prefs.timelines != null 
+                        ? new ArrayList<>(prefs.timelines) 
+                        : new ArrayList<>();
+                    
+                    // Check if already added
+                    boolean alreadyExists = currentTimelines.stream().anyMatch(tl -> 
+                        tl != null 
+                        && tl.getType() == TimelineDefinition.TimelineType.FEED_CHEF 
+                        && recipe.id.equals(tl.getRecipeId())
+                    );
+                    
+                    if (alreadyExists) {
+                        Toast.makeText(getActivity(), "Timeline already added", Toast.LENGTH_SHORT).show();
+                    } else {
+                        // Add new timeline and save
+                        currentTimelines.add(timelineDef);
+                        prefs.timelines = currentTimelines;
+                        prefs.save();
+                        Toast.makeText(getActivity(), "Added to timelines: " + recipeName, Toast.LENGTH_SHORT).show();
+                    }
+                });
+            } else {
+                Log.e(TAG, "Cannot set addToTimelines button listener: button is null");
+            }
         }
 
         @Override
@@ -396,6 +522,20 @@ public class FeedChefListFragment extends MastodonRecyclerFragment<FeedRecipe> {
                 addToTimelinesBtn = itemView.findViewById(R.id.btn_add_to_timelines);
                 editBtn = itemView.findViewById(R.id.btn_edit);
                 openBtn = itemView.findViewById(R.id.btn_open);
+                
+                // Validação defensiva: garantir que todos os botões foram encontrados
+                if (deleteBtn == null) {
+                    Log.e(TAG, "deleteBtn not found in layout!");
+                }
+                if (addToTimelinesBtn == null) {
+                    Log.e(TAG, "addToTimelinesBtn not found in layout!");
+                }
+                if (editBtn == null) {
+                    Log.e(TAG, "editBtn not found in layout!");
+                }
+                if (openBtn == null) {
+                    Log.e(TAG, "openBtn not found in layout!");
+                }
             }
         }
     }

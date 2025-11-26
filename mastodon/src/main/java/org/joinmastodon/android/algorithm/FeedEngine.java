@@ -7,6 +7,7 @@ import java.util.List;
 
 public interface FeedEngine {
     void processFeed(FeedRecipe recipe, FeedEngineCallback callback);
+    void processFeed(FeedRecipe recipe, String maxID, int count, FeedEngineCallback callback);
     void cancel();
 
     interface FeedEngineCallback {

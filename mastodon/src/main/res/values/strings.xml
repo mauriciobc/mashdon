@@ -846,4 +846,10 @@
     <string name="recipe_save_button">Save</string>
     <string name="recipe_share_button">Share</string>
     <string name="recipe_preview_button">Preview</string>
+    <string name="recipe_icon_button">Recipe icon</string>
+    <string name="recipe_icon_button_tooltip">Change recipe icon</string>
+    <string name="recipe_import_title">Import Recipe?</string>
+    <string name="recipe_import_message">Import \'%1$s\' by %2$s?</string>
+    <string name="recipe_import_button">Import</string>
+    <string name="recipe_imported">Recipe Imported!</string>
 </resources>

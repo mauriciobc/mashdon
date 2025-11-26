@@ -146,12 +146,27 @@ public class TrendAnalyzer {
         double denominator = (n * sumX2 - sumX * sumX);
         if (Math.abs(denominator) < 1e-10) {
             // Evitar divisão por zero (todos os períodos têm o mesmo valor de x)
-            return Math.min(1.0, values.get(numPeriods - 1) / 10.0);
+            double fallbackValue = Math.min(1.0, values.get(numPeriods - 1) / 10.0);
+            // Validar valor de fallback
+            if (Double.isNaN(fallbackValue) || Double.isInfinite(fallbackValue) || fallbackValue < 0.0) {
+                return 0.0;
+            }
+            return fallbackValue;
         }
         double slope = (n * sumXY - sumX * sumY) / denominator;
         
+        // Validar slope antes de normalizar
+        if (Double.isNaN(slope) || Double.isInfinite(slope)) {
+            return 0.0;
+        }
+        
         // Normalizar slope (assumindo que máximo crescimento seria de 0 a 10 posts por período)
         double normalizedSlope = Math.max(0.0, Math.min(1.0, slope / 5.0));
+        
+        // Validar normalizedSlope
+        if (Double.isNaN(normalizedSlope) || Double.isInfinite(normalizedSlope)) {
+            normalizedSlope = 0.0;
+        }
         
         // Calcular valor recente (últimos 2 períodos)
         double recentValue = 0.0;
@@ -161,11 +176,26 @@ public class TrendAnalyzer {
             recentValue = values.get(numPeriods - 1);
         }
         
+        // Validar recentValue
+        if (Double.isNaN(recentValue) || Double.isInfinite(recentValue) || recentValue < 0.0) {
+            recentValue = 0.0;
+        }
+        
         // Normalizar valor recente (assumindo que 10+ é muito popular)
         double normalizedRecentValue = Math.min(1.0, recentValue / 10.0);
         
+        // Validar normalizedRecentValue
+        if (Double.isNaN(normalizedRecentValue) || Double.isInfinite(normalizedRecentValue) || normalizedRecentValue < 0.0) {
+            normalizedRecentValue = 0.0;
+        }
+        
         // Score combinado: 60% crescimento, 40% valor recente
         double trendScore = (normalizedSlope * 0.6) + (normalizedRecentValue * 0.4);
+        
+        // Validar trendScore final
+        if (Double.isNaN(trendScore) || Double.isInfinite(trendScore) || trendScore < 0.0) {
+            return 0.0;
+        }
         
         return Math.max(0.0, Math.min(1.0, trendScore));
     }
@@ -204,7 +234,14 @@ public class TrendAnalyzer {
             return 0.0;
         }
         
-        return sum / count;
+        double result = sum / count;
+        
+        // Validar resultado antes de retornar
+        if (Double.isNaN(result) || Double.isInfinite(result) || result < 0.0) {
+            return 0.0;
+        }
+        
+        return result;
     }
     
     /**

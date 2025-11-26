@@ -12,6 +12,7 @@ import org.joinmastodon.android.model.Status;
 import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
@@ -86,19 +87,43 @@ public class FeedDecisionLogger {
     }
     
     public void logDietPassed(Status status, Map<String, Object> checks) {
-        DecisionLog.DietDecision decision = new DecisionLog.DietDecision();
-        decision.postId = status.id;
-        decision.author = status.account != null ? 
+        String postId = status.id;
+        String author = status.account != null ? 
                 (status.account.username + "@" + getHost(status.account.url)) : "unknown";
-        decision.verdict = "PASSED";
-        decision.checks = checks;
         
         synchronized (currentLog.stages.diet.decisions) {
-            currentLog.stages.diet.decisions.add(decision);
+            // Procurar entrada existente do mesmo post com verdict PASSED
+            DecisionLog.DietDecision existing = null;
+            for (DecisionLog.DietDecision d : currentLog.stages.diet.decisions) {
+                if (d.postId != null && d.postId.equals(postId) && "PASSED".equals(d.verdict)) {
+                    existing = d;
+                    break;
+                }
+            }
+            
+            if (existing != null) {
+                // Mesclar checks com entrada existente
+                if (existing.checks == null) {
+                    existing.checks = new HashMap<>();
+                } else if (!(existing.checks instanceof HashMap)) {
+                    // Se checks não for HashMap mutável, criar novo
+                    existing.checks = new HashMap<>(existing.checks);
+                }
+                existing.checks.putAll(checks);
+                Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks updated=%s", 
+                        author, postId, checks.toString()));
+            } else {
+                // Criar nova entrada
+                DecisionLog.DietDecision decision = new DecisionLog.DietDecision();
+                decision.postId = postId;
+                decision.author = author;
+                decision.verdict = "PASSED";
+                decision.checks = checks instanceof HashMap ? checks : new HashMap<>(checks);
+                currentLog.stages.diet.decisions.add(decision);
+                Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks=%s", 
+                        author, postId, checks.toString()));
+            }
         }
-        
-        Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks=%s", 
-                decision.author, status.id, checks.toString()));
     }
 
     // --- Kitchen Stage ---
@@ -121,11 +146,13 @@ public class FeedDecisionLogger {
             currentLog.stages.kitchen.decisions.add(decision);
         }
         
-        Log.d(TAG, String.format("KITCHEN id=%s score=%.2f (base=%.2f, fresh=%.2f, sent=%.2f, trend=%.2f)",
-                status.id, breakdown.finalScore, breakdown.base, 
-                breakdown.freshnessFactor != null ? breakdown.freshnessFactor : 1.0,
-                breakdown.sentimentBoost != null ? breakdown.sentimentBoost : 1.0,
-                breakdown.trendBoost != null ? breakdown.trendBoost : 1.0));
+        // Format factors: show "N/A" if null, otherwise show actual value
+        String freshStr = breakdown.freshnessFactor != null ? String.format("%.2f", breakdown.freshnessFactor) : "N/A";
+        String sentStr = breakdown.sentimentBoost != null ? String.format("%.2f", breakdown.sentimentBoost) : "N/A";
+        String trendStr = breakdown.trendBoost != null ? String.format("%.2f", breakdown.trendBoost) : "N/A";
+        
+        Log.d(TAG, String.format("KITCHEN id=%s score=%.2f (base=%.2f, fresh=%s, sent=%s, trend=%s)",
+                status.id, breakdown.finalScore, breakdown.base, freshStr, sentStr, trendStr));
     }
     
     public void updateKitchenRanks(java.util.List<Status> finalFeed) {
@@ -154,6 +181,63 @@ public class FeedDecisionLogger {
 
     // --- Persistence ---
 
+    /**
+     * Sanitizes a recipe ID to be safe for use in filenames.
+     * Removes path separators and restricts to alphanumerics, dots, dashes, and underscores.
+     * Returns a safe fallback (UUID) if the sanitized result is empty.
+     * 
+     * @param recipeId The original recipe ID to sanitize
+     * @return A sanitized string safe for use in filenames
+     */
+    private String sanitizeRecipeId(String recipeId) {
+        if (recipeId == null || recipeId.isEmpty()) {
+            return UUID.randomUUID().toString().replace("-", "");
+        }
+        
+        // Remove path separators and replace with underscore
+        String sanitized = recipeId.replaceAll("[\\\\/]", "_");
+        
+        // Keep only alphanumerics, dots, dashes, and underscores
+        sanitized = sanitized.replaceAll("[^a-zA-Z0-9._-]", "");
+        
+        // If result is empty or too long (prevent filesystem issues), use fallback
+        if (sanitized.isEmpty() || sanitized.length() > 255) {
+            // Generate a deterministic hash-based fallback for consistency
+            try {
+                MessageDigest md = MessageDigest.getInstance("SHA-256");
+                byte[] hash = md.digest(recipeId.getBytes("UTF-8"));
+                StringBuilder hex = new StringBuilder();
+                for (byte b : hash) {
+                    hex.append(String.format("%02x", b));
+                }
+                return hex.substring(0, Math.min(32, hex.length())); // Use first 32 chars
+            } catch (Exception e) {
+                // Fallback to UUID if hashing fails
+                return UUID.randomUUID().toString().replace("-", "");
+            }
+        }
+        
+        return sanitized;
+    }
+
+    /**
+     * Validates that a file path is within the specified directory to prevent path traversal.
+     * 
+     * @param file The file to validate
+     * @param baseDir The base directory that the file must be within
+     * @return true if the file path is safe and within baseDir, false otherwise
+     */
+    private boolean isPathSafe(File file, File baseDir) {
+        try {
+            String filePath = file.getCanonicalPath();
+            String basePath = baseDir.getCanonicalPath();
+            return filePath.startsWith(basePath + File.separator) || filePath.equals(basePath);
+        } catch (IOException e) {
+            Log.e(TAG, "Error validating file path", e);
+            return false;
+        }
+    }
+
     public void persist() {
         if (MastodonApp.context == null) return;
 
@@ -179,9 +263,18 @@ public class FeedDecisionLogger {
                     }
                 }
 
-                // Write current log
-                String filename = "session_" + System.currentTimeMillis() + "_" + currentLog.recipeId + ".json";
+                // Sanitize recipeId before using in filename
+                String safeRecipeId = sanitizeRecipeId(currentLog.recipeId);
+                String filename = "session_" + System.currentTimeMillis() + "_" + safeRecipeId + ".json";
                 File logFile = new File(logDir, filename);
+                
+                // Validate that the final path is within logDir to prevent path traversal
+                if (!isPathSafe(logFile, logDir)) {
+                    Log.e(TAG, "Path traversal detected, using fallback filename");
+                    // Use a completely safe filename as last resort
+                    filename = "session_" + System.currentTimeMillis() + "_" + UUID.randomUUID().toString().replace("-", "") + ".json";
+                    logFile = new File(logDir, filename);
+                }
                 
                 try (FileWriter writer = new FileWriter(logFile)) {
                     gson.toJson(currentLog, writer);

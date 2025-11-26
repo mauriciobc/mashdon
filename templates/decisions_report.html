@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feed Chef Decision Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: -apple-system, system-ui, sans-serif; background: #f4f6f9; margin: 0; padding: 20px; color: #333; }
+        .container { max-width: 1000px; margin: 0 auto; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        header { margin-bottom: 30px; border-bottom: 2px solid #eee; padding-bottom: 20px; }
+        h1 { color: #2c3e50; margin: 0; }
+        .meta { color: #7f8c8d; font-size: 0.9em; margin-top: 5px; }
+        
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .card { background: white; padding: 20px; border-radius: 8px; border: 1px solid #eee; }
+        h2 { margin-top: 0; color: #34495e; font-size: 1.2em; border-bottom: 1px solid #eee; padding-bottom: 10px; }
+        
+        .funnel-stage { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding: 10px; background: #f8f9fa; border-radius: 4px; }
+        .funnel-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin-top: 5px; }
+        .funnel-fill { height: 100%; background: #3498db; transition: width 0.5s; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { text-align: left; padding: 12px; border-bottom: 1px solid #eee; }
+        th { color: #7f8c8d; font-weight: 600; font-size: 0.9em; }
+        
+        .score-box { text-align: center; padding: 15px; background: #f8f9fa; border-radius: 8px; }
+        .score-val { font-size: 2em; font-weight: bold; color: #2c3e50; }
+        .score-label { color: #7f8c8d; font-size: 0.8em; text-transform: uppercase; }
+        
+        .badge { padding: 4px 8px; border-radius: 12px; font-size: 0.8em; font-weight: bold; }
+        .badge-success { background: #d4edda; color: #155724; }
+        .badge-warning { background: #fff3cd; color: #856404; }
+        .badge-danger { background: #f8d7da; color: #721c24; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Feed Chef Decision Analysis</h1>
+            <div class="meta">
+                Session: {{ session_id }} | Recipe: {{ recipe_id }} | Time: {{ timestamp }}
+            </div>
+        </header>
+
+        <!-- Performance Overview -->
+        <div class="grid">
+            <div class="score-box">
+                <div class="score-val">{{ fetched_count }}</div>
+                <div class="score-label">Total Fetched</div>
+            </div>
+            <div class="score-box">
+                <div class="score-val">{{ kitchen_output }}</div>
+                <div class="score-label">Final Yield</div>
+            </div>
+            <div class="score-box">
+                <div class="score-val">{{ pass_rate|round(1) }}%</div>
+                <div class="score-label">Diet Pass Rate</div>
+            </div>
+            <div class="score-box">
+                <div class="score-val">{{ duration_ms }}ms</div>
+                <div class="score-label">Pantry Duration</div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Funnel Chart -->
+            <div class="card">
+                <h2>Conversion Funnel</h2>
+                <canvas id="funnelChart"></canvas>
+                <div style="margin-top: 20px">
+                    <div class="funnel-stage">
+                        <span>Fetched</span>
+                        <strong>{{ fetched_count }}</strong>
+                    </div>
+                    <div class="funnel-stage">
+                        <span>Diet Input</span>
+                        <strong>{{ diet_input }}</strong>
+                    </div>
+                     <div class="funnel-stage">
+                        <span>Diet Output</span>
+                        <strong>{{ diet_output }}</strong>
+                    </div>
+                    <div class="funnel-stage">
+                        <span>Kitchen Final</span>
+                        <strong>{{ kitchen_output }}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Diet Rejections -->
+            <div class="card">
+                <h2>Diet Filter Reasons</h2>
+                <canvas id="rejectionChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Kitchen Scores -->
+        <div class="card">
+            <h2>Kitchen Score Distribution</h2>
+            <div class="grid" style="grid-template-columns: repeat(5, 1fr); margin-bottom: 20px;">
+                <div class="score-box">
+                    <div class="score-val" style="font-size: 1.2em">{{ score_stats.min|round(1) }}</div>
+                    <div class="score-label">Min</div>
+                </div>
+                <div class="score-box">
+                    <div class="score-val" style="font-size: 1.2em">{{ score_stats.p25|round(1) }}</div>
+                    <div class="score-label">P25</div>
+                </div>
+                <div class="score-box">
+                    <div class="score-val" style="font-size: 1.2em">{{ score_stats.p50|round(1) }}</div>
+                    <div class="score-label">Median</div>
+                </div>
+                <div class="score-box">
+                    <div class="score-val" style="font-size: 1.2em">{{ score_stats.p75|round(1) }}</div>
+                    <div class="score-label">P75</div>
+                </div>
+                <div class="score-box">
+                    <div class="score-val" style="font-size: 1.2em">{{ score_stats.max|round(1) }}</div>
+                    <div class="score-label">Max</div>
+                </div>
+            </div>
+            <canvas id="scoreChart" height="100"></canvas>
+        </div>
+
+        <!-- Top Posts Table -->
+        <div class="card" style="margin-top: 30px;">
+            <h2>🏆 Top Ranked Posts</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Rank</th>
+                        <th>Post ID</th>
+                        <th>Final Score</th>
+                        <th>Base</th>
+                        <th>Freshness</th>
+                        <th>Sentiment</th>
+                        <th>Trend</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for post in top_posts %}
+                    <tr>
+                        <td>#{{ post.rank }}</td>
+                        <td>{{ post.id }}</td>
+                        <td><strong>{{ post.score|round(2) }}</strong></td>
+                        <td>{{ post.breakdown.base|round(1) }}</td>
+                        <td>x{{ post.breakdown.freshness_factor|default(1.0)|round(2) }}</td>
+                        <td>x{{ post.breakdown.sentiment_boost|default(1.0)|round(2) }}</td>
+                        <td>x{{ post.breakdown.trend_boost|default(1.0)|round(2) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Funnel Chart
+        new Chart(document.getElementById('funnelChart'), {
+            type: 'bar',
+            data: {
+                labels: ['Fetched', 'Diet Input', 'Diet Output', 'Final'],
+                datasets: [{
+                    label: 'Posts',
+                    data: [{{ fetched_count }}, {{ diet_input }}, {{ diet_output }}, {{ kitchen_output }}],
+                    backgroundColor: ['#3498db', '#f1c40f', '#2ecc71', '#9b59b6']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } }
+            }
+        });
+
+        // Rejection Chart
+        new Chart(document.getElementById('rejectionChart'), {
+            type: 'doughnut',
+            data: {
+                labels: {{ diet_rejection_labels|tojson }},
+                datasets: [{
+                    data: {{ diet_rejection_values|tojson }},
+                    backgroundColor: ['#e74c3c', '#e67e22', '#95a5a6', '#34495e', '#c0392b']
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+
+        // Score Distribution
+        // Simple Line chart using percentiles as proxy for distribution curve
+        new Chart(document.getElementById('scoreChart'), {
+            type: 'line',
+            data: {
+                labels: ['Min', 'P25', 'P50', 'P75', 'P90', 'Max'],
+                datasets: [{
+                    label: 'Score Value',
+                    data: [
+                        {{ score_stats.min }}, 
+                        {{ score_stats.p25 }}, 
+                        {{ score_stats.p50 }}, 
+                        {{ score_stats.p75 }}, 
+                        {{ score_stats.p90 }}, 
+                        {{ score_stats.max }}
+                    ],
+                    borderColor: '#3498db',
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)'
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { display: false } },
+                scales: { y: { beginAtZero: true } }
+            }
+        });
+    </script>
+</body>
+</html>
+

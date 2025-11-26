@@ -271,7 +271,19 @@ public class SimpleSentimentAnalyzer {
         }
         
         // Fórmula VADER: sum / sqrt(sum^2 + ALPHA)
-        double compound = sum / Math.sqrt(sum * sum + ALPHA);
+        double sqrtValue = Math.sqrt(sum * sum + ALPHA);
+        // Proteger contra divisão por zero (não deve acontecer, mas por segurança)
+        if (sqrtValue == 0.0 || Double.isNaN(sqrtValue) || Double.isInfinite(sqrtValue)) {
+            Log.w(TAG, "Invalid sqrt value in sentiment calculation: " + sqrtValue + ", returning 0.0");
+            return 0.0;
+        }
+        double compound = sum / sqrtValue;
+        
+        // Validar compound antes de clamp
+        if (Double.isNaN(compound) || Double.isInfinite(compound)) {
+            Log.w(TAG, "Invalid compound value in sentiment calculation: " + compound + ", returning 0.0");
+            return 0.0;
+        }
         
         // Clamp to [-1.0, 1.0]
         return Math.max(-1.0, Math.min(1.0, compound));

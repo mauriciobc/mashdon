@@ -1,7 +1,6 @@
 package org.joinmastodon.android;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,11 +10,13 @@ import android.widget.Toast;
 
 import com.google.gson.Gson;
 
+import org.joinmastodon.android.R;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.api.session.FeedRecipeStorage;
 import org.joinmastodon.android.model.FeedRecipe;
+import org.joinmastodon.android.ui.M3AlertDialogBuilder;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -68,13 +69,13 @@ public class FeedChefImportActivity extends Activity {
                     // Store recipe for potential retry
                     currentRecipe = recipe;
                     
-                    new AlertDialog.Builder(this)
-                        .setTitle("Import Recipe?")
-                        .setMessage("Import '" + recipeName + "' by " + recipeAuthor + "?")
-                        .setPositiveButton("Import", (dialog, which) -> {
+                    new M3AlertDialogBuilder(this)
+                        .setTitle(R.string.recipe_import_title)
+                        .setMessage(getString(R.string.recipe_import_message, recipeName, recipeAuthor))
+                        .setPositiveButton(R.string.recipe_import_button, (dialog, which) -> {
                             importRecipe(recipe);
                         })
-                        .setNegativeButton("Cancel", (dialog, which) -> finish())
+                        .setNegativeButton(R.string.cancel, (dialog, which) -> finish())
                         .show();
                         
                 } catch (Exception e) {
@@ -137,7 +138,7 @@ public class FeedChefImportActivity extends Activity {
             
             storage.saveRecipe(recipe);
             Log.d(TAG, "Successfully imported recipe: " + recipe.id);
-            Toast.makeText(this, "Recipe Imported!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.recipe_imported), Toast.LENGTH_SHORT).show();
             finish(); // Only close after successful import
         } catch (IllegalArgumentException e) {
             Log.e(TAG, "Invalid recipe data: " + e.getMessage(), e);
@@ -150,7 +151,7 @@ public class FeedChefImportActivity extends Activity {
     }
     
     private void showImportError(String message, FeedRecipe recipe) {
-        new AlertDialog.Builder(this)
+        new M3AlertDialogBuilder(this)
             .setTitle(getString(R.string.error))
             .setMessage(message)
             .setPositiveButton(getString(R.string.retry), (dialog, which) -> {

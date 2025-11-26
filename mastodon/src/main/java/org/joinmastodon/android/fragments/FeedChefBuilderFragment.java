@@ -140,12 +140,17 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             accountID = getArguments().getString("account");
         }
         if (accountID == null) {
-            // Fallback
-            List<AccountSession> accounts = AccountSessionManager.getInstance().getLoggedInAccounts();
-            if (accounts != null && !accounts.isEmpty()) {
-                accountID = accounts.get(0).getID();
-            } else {
-                accountID = "";
+            // Fallback: Use last active account if available
+            accountID = AccountSessionManager.getInstance().getLastActiveAccountID();
+            
+            // If still null, try getting first logged in account
+            if (accountID == null) {
+                List<AccountSession> accounts = AccountSessionManager.getInstance().getLoggedInAccounts();
+                if (accounts != null && !accounts.isEmpty()) {
+                    accountID = accounts.get(0).getID();
+                } else {
+                    accountID = "";
+                }
             }
         }
         

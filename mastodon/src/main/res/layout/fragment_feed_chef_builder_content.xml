@@ -46,8 +46,8 @@
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_fluent_food_pizza_24_regular"
             android:tint="?colorM3OnSurface"
-            android:tooltipText="@string/sk_timeline_icon"
-            android:contentDescription="@string/sk_timeline_icon" />
+            android:tooltipText="@string/recipe_icon_button_tooltip"
+            android:contentDescription="@string/recipe_icon_button" />
 
     </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
 

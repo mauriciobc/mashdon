@@ -148,21 +148,50 @@ public class FeedRecipeStorage {
         }
         
         synchronized (lock) {
-            List<FeedRecipe> recipes = loadRecipes();
-            boolean removed = false;
+            // Load recipes directly from JSON to avoid nested synchronized calls
+            String json = prefs.getString(KEY_RECIPES, "[]");
+            List<FeedRecipe> recipes;
+            try {
+                recipes = gson.fromJson(json, new TypeToken<List<FeedRecipe>>(){}.getType());
+                if (recipes == null) {
+                    recipes = new ArrayList<>();
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "Error parsing recipes JSON in deleteRecipe", e);
+                recipes = new ArrayList<>();
+            }
+            
             // Remove all occurrences (shouldn't have duplicates, but be safe)
+            boolean removed = false;
+            int initialSize = recipes.size();
             for (int i = recipes.size() - 1; i >= 0; i--) {
                 FeedRecipe r = recipes.get(i);
                 if (r != null && r.id != null && r.id.equals(recipeId)) {
                     recipes.remove(i);
                     removed = true;
+                    Log.d(TAG, "Found and removed recipe at index " + i + ": " + recipeId);
                 }
             }
+            
             if (removed) {
+                // Save the updated list
                 saveAll(recipes);
-                Log.d(TAG, "Deleted recipe: " + recipeId);
+                Log.d(TAG, "Successfully deleted recipe: " + recipeId + " (was " + initialSize + " recipes, now " + recipes.size() + ")");
+                
+                // Verify deletion by checking if recipe still exists
+                boolean stillExists = recipes.stream().anyMatch(r -> r != null && r.id != null && r.id.equals(recipeId));
+                if (stillExists) {
+                    Log.e(TAG, "ERROR: Recipe still exists after deletion! This should not happen.");
+                } else {
+                    Log.d(TAG, "Verified: Recipe successfully removed from storage");
+                }
             } else {
-                Log.w(TAG, "Recipe not found for deletion: " + recipeId);
+                Log.w(TAG, "Recipe not found for deletion: " + recipeId + " (searched in " + recipes.size() + " recipes)");
+                // Log all recipe IDs for debugging
+                for (int i = 0; i < recipes.size(); i++) {
+                    FeedRecipe r = recipes.get(i);
+                    Log.d(TAG, "  Recipe[" + i + "]: id=" + (r != null ? r.id : "null"));
+                }
             }
         }
     }

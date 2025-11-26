@@ -67,6 +67,11 @@ public class FeedEngineImpl implements FeedEngine {
 
     @Override
     public void processFeed(FeedRecipe recipe, FeedEngineCallback callback) {
+        processFeed(recipe, null, 80, callback);
+    }
+
+    @Override
+    public void processFeed(FeedRecipe recipe, String maxID, int count, FeedEngineCallback callback) {
         cancelled = false;
         // Run on a separate thread to allow blocking waits for API calls
         new Thread(() -> {
@@ -76,7 +81,7 @@ public class FeedEngineImpl implements FeedEngine {
 
                 // STAGE 1: PANTRY
                 logger.startPantry();
-                List<Status> pantry = fetchPantry(recipe.pantry, logger);
+                List<Status> pantry = fetchPantry(recipe.pantry, maxID, count, logger);
                 reportStage(Stage.PANTRY, pantry, callback);
 
                 if (cancelled) return;
@@ -101,12 +106,21 @@ public class FeedEngineImpl implements FeedEngine {
                 logger.setKitchenOutputCount(kitchen.size());
                 logger.updateKitchenRanks(kitchen);
                 
+                // Store original size before limiting for pagination detection
+                int originalKitchenSize = kitchen.size();
+                
+                // Limit results to requested count for pagination
+                if (count > 0 && kitchen.size() > count) {
+                    kitchen = kitchen.subList(0, count);
+                }
+                
                 reportStage(Stage.KITCHEN, kitchen, callback);
 
                 if (cancelled) return;
                 
                 logger.persist();
-                uiHandler.post(() -> callback.onComplete(kitchen));
+                final List<Status> finalKitchen = kitchen;
+                uiHandler.post(() -> callback.onComplete(finalKitchen));
 
             } catch (Exception e) {
                 Log.e(TAG, "Error processing feed", e);
@@ -125,6 +139,10 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     private List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedDecisionLogger logger) throws InterruptedException {
+        return fetchPantry(config, null, 80, logger);
+    }
+
+    private List<Status> fetchPantry(FeedRecipe.PantryConfig config, String maxID, int count, FeedDecisionLogger logger) throws InterruptedException {
         List<Status> aggregated = Collections.synchronizedList(new ArrayList<>());
         
         // Determine number of tasks
@@ -134,14 +152,19 @@ public class FeedEngineImpl implements FeedEngine {
         CountDownLatch latch = new CountDownLatch(totalTasks);
 
         // 1. Main Scope Fetch
-        fetchScope(config, aggregated, latch);
+        fetchScope(config, maxID, count, aggregated, latch);
 
-        // 2. Hashtags Fetch
-        if (hashtagCount > 0) {
+        // 2. Hashtags Fetch (only on first page, not when paginating)
+        if (hashtagCount > 0 && maxID == null) {
             for (int i = 0; i < hashtagCount; i++) {
-                fetchHashtag(config.hashtagsInclude.get(i), aggregated, latch);
+                fetchHashtag(config.hashtagsInclude.get(i), null, count, aggregated, latch);
                 // Small delay to respect rate limits if needed
                 if (i < hashtagCount - 1) Thread.sleep(1000);
+            }
+        } else {
+            // When paginating, skip hashtag fetches and just count down
+            for (int i = 0; i < hashtagCount; i++) {
+                latch.countDown();
             }
         }
         
@@ -181,6 +204,10 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     private void fetchScope(FeedRecipe.PantryConfig config, List<Status> result, CountDownLatch latch) {
+        fetchScope(config, null, 80, result, latch);
+    }
+
+    private void fetchScope(FeedRecipe.PantryConfig config, String maxID, int count, List<Status> result, CountDownLatch latch) {
         Callback<List<Status>> cb = new Callback<>() {
              @Override
              public void onSuccess(List<Status> items) {
@@ -196,17 +223,17 @@ public class FeedEngineImpl implements FeedEngine {
         
         switch (config.scope) {
             case "home":
-                new GetHomeTimeline(null, null, 80, null, null).setCallback(cb).exec(accountID);
+                new GetHomeTimeline(maxID, null, count, null, null).setCallback(cb).exec(accountID);
                 break;
             case "local":
-                new GetPublicTimeline(true, false, null, null, 80, null, null).setCallback(cb).exec(accountID);
+                new GetPublicTimeline(true, false, maxID, null, count, null, null).setCallback(cb).exec(accountID);
                 break;
             case "federated":
-                new GetPublicTimeline(false, false, null, null, 80, null, null).setCallback(cb).exec(accountID);
+                new GetPublicTimeline(false, false, maxID, null, count, null, null).setCallback(cb).exec(accountID);
                 break;
             case "list":
                 if (config.listId != null)
-                    new GetListTimeline(config.listId, null, null, 80, null, null).setCallback(cb).exec(accountID);
+                    new GetListTimeline(config.listId, maxID, null, count, null, null).setCallback(cb).exec(accountID);
                 else 
                     latch.countDown();
                 break;
@@ -230,6 +257,10 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     private void fetchHashtag(String tag, List<Status> result, CountDownLatch latch) {
+        fetchHashtag(tag, null, 80, result, latch);
+    }
+
+    private void fetchHashtag(String tag, String maxID, int count, List<Status> result, CountDownLatch latch) {
         // Normalizar hashtag removendo '#' antes de buscar na API
         String normalizedTag = normalizeHashtag(tag);
         if (normalizedTag == null || normalizedTag.isEmpty()) {
@@ -238,7 +269,7 @@ public class FeedEngineImpl implements FeedEngine {
             return;
         }
         
-        new GetHashtagTimeline(normalizedTag, null, null, 80, null, null, null, false, null).setCallback(new Callback<>() {
+        new GetHashtagTimeline(normalizedTag, maxID, null, count, null, null, null, false, null).setCallback(new Callback<>() {
              @Override
              public void onSuccess(List<Status> items) {
                  if (items != null) result.addAll(items);
@@ -377,8 +408,26 @@ public class FeedEngineImpl implements FeedEngine {
 
         // Wait for cache to be ready (with timeout)
         boolean cacheReady = networkReachCalculator.awaitCacheReady();
+        boolean hasData = networkReachCalculator.hasCacheData();
+        
+        boolean fallbackActive = false;
+        
         if (!cacheReady) {
-            Log.w(TAG, "Network reach cache not ready after timeout, using fallback behavior");
+            Log.w(TAG, "Network reach cache not ready after timeout.");
+            // Fallback: if not ready and strict mode (includeUnknown=false), we temporarily include unknown
+            // to avoid empty feed due to timeout.
+            if (!config.includeUnknown) {
+                Log.w(TAG, "Fallback activated: including unknown posts temporarily due to cache timeout");
+                fallbackActive = true;
+            }
+        } else if (!hasData) {
+            Log.w(TAG, "Network reach cache ready but has no data (possible error or empty following).");
+            // Fallback: if cache is ready but empty (likely due to error) and strict mode, 
+            // we should also fallback to avoid empty feed.
+            if (!config.includeUnknown) {
+                Log.w(TAG, "Fallback activated: including unknown posts temporarily due to empty cache/error");
+                fallbackActive = true;
+            }
         }
 
         List<Status> result = new ArrayList<>();
@@ -389,10 +438,10 @@ public class FeedEngineImpl implements FeedEngine {
         int unknownIncluded = 0;
         int unknownExcluded = 0;
 
-        // Determine behavior for unknown degrees based on config
-        // If cache is ready, we should have very few unknowns
-        // If cache is NOT ready and includeUnknown is false, we exclude unknowns (strict mode)
-        boolean includeUnknownDegrees = config.includeUnknown;
+        // Determine behavior for unknown degrees based on config and fallback
+        // If cache is NOT ready and includeUnknown is false, we normally exclude unknowns (strict mode)
+        // But if fallbackActive is true, we include them.
+        boolean includeUnknownDegrees = config.includeUnknown || fallbackActive;
 
         for (Status status : input) {
             Status contentStatus = status.reblog != null ? status.reblog : status;
@@ -420,7 +469,11 @@ public class FeedEngineImpl implements FeedEngine {
                 if (includeUnknownDegrees) {
                     result.add(status);
                     unknownIncluded++;
-                    logger.logDietPassed(status, Map.of("network_reach", "unknown (included)"));
+                    if (fallbackActive) {
+                         logger.logDietPassed(status, Map.of("network_reach", "unknown (fallback included)"));
+                    } else {
+                         logger.logDietPassed(status, Map.of("network_reach", "unknown (included)"));
+                    }
                 } else {
                     unknownExcluded++;
                     logger.logDietDecision(status, "FILTERED", "network_reach", "unknown degree (excluded)");
@@ -435,10 +488,12 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
         
-        Log.d(TAG, String.format(
-            "Network reach filter (cache %s): %d included, %d excluded, %d unknown (%d included, %d excluded, includeUnknown=%s)", 
-            cacheReady ? "ready" : "NOT ready",
-            includedCount, excludedCount, unknownCount, unknownIncluded, unknownExcluded, includeUnknownDegrees));
+        NetworkReachCalculator.CacheStatus cacheStatus = networkReachCalculator.getCacheStatus();
+        
+        Log.i(TAG, String.format(
+            "Network reach filter: cache=%s, fallback=%s. Stats: %d included, %d excluded, %d unknown (%d included, %d excluded). Config includeUnknown=%s", 
+            cacheStatus, fallbackActive,
+            includedCount, excludedCount, unknownCount, unknownIncluded, unknownExcluded, config.includeUnknown));
         
         return result;
     }
@@ -582,11 +637,34 @@ public class FeedEngineImpl implements FeedEngine {
         return result;
     }
 
+    /**
+     * Valida um valor double, garantindo que não seja NaN, Infinity ou negativo quando não permitido.
+     * 
+     * @param value Valor a validar
+     * @param allowNegative Se true, permite valores negativos (mas ainda valida NaN/Infinity)
+     * @param defaultValue Valor padrão a retornar se o valor for inválido
+     * @return Valor validado ou defaultValue se inválido
+     */
+    private double validateDouble(double value, boolean allowNegative, double defaultValue) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            Log.w(TAG, "Invalid double value detected: " + value + ", using default: " + defaultValue);
+            return defaultValue;
+        }
+        if (!allowNegative && value < 0.0) {
+            Log.w(TAG, "Negative value not allowed: " + value + ", using default: " + defaultValue);
+            return defaultValue;
+        }
+        return value;
+    }
+
     private double calculateScore(Status status, FeedRecipe.KitchenConfig config, java.time.Instant now, 
                                   Map<String, Double> trendScores, FeedRecipe.KitchenConfig.Modifier trendingMod,
                                   FeedDecisionLogger logger) {
         Status content = status.reblog != null ? status.reblog : status;
         double score = (content.favouritesCount * 1.0) + (content.reblogsCount * 2.5) + (content.repliesCount * 1.5);
+        
+        // Validar score base
+        score = validateDouble(score, false, 0.0);
         
         DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
         breakdown.base = score;
@@ -596,34 +674,84 @@ public class FeedEngineImpl implements FeedEngine {
                 if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0 && content.createdAt != null) {
                     long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
                     // Linear decay: Factor decreases from 1.0 to 0.0 over decayMinutes
-                    double factor = Math.max(0, 1.0 - ((double)ageMinutes / mod.decayMinutes));
-                    score *= factor;
-                    breakdown.freshnessFactor = factor;
+                    // Proteger contra divisão por zero e valores negativos de ageMinutes
+                    if (ageMinutes < 0) {
+                        // Post do futuro - tratar como muito recente (factor = 1.0)
+                        breakdown.freshnessFactor = 1.0;
+                        Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min (future post), factor=1.0",
+                                status.id, ageMinutes));
+                    } else {
+                        double factor = Math.max(0.0, Math.min(1.0, 1.0 - ((double)ageMinutes / mod.decayMinutes)));
+                        // Validar factor antes de usar
+                        factor = validateDouble(factor, false, 1.0);
+                        score *= factor;
+                        // Validar score após multiplicação
+                        score = validateDouble(score, false, breakdown.base);
+                        breakdown.freshnessFactor = factor;
+                        Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min, decay=%d min, factor=%.2f",
+                                status.id, ageMinutes, mod.decayMinutes, factor));
+                    }
                 }
                 if ("sentiment_boost".equals(mod.type) && mod.sentimentBoost != null) {
                     double sentiment = sentimentAnalyzer.analyzeSentiment(content);
-                    if (sentiment > 0.0) {
+                    // Validar sentiment antes de usar
+                    sentiment = validateDouble(sentiment, true, 0.0);
+                    
+                    // Validar mod.sentimentBoost
+                    double validSentimentBoost = validateDouble(mod.sentimentBoost, false, 0.0);
+                    
+                    if (sentiment > 0.0 && validSentimentBoost > 0.0) {
                         // Boost proportional to sentiment: score *= (1.0 + sentiment * boost)
                         // Example: sentiment=0.5, boost=0.2 -> score *= 1.1 (10% boost)
-                        score *= (1.0 + (sentiment * mod.sentimentBoost));
-                        breakdown.sentimentBoost = 1.0 + (sentiment * mod.sentimentBoost);
+                        double boost = 1.0 + (sentiment * validSentimentBoost);
+                        // Validar boost antes de usar
+                        boost = validateDouble(boost, false, 1.0);
+                        score *= boost;
+                        // Validar score após multiplicação
+                        score = validateDouble(score, false, breakdown.base);
+                        breakdown.sentimentBoost = boost;
+                        Log.v(TAG, String.format("KITCHEN sentiment: id=%s sentiment=%.2f, boost_mult=%.2f, result=%.2f",
+                                status.id, sentiment, validSentimentBoost, boost));
+                    } else {
+                        Log.v(TAG, String.format("KITCHEN sentiment: id=%s sentiment=%.2f (not boosted, <= 0.0 or invalid)",
+                                status.id, sentiment));
                     }
                 }
                 if ("trending".equals(mod.type) && trendScores != null && !trendScores.isEmpty()) {
                     double postTrendScore = trendAnalyzer.getPostTrendScore(status, trendScores);
+                    // Validar postTrendScore antes de usar
+                    postTrendScore = validateDouble(postTrendScore, false, 0.0);
+                    
                     double threshold = (mod.growthThreshold != null && mod.growthThreshold > 0.0) ? mod.growthThreshold : 0.3;
+                    // Validar threshold
+                    threshold = validateDouble(threshold, false, 0.3);
                     
                     if (postTrendScore >= threshold) {
                         // Apply boost proportional to trend score
                         // Example: trendScore=0.8 -> boost of 80% (score *= 1.8)
-                        score *= (1.0 + postTrendScore);
-                        breakdown.trendBoost = 1.0 + postTrendScore;
+                        double boost = 1.0 + postTrendScore;
+                        // Validar boost antes de usar
+                        boost = validateDouble(boost, false, 1.0);
+                        score *= boost;
+                        // Validar score após multiplicação
+                        score = validateDouble(score, false, breakdown.base);
+                        breakdown.trendBoost = boost;
+                        Log.v(TAG, String.format("KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f, boost=%.2f",
+                                status.id, postTrendScore, threshold, boost));
+                    } else {
+                        Log.v(TAG, String.format("KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f (not boosted, below threshold)",
+                                status.id, postTrendScore, threshold));
                     }
+                } else if ("trending".equals(mod.type)) {
+                    Log.v(TAG, String.format("KITCHEN trending: id=%s (not analyzed: trendScores=%s)",
+                            status.id, trendScores == null ? "null" : "empty"));
                 }
                 // connection bonus not implemented yet
             }
         }
         
+        // Validar score final antes de atribuir
+        score = validateDouble(score, false, breakdown.base);
         breakdown.finalScore = score;
         
         if (logger != null) {
