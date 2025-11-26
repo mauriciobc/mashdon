@@ -1,46 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="?android:windowBackground">
+    android:background="?android:windowBackground"
+    tools:theme="@style/Theme.Mastodon.AutoLightDark">
 
     <!-- Recipe Name Input at the top -->
-    <LinearLayout
+    <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingBottom="16dp">
+        android:layout_marginBottom="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="12dp"
+        android:foreground="@drawable/bg_m3_outlined_text_field"
+        app:labelTextColor="@color/m3_outlined_text_field_label">
+
+        <EditText
+            android:id="@+id/recipe_name_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            android:layout_marginTop="8dp"
+            android:paddingStart="60dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp"
+            android:background="@null"
+            android:elevation="0dp"
+            android:singleLine="true"
+            android:textColorHint="?colorM3OnSurfaceVariant"
+            android:inputType="textCapWords"
+            android:hint="@string/recipe_name_hint" />
 
         <ImageButton
             android:id="@+id/recipe_icon_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:layout_marginStart="24dp"
-            android:layout_marginEnd="6dp"
-            android:background="@drawable/bg_m3_outlined_text_field_nopad"
-            android:minHeight="48dp"
-            android:minWidth="48dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_gravity="start|top"
+            android:layout_marginTop="8dp"
+            android:layout_marginStart="16dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
             android:src="@drawable/ic_fluent_food_pizza_24_regular"
             android:tint="?colorM3OnSurface"
             android:tooltipText="@string/sk_timeline_icon"
             android:contentDescription="@string/sk_timeline_icon" />
 
-        <EditText
-            android:id="@+id/recipe_name_input"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:layout_marginTop="4dp"
-            android:layout_marginStart="6dp"
-            android:layout_marginEnd="24dp"
-            android:inputType="textCapWords"
-            android:hint="Recipe Name" />
-
-    </LinearLayout>
+    </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
 
     <!-- TabLayout for Pantry, Diet, Kitchen -->
     <org.joinmastodon.android.ui.tabs.TabLayout
@@ -83,7 +92,7 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="Save"
+            android:text="@string/recipe_save_button"
             android:layout_marginEnd="8dp"
             style="@style/Widget.Mastodon.M3.Button.Filled"/>
 
@@ -92,7 +101,7 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="Share"
+            android:text="@string/recipe_share_button"
             android:layout_marginEnd="8dp"
             style="@style/Widget.Mastodon.M3.Button.Outlined"/>
 
@@ -101,7 +110,8 @@
             android:layout_width="0dp"
             android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:text="Preview"
+            android:text="@string/recipe_preview_button"
+            android:layout_marginEnd="8dp"
             style="@style/Widget.Mastodon.M3.Button.Outlined"/>
     </LinearLayout>
 

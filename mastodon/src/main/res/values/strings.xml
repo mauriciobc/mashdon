@@ -824,7 +824,26 @@
 	<string name="feed_chef_trending_growth_threshold">Growth Threshold</string>
 	<string name="feed_chef_sentiment_boost_value_label">Boost Amount</string>
     <string name="recipe_name">Recipe Name</string>
-    <string name="recipe_name_hint">My Awesome Feed</string>
+    <string name="recipe_name_hint">Recipe Name</string>
     <string name="share">Share</string>
     <string name="preview">Preview</string>
+    <string name="feed_chef_diet_title">The Diet (Filters)</string>
+    <string name="feed_chef_kitchen_title">The Kitchen (Cooking)</string>
+    <string name="feed_chef_diet_block_words_label">Block posts containing these words:</string>
+    <string name="feed_chef_diet_block_words_hint">spoilers, crypto...</string>
+    <string name="feed_chef_must_have_alt_text">Must have Alt Text</string>
+    <string name="feed_chef_hide_sensitive_content">Hide Sensitive Content</string>
+    <string name="feed_chef_min_content_length">Min Content Length</string>
+    <string name="feed_chef_min_content_length_desc">Minimum content length</string>
+    <string name="feed_chef_heat_value_desc">Kitchen heat: %s</string>
+    <string name="feed_chef_sentiment_boost_value_desc">Sentiment boost: %s</string>
+    <string name="feed_chef_trending_time_window_value_desc">Trending time window: %s</string>
+    <string name="feed_chef_trending_growth_threshold_value_desc">Trending growth threshold: %s</string>
+    <string name="feed_chef_heat_cool">Cool (Show All)</string>
+    <string name="feed_chef_heat_warm">Warm (Filtered)</string>
+    <string name="feed_chef_heat_hot">Hot (Trending)</string>
+    <string name="feed_chef_heat_fire">Fire (Viral Only)</string>
+    <string name="recipe_save_button">Save</string>
+    <string name="recipe_share_button">Share</string>
+    <string name="recipe_preview_button">Preview</string>
 </resources>

@@ -70,33 +70,42 @@ public class FeedEngineImpl implements FeedEngine {
         cancelled = false;
         // Run on a separate thread to allow blocking waits for API calls
         new Thread(() -> {
+            FeedDecisionLogger logger = new FeedDecisionLogger(recipe.id);
             try {
                 if (cancelled) return;
 
                 // STAGE 1: PANTRY
-                List<Status> pantry = fetchPantry(recipe.pantry);
+                logger.startPantry();
+                List<Status> pantry = fetchPantry(recipe.pantry, logger);
                 reportStage(Stage.PANTRY, pantry, callback);
 
                 if (cancelled) return;
 
                 // STAGE 2: DIET
-                List<Status> diet = applyDiet(pantry, recipe.diet);
+                logger.setDietInputCount(pantry.size());
+                List<Status> diet = applyDiet(pantry, recipe.diet, logger);
                 
                 // Apply Network Reach Filter
                 if (recipe.pantry.networkReach != null && recipe.pantry.networkReach.enabled) {
-                    diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach);
+                    diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach, logger);
                 }
+                logger.setDietOutputCount(diet.size());
                 
                 reportStage(Stage.DIET, diet, callback);
 
                 if (cancelled) return;
 
                 // STAGE 3: KITCHEN
-                List<Status> kitchen = applyKitchen(diet, recipe.kitchen);
+                logger.setKitchenInputCount(diet.size());
+                List<Status> kitchen = applyKitchen(diet, recipe.kitchen, logger);
+                logger.setKitchenOutputCount(kitchen.size());
+                logger.updateKitchenRanks(kitchen);
+                
                 reportStage(Stage.KITCHEN, kitchen, callback);
 
                 if (cancelled) return;
-
+                
+                logger.persist();
                 uiHandler.post(() -> callback.onComplete(kitchen));
 
             } catch (Exception e) {
@@ -115,7 +124,7 @@ public class FeedEngineImpl implements FeedEngine {
         uiHandler.post(() -> callback.onStageComplete(stage, data));
     }
 
-    private List<Status> fetchPantry(FeedRecipe.PantryConfig config) throws InterruptedException {
+    private List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedDecisionLogger logger) throws InterruptedException {
         List<Status> aggregated = Collections.synchronizedList(new ArrayList<>());
         
         // Determine number of tasks
@@ -139,6 +148,8 @@ public class FeedEngineImpl implements FeedEngine {
         // Wait for all API calls
         latch.await(30, TimeUnit.SECONDS);
 
+        int fetchedCount = aggregated.size();
+
         // Deduplicate
         LinkedHashSet<String> seenIds = new LinkedHashSet<>();
         List<Status> unique = new ArrayList<>();
@@ -151,6 +162,8 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
+        int deduplicatedCount = unique.size();
+
         // Filter by hashtags if specified
         if (config.hashtagsInclude != null && !config.hashtagsInclude.isEmpty()) {
             List<Status> filtered = new ArrayList<>();
@@ -159,9 +172,11 @@ public class FeedEngineImpl implements FeedEngine {
                     filtered.add(s);
                 }
             }
+            logger.endPantry(fetchedCount, deduplicatedCount, filtered.size());
             return filtered;
         }
 
+        logger.endPantry(fetchedCount, deduplicatedCount, unique.size());
         return unique;
     }
 
@@ -274,20 +289,22 @@ public class FeedEngineImpl implements FeedEngine {
         return false; // Nenhuma hashtag correspondeu
     }
 
-    private List<Status> applyDiet(List<Status> input, FeedRecipe.DietConfig config) {
+    private List<Status> applyDiet(List<Status> input, FeedRecipe.DietConfig config, FeedDecisionLogger logger) {
         List<Status> result = new ArrayList<>();
         for (Status status : input) {
-            if (passDiet(status, config)) {
+            if (passDiet(status, config, logger)) {
                 result.add(status);
             }
         }
         return result;
     }
 
-    private boolean passDiet(Status status, FeedRecipe.DietConfig config) {
+    private boolean passDiet(Status status, FeedRecipe.DietConfig config, FeedDecisionLogger logger) {
         Status contentStatus = status.reblog != null ? status.reblog : status;
 
         if (config == null) return true;
+        
+        Map<String, Object> passedChecks = new HashMap<>();
 
         // 1. Keyword Blocklist
         if (config.keywordBlocklist != null && !config.keywordBlocklist.isEmpty()) {
@@ -295,48 +312,67 @@ public class FeedEngineImpl implements FeedEngine {
             String spoiler = contentStatus.spoilerText != null ? contentStatus.spoilerText.toLowerCase() : "";
             for (String word : config.keywordBlocklist) {
                 String w = word.toLowerCase();
-                if (content.contains(w) || spoiler.contains(w)) return false;
+                if (content.contains(w) || spoiler.contains(w)) {
+                    logger.logDietDecision(status, "FILTERED", "keyword_blocklist", "matched: '" + word + "'");
+                    return false;
+                }
             }
         }
+        passedChecks.put("keyword_blocklist", "pass");
 
-        if (config.hardFilters == null) return true;
+        if (config.hardFilters == null) {
+            logger.logDietPassed(status, passedChecks);
+            return true;
+        }
 
         // 2. Alt Text Gate
         if (config.hardFilters.mustHaveAltText) {
             if (contentStatus.mediaAttachments != null && !contentStatus.mediaAttachments.isEmpty()) {
                 for (org.joinmastodon.android.model.Attachment att : contentStatus.mediaAttachments) {
                     if (att.description == null || att.description.trim().isEmpty()) {
+                        logger.logDietDecision(status, "FILTERED", "must_have_alt_text", "missing alt text");
                         return false;
                     }
                 }
             }
         }
+        passedChecks.put("must_have_alt_text", config.hardFilters.mustHaveAltText);
 
         // 3. Sensitive Media
         if (config.hardFilters.noSensitiveMedia) {
-            if (contentStatus.sensitive) return false;
+            if (contentStatus.sensitive) {
+                logger.logDietDecision(status, "FILTERED", "no_sensitive_media", "is sensitive");
+                return false;
+            }
         }
+        passedChecks.put("no_sensitive_media", config.hardFilters.noSensitiveMedia);
 
         // 4. Min Content Length
         if (config.hardFilters.minContentLength > 0) {
             String text = contentStatus.getStrippedText();
             if (text == null || text.length() < config.hardFilters.minContentLength) {
+                logger.logDietDecision(status, "FILTERED", "min_content_length", 
+                    "length " + (text == null ? 0 : text.length()) + " < " + config.hardFilters.minContentLength);
                 return false;
             }
         }
+        passedChecks.put("min_content_length", config.hardFilters.minContentLength);
 
         // 5. Positive Only Filter
         if (config.hardFilters.positiveOnly) {
             double sentiment = sentimentAnalyzer.analyzeSentiment(contentStatus);
             if (sentiment < 0.0) {
+                logger.logDietDecision(status, "FILTERED", "positive_only", "sentiment " + sentiment + " < 0");
                 return false; // Filter out negative posts
             }
+            passedChecks.put("sentiment", sentiment);
         }
 
+        logger.logDietPassed(status, passedChecks);
         return true;
     }
 
-    private List<Status> applyNetworkReachFilter(List<Status> input, FeedRecipe.NetworkReachConfig config) {
+    private List<Status> applyNetworkReachFilter(List<Status> input, FeedRecipe.NetworkReachConfig config, FeedDecisionLogger logger) {
         if (!config.enabled || config.maxDegrees == null) return input;
 
         // Wait for cache to be ready (with timeout)
@@ -363,6 +399,7 @@ public class FeedEngineImpl implements FeedEngine {
             if (contentStatus.account == null || contentStatus.account.id == null) {
                 // Skip posts with invalid account info
                 excludedCount++;
+                logger.logDietDecision(status, "FILTERED", "network_reach", "invalid account");
                 continue;
             }
             
@@ -371,6 +408,7 @@ public class FeedEngineImpl implements FeedEngine {
             if (config.includeSelf && authorId.equals(accountID)) {
                 result.add(status);
                 includedCount++;
+                logger.logDietPassed(status, Map.of("network_reach", "self"));
                 continue;
             }
 
@@ -382,14 +420,18 @@ public class FeedEngineImpl implements FeedEngine {
                 if (includeUnknownDegrees) {
                     result.add(status);
                     unknownIncluded++;
+                    logger.logDietPassed(status, Map.of("network_reach", "unknown (included)"));
                 } else {
                     unknownExcluded++;
+                    logger.logDietDecision(status, "FILTERED", "network_reach", "unknown degree (excluded)");
                 }
             } else if (degrees <= maxDegrees) {
                 result.add(status);
                 includedCount++;
+                logger.logDietPassed(status, Map.of("network_reach", degrees));
             } else {
                 excludedCount++;
+                logger.logDietDecision(status, "FILTERED", "network_reach", "degree " + degrees + " > " + maxDegrees);
             }
         }
         
@@ -401,7 +443,7 @@ public class FeedEngineImpl implements FeedEngine {
         return result;
     }
 
-    private List<Status> applyKitchen(List<Status> input, FeedRecipe.KitchenConfig config) {
+    private List<Status> applyKitchen(List<Status> input, FeedRecipe.KitchenConfig config, FeedDecisionLogger logger) {
         if (config == null) return input;
 
         List<StatusWithScore> scored = new ArrayList<>();
@@ -423,7 +465,7 @@ public class FeedEngineImpl implements FeedEngine {
 
         // 1. Calculate Scores
         for (Status s : input) {
-            double score = calculateScore(s, config, now, trendScores, trendingMod);
+            double score = calculateScore(s, config, now, trendScores, trendingMod, logger);
             scored.add(new StatusWithScore(s, score));
         }
 
@@ -483,9 +525,9 @@ public class FeedEngineImpl implements FeedEngine {
                 Double scoreA = (contentA.id != null) ? scoreMap.get(contentA.id) : null;
                 Double scoreB = (contentB.id != null) ? scoreMap.get(contentB.id) : null;
                 
-                // If scores not in cache (e.g., from clustering/diversity), recalculate
-                if (scoreA == null) scoreA = calculateScore(a, config, now, finalTrendScores, finalTrendingMod);
-                if (scoreB == null) scoreB = calculateScore(b, config, now, finalTrendScores, finalTrendingMod);
+                // If scores not in cache (e.g., from clustering/diversity), recalculate without logging
+                if (scoreA == null) scoreA = calculateScore(a, config, now, finalTrendScores, finalTrendingMod, null);
+                if (scoreB == null) scoreB = calculateScore(b, config, now, finalTrendScores, finalTrendingMod, null);
                 
                 return Double.compare(scoreB, scoreA);
             });
@@ -541,9 +583,13 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     private double calculateScore(Status status, FeedRecipe.KitchenConfig config, java.time.Instant now, 
-                                  Map<String, Double> trendScores, FeedRecipe.KitchenConfig.Modifier trendingMod) {
+                                  Map<String, Double> trendScores, FeedRecipe.KitchenConfig.Modifier trendingMod,
+                                  FeedDecisionLogger logger) {
         Status content = status.reblog != null ? status.reblog : status;
         double score = (content.favouritesCount * 1.0) + (content.reblogsCount * 2.5) + (content.repliesCount * 1.5);
+        
+        DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
+        breakdown.base = score;
 
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
@@ -552,6 +598,7 @@ public class FeedEngineImpl implements FeedEngine {
                     // Linear decay: Factor decreases from 1.0 to 0.0 over decayMinutes
                     double factor = Math.max(0, 1.0 - ((double)ageMinutes / mod.decayMinutes));
                     score *= factor;
+                    breakdown.freshnessFactor = factor;
                 }
                 if ("sentiment_boost".equals(mod.type) && mod.sentimentBoost != null) {
                     double sentiment = sentimentAnalyzer.analyzeSentiment(content);
@@ -559,6 +606,7 @@ public class FeedEngineImpl implements FeedEngine {
                         // Boost proportional to sentiment: score *= (1.0 + sentiment * boost)
                         // Example: sentiment=0.5, boost=0.2 -> score *= 1.1 (10% boost)
                         score *= (1.0 + (sentiment * mod.sentimentBoost));
+                        breakdown.sentimentBoost = 1.0 + (sentiment * mod.sentimentBoost);
                     }
                 }
                 if ("trending".equals(mod.type) && trendScores != null && !trendScores.isEmpty()) {
@@ -569,11 +617,19 @@ public class FeedEngineImpl implements FeedEngine {
                         // Apply boost proportional to trend score
                         // Example: trendScore=0.8 -> boost of 80% (score *= 1.8)
                         score *= (1.0 + postTrendScore);
+                        breakdown.trendBoost = 1.0 + postTrendScore;
                     }
                 }
                 // connection bonus not implemented yet
             }
         }
+        
+        breakdown.finalScore = score;
+        
+        if (logger != null) {
+            logger.logKitchenScore(status, breakdown);
+        }
+        
         return score;
     }
 

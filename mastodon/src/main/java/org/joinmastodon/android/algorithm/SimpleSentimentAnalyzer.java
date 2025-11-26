@@ -238,8 +238,16 @@ public class SimpleSentimentAnalyzer {
                 }
             }
             
-            // Aplicar negação (token anterior)
+            // Aplicar negação (verificar janela de lookback: i-1 e i-2)
+            // Ordem: aplicar intensificador primeiro, depois negação se encontrada
+            boolean isNegated = false;
             if (i > 0 && negators.contains(tokens[i - 1])) {
+                isNegated = true;
+            } else if (i > 1 && negators.contains(tokens[i - 2])) {
+                isNegated = true;
+            }
+            
+            if (isNegated) {
                 score *= -1.0;
             }
             

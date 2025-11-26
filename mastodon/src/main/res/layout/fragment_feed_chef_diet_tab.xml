@@ -27,7 +27,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="The Diet (Filters)"
+                    android:text="@string/feed_chef_diet_title"
                     android:textAppearance="@style/m3_title_medium"
                     android:layout_marginBottom="16dp"/>
 
@@ -35,7 +35,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Block posts containing these words:"
+                    android:text="@string/feed_chef_diet_block_words_label"
                     android:textAppearance="@style/m3_body_large"
                     android:textColor="?colorM3OnSurface"
                     android:layout_marginBottom="8dp"/>
@@ -45,7 +45,7 @@
                     style="@style/Widget.Mastodon.M3.EditText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="spoilers, crypto..."
+                    android:hint="@string/feed_chef_diet_block_words_hint"
                     android:paddingVertical="8dp"
                     android:layout_marginBottom="16dp"
                     app:chipBackground="?colorM3ErrorContainer"
@@ -65,7 +65,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Must have Alt Text"
+                        android:text="@string/feed_chef_must_have_alt_text"
                         android:textAppearance="@style/m3_body_large"
                         android:textColor="?colorM3OnSurface"/>
                     
@@ -73,9 +73,7 @@
                         android:id="@+id/diet_alt_text_switch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:focusable="false"
-                        android:clickable="false"/>
+                        android:layout_marginStart="16dp"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -90,7 +88,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Hide Sensitive Content"
+                        android:text="@string/feed_chef_hide_sensitive_content"
                         android:textAppearance="@style/m3_body_large"
                         android:textColor="?colorM3OnSurface"/>
                     
@@ -98,9 +96,7 @@
                         android:id="@+id/diet_sensitive_switch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:focusable="false"
-                        android:clickable="false"/>
+                        android:layout_marginStart="16dp"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -137,15 +133,13 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"
-                        android:focusable="false"
-                        android:clickable="false"
                         android:contentDescription="@string/feed_chef_positive_only"/>
                 </LinearLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Min Content Length"
+                    android:text="@string/feed_chef_min_content_length"
                     android:textAppearance="@style/m3_body_medium"
                     android:textColor="?colorM3OnSurface"
                     android:layout_marginTop="16dp"/>
@@ -155,7 +149,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:max="500"
-                    android:contentDescription="Minimum content length"/>
+                    android:contentDescription="@string/feed_chef_min_content_length_desc"/>
 
             </LinearLayout>
         </FrameLayout>

@@ -248,7 +248,8 @@ public class FloatingHintEditTextLayout extends FrameLayout implements CustomVie
 		if(label==null || errorState)
 			return;
 		ColorStateList color=labelColors==null ? origHintColors : labelColors;
-		label.setTextColor(color.getColorForState(getDrawableState(), 0xff00ff00));
+		if(color!=null)
+			label.setTextColor(color.getColorForState(getDrawableState(), 0xff00ff00));
 	}
 
 	public void setErrorState(CharSequence error){

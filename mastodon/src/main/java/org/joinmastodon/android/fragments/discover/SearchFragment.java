@@ -44,6 +44,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.stream.Collectors;
 
 import me.grishka.appkit.Nav;
@@ -84,44 +85,49 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 		// Initialize semantic search engine in background
 		Context ctx = getActivity() != null ? getActivity().getApplicationContext() : null;
 		String accountId = accountID; // Store accountID for use in executor
-		if (ctx != null) {
-			backgroundExecutor.execute(() -> {
-				SynonymDatabase db = new SynonymDatabase();
-				db.loadFromResources(ctx);
-				
-				// Configure language resolver for better language detection
-				try {
-					AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
-					if (session != null) {
-						Optional<Instance> instanceOpt = session.getInstance();
-						if (instanceOpt.isPresent()) {
-							MastodonLanguage.LanguageResolver resolver = 
-								new MastodonLanguage.LanguageResolver(instanceOpt.get());
-							db.setLanguageResolver(resolver);
+		if (ctx != null && backgroundExecutor != null && !backgroundExecutor.isShutdown() && !backgroundExecutor.isTerminated()) {
+			try {
+				backgroundExecutor.execute(() -> {
+					SynonymDatabase db = new SynonymDatabase();
+					db.loadFromResources(ctx);
+					
+					// Configure language resolver for better language detection
+					try {
+						AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
+						if (session != null) {
+							Optional<Instance> instanceOpt = session.getInstance();
+							if (instanceOpt.isPresent()) {
+								MastodonLanguage.LanguageResolver resolver = 
+									new MastodonLanguage.LanguageResolver(instanceOpt.get());
+								db.setLanguageResolver(resolver);
+							}
 						}
+					} catch (Exception e) {
+						// If language resolver setup fails, continue without it
+						// Database will use Locale.getDefault() as fallback
 					}
-				} catch (Exception e) {
-					// If language resolver setup fails, continue without it
-					// Database will use Locale.getDefault() as fallback
-				}
-				
-				QueryExpander expander = new QueryExpander(db);
-				SemanticSearchEngine engine = new SemanticSearchEngine(expander);
-				LocalPostRepository repository = new LocalPostRepository();
-				boolean ready = true;
-				
-				// Post final assignments to UI thread only if fragment is still active
-				Activity activity = getActivity();
-				if (activity != null && isAdded() && !isDetached()) {
-					activity.runOnUiThread(() -> {
-						if (isAdded() && !isDetached()) {
-							semanticSearchEngine = engine;
-							localPostRepository = repository;
-							engineReady = ready;
-						}
-					});
-				}
-			});
+					
+					QueryExpander expander = new QueryExpander(db);
+					SemanticSearchEngine engine = new SemanticSearchEngine(expander);
+					LocalPostRepository repository = new LocalPostRepository();
+					boolean ready = true;
+					
+					// Post final assignments to UI thread only if fragment is still active
+					Activity activity = getActivity();
+					if (activity != null && isAdded() && !isDetached()) {
+						activity.runOnUiThread(() -> {
+							if (isAdded() && !isDetached()) {
+								semanticSearchEngine = engine;
+								localPostRepository = repository;
+								engineReady = ready;
+							}
+						});
+					}
+				});
+			} catch (RejectedExecutionException e) {
+				// Executor was shut down, fragment likely destroyed
+				android.util.Log.d(TAG, "Executor rejected task during initialization, fragment likely destroyed");
+			}
 		}
 		
 		loadData();
@@ -237,30 +243,42 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 				@Override
 				public void onSuccess(List<Status> localPosts) {
 					// Execute semantic search in background thread
-					backgroundExecutor.execute(() -> {
-						// Check if fragment is still active before proceeding
-						if (!isAdded() || isDetached()) {
-							return;
-						}
-						
-						if (localPosts != null && !localPosts.isEmpty()) {
-							List<SemanticSearchEngine.SearchResultWithScore> semanticResults = 
-								engine.search(query, localPosts, 50);
-							
-							// Filter to only STATUS results, preserving scores
-							List<SemanticSearchEngine.SearchResultWithScore> filteredSemanticResults = 
-								semanticResults.stream()
-									.filter(scored -> scored.result != null && scored.result.type == SearchResult.Type.STATUS)
-									.collect(Collectors.toList());
-							
-							// Now fetch API results and merge, passing scores directly
-							// fetchAndMergeResults will handle UI thread posting and lifecycle checks
-							fetchAndMergeResults(type, _offset, count, filteredSemanticResults);
-						} else {
-							// No local posts, just do API search
+					// Guard against RejectedExecutionException if executor was shut down
+					if (backgroundExecutor != null && !backgroundExecutor.isShutdown() && !backgroundExecutor.isTerminated()) {
+						try {
+							backgroundExecutor.execute(() -> {
+								// Check if fragment is still active before proceeding
+								if (!isAdded() || isDetached()) {
+									return;
+								}
+								
+								if (localPosts != null && !localPosts.isEmpty()) {
+									List<SemanticSearchEngine.SearchResultWithScore> semanticResults = 
+										engine.search(query, localPosts, 50);
+									
+									// Filter to only STATUS results, preserving scores
+									List<SemanticSearchEngine.SearchResultWithScore> filteredSemanticResults = 
+										semanticResults.stream()
+											.filter(scored -> scored.result != null && scored.result.type == SearchResult.Type.STATUS)
+											.collect(Collectors.toList());
+									
+									// Now fetch API results and merge, passing scores directly
+									// fetchAndMergeResults will handle UI thread posting and lifecycle checks
+									fetchAndMergeResults(type, _offset, count, filteredSemanticResults);
+								} else {
+									// No local posts, just do API search
+									fetchAndMergeResults(type, _offset, count, Collections.emptyList());
+								}
+							});
+						} catch (RejectedExecutionException e) {
+							// Executor was shut down, fragment likely destroyed - fall back to API-only search
+							android.util.Log.d(TAG, "Executor rejected task during semantic search, falling back to API-only search");
 							fetchAndMergeResults(type, _offset, count, Collections.emptyList());
 						}
-					});
+					} else {
+						// Executor is unavailable, fall back to API-only search
+						fetchAndMergeResults(type, _offset, count, Collections.emptyList());
+					}
 				}
 				
 				@Override

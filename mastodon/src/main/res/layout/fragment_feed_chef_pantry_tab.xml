@@ -154,9 +154,7 @@
                         android:id="@+id/pantry_network_reach_switch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:focusable="false"
-                        android:clickable="false"/>
+                        android:layout_marginStart="16dp"/>
                 </LinearLayout>
 
                 <LinearLayout
@@ -228,9 +226,7 @@
                             android:id="@+id/pantry_network_reach_include_unknown_switch"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:focusable="false"
-                            android:clickable="false"/>
+                            android:layout_marginStart="16dp"/>
                     </LinearLayout>
                 </LinearLayout>
 

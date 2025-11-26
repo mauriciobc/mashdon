@@ -125,6 +125,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
     
     private TabLayout tabLayout;
     private ViewPager2 pager;
+    private ViewPager2.OnPageChangeCallback pageChangeCallback;
     private TabLayoutMediator tabLayoutMediator;
     private FrameLayout[] tabViews;
 
@@ -198,14 +199,15 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
         
         // Update UI from recipe after tabs are set up
         // This will be called when each tab is created
-        pager.registerOnPageChangeCallback(new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
+        pageChangeCallback = new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
                 super.onPageSelected(position);
                 // Update UI when tab is selected
                 updateUIFromRecipe();
             }
-        });
+        };
+        pager.registerOnPageChangeCallback(pageChangeCallback);
         
         return view;
     }
@@ -812,7 +814,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     // progress is 0-100, convert to 0.0-1.0 for sentimentBoost
                     double boostValue = progress / 100.0;
                     if (sentimentBoostValue != null) {
-                        sentimentBoostValue.setText(String.format(getString(R.string.feed_chef_sentiment_boost_value), boostValue * 100));
+                        String text = String.format(getString(R.string.feed_chef_sentiment_boost_value), boostValue * 100);
+                        sentimentBoostValue.setText(text);
+                        sentimentBoostValue.setContentDescription(getString(R.string.feed_chef_sentiment_boost_value_desc, text));
                     }
                     if (sentimentBoostSwitch != null && sentimentBoostSwitch.isChecked()) {
                         updateSentimentBoostModifier(true);
@@ -848,7 +852,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     // Ensure minimum of 1 hour
                     int hours = Math.max(1, progress);
                     if (trendingTimeWindowValue != null) {
-                        trendingTimeWindowValue.setText(hours + " hours");
+                        String text = getResources().getQuantityString(R.plurals.x_hours, hours, hours);
+                        trendingTimeWindowValue.setText(text);
+                        trendingTimeWindowValue.setContentDescription(getString(R.string.feed_chef_trending_time_window_value_desc, text));
                     }
                     if (trendingSwitch != null && trendingSwitch.isChecked()) {
                         updateTrendingModifier(true);
@@ -866,7 +872,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     // progress is 0-100, convert to 0.0-1.0 for growthThreshold
                     double threshold = progress / 100.0;
                     if (trendingGrowthThresholdValue != null) {
-                        trendingGrowthThresholdValue.setText(String.format("%.0f%%", threshold * 100));
+                        String text = String.format("%.0f%%", threshold * 100);
+                        trendingGrowthThresholdValue.setText(text);
+                        trendingGrowthThresholdValue.setContentDescription(getString(R.string.feed_chef_trending_growth_threshold_value_desc, text));
                     }
                     if (trendingSwitch != null && trendingSwitch.isChecked()) {
                         updateTrendingModifier(true);
@@ -1103,7 +1111,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                             // Convert 0.0-1.0 to 0-100 for slider
                             sentimentBoostSlider.setProgress((int)(mod.sentimentBoost * 100));
                             if (sentimentBoostValue != null) {
-                                sentimentBoostValue.setText(String.format(getString(R.string.feed_chef_sentiment_boost_value), mod.sentimentBoost * 100));
+                                String text = String.format(getString(R.string.feed_chef_sentiment_boost_value), mod.sentimentBoost * 100);
+                                sentimentBoostValue.setText(text);
+                                sentimentBoostValue.setContentDescription(getString(R.string.feed_chef_sentiment_boost_value_desc, text));
                             }
                         }
                     } else if ("trending".equals(mod.type)) {
@@ -1118,13 +1128,17 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                             int hours = Math.max(1, mod.timeWindowHours);
                             trendingTimeWindowSlider.setProgress(hours);
                             if (trendingTimeWindowValue != null) {
-                                trendingTimeWindowValue.setText(hours + " hours");
+                                String text = getResources().getQuantityString(R.plurals.x_hours, hours, hours);
+                                trendingTimeWindowValue.setText(text);
+                                trendingTimeWindowValue.setContentDescription(getString(R.string.feed_chef_trending_time_window_value_desc, text));
                             }
                         }
                         if (trendingGrowthThresholdSlider != null && mod.growthThreshold != null) {
                             trendingGrowthThresholdSlider.setProgress((int)(mod.growthThreshold * 100));
                             if (trendingGrowthThresholdValue != null) {
-                                trendingGrowthThresholdValue.setText(String.format("%.0f%%", mod.growthThreshold * 100));
+                                String text = String.format("%.0f%%", mod.growthThreshold * 100);
+                                trendingGrowthThresholdValue.setText(text);
+                                trendingGrowthThresholdValue.setContentDescription(getString(R.string.feed_chef_trending_growth_threshold_value_desc, text));
                             }
                         }
                     }
@@ -1142,10 +1156,14 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
     }
     
     private void updateHeatLabel(int progress) {
-        if (progress < 25) heatLabel.setText("Cool (Show All)");
-        else if (progress < 50) heatLabel.setText("Warm (Filtered)");
-        else if (progress < 75) heatLabel.setText("Hot (Trending)");
-        else heatLabel.setText("Fire (Viral Only)");
+        String text;
+        if (progress < 25) text = getString(R.string.feed_chef_heat_cool);
+        else if (progress < 50) text = getString(R.string.feed_chef_heat_warm);
+        else if (progress < 75) text = getString(R.string.feed_chef_heat_hot);
+        else text = getString(R.string.feed_chef_heat_fire);
+
+        heatLabel.setText(text);
+        heatLabel.setContentDescription(getString(R.string.feed_chef_heat_value_desc, text));
     }
     
     private void updateHeatModifier(int progress) {
@@ -1272,5 +1290,13 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
         nacho.enableEditChipOnTouch(true, true);
         nacho.setOnFocusChangeListener((v, hasFocus)->nacho.chipifyAllUnterminatedTokens());
         return nacho;
+    }
+    
+    @Override
+    public void onDestroyView() {
+        if (pager != null && pageChangeCallback != null) {
+            pager.unregisterOnPageChangeCallback(pageChangeCallback);
+        }
+        super.onDestroyView();
     }
 }

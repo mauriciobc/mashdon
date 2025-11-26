@@ -210,6 +210,24 @@ public class SimpleSentimentAnalyzerTest {
         assertTrue("FR: positive should be positive", fr2 > 0);
     }
     
+    @Test
+    public void testNegationWithIntensifier() {
+        // Testa negação com intensificador no meio (caso: "not very good")
+        // Negador está em i-2, intensificador em i-1, palavra de sentimento em i
+        double score1 = analyzer.analyzeSentiment("not very good", "en");
+        double score2 = analyzer.analyzeSentiment("very good", "en");
+        double score3 = analyzer.analyzeSentiment("good", "en");
+        
+        // "not very good" deve ser negativo (negador em i-2)
+        assertTrue("Negated with intensifier should be negative", score1 < 0);
+        // "very good" deve ser mais positivo que "good" (intensificador funciona)
+        assertTrue("Intensified should be more positive", score2 > score3);
+        // "not very good" deve ser mais negativo que "not good" (intensificador + negação)
+        double score4 = analyzer.analyzeSentiment("not good", "en");
+        assertTrue("Negated intensified should be more negative than simple negation", 
+                   Math.abs(score1) > Math.abs(score4));
+    }
+    
     // ==================== Testes de Intensificadores ====================
     
     @Test
