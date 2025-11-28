@@ -11,10 +11,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -26,7 +24,13 @@ import java.util.regex.Pattern;
  * Retorna score de -1.0 (negativo) a +1.0 (positivo) baseado na contagem de
  * palavras positivas e negativas no texto.
  * 
+ * Implementa algoritmo inspirado no VADER com suporte multilíngue.
  * Suporta múltiplos idiomas: pt, en, de, es, fr
+ * 
+ * Otimizações:
+ * - Acumulador primitivo (zero allocation)
+ * - Lookups diretos em vez de listas intermediárias
+ * - Validações robustas contra NaN/Infinite
  */
 public class SimpleSentimentAnalyzer {
     private static final String TAG = "SimpleSentimentAnalyzer";
@@ -36,8 +40,11 @@ public class SimpleSentimentAnalyzer {
     // Constantes VADER (Seção 6.1 do Deep Dive)
     private static final double ALPHA = 15.0;
     private static final double EXCLAMATION_AMP = 0.292;
-    private static final double CAPS_BOOST = 0.733;
     private static final int MAX_PUNCTUATION = 4;
+    
+    // Multiplicador de negação VADER: inverte e atenua o sentimento
+    // "good" (1.0) -> "not good" (-0.5), "bad" (-1.0) -> "not bad" (0.5)
+    private static final double NEGATION_MULTIPLIER = -0.5;
     
     // Classe interna para evitar lookups aninhados em Maps
     private static class LanguageDict {
@@ -45,7 +52,6 @@ public class SimpleSentimentAnalyzer {
         final Set<String> negative = new HashSet<>();
         final Map<String, Double> intensifiers = new HashMap<>();  // palavra -> multiplicador
         final Set<String> negators = new HashSet<>();              // palavras de negação
-        final Set<String> contrastWords = new HashSet<>();         // palavras de contraste (mas, but)
     }
     
     // Dicionários por idioma: language -> LanguageDict (Thread-safe)
@@ -59,37 +65,44 @@ public class SimpleSentimentAnalyzer {
     
     /**
      * Carrega dicionários de palavras positivas/negativas do arquivo de recursos.
+     * Método principal para uso em produção Android.
      */
     public synchronized void loadFromResources(Context context) {
         if (isLoaded) return;
         
         try {
-            // Usar recurso diretamente em vez de getIdentifier (reflexão)
-            // Se R.raw.sentiment_words não for acessível (ex: módulo diferente), reverter ou usar overload
             int resourceId = R.raw.sentiment_words;
-
-            try (InputStream is = context.getResources().openRawResource(resourceId);
-                 InputStreamReader isr = new InputStreamReader(is, StandardCharsets.UTF_8);
-                 JsonReader reader = new JsonReader(isr)) {
-
-                reader.beginObject();
-                while (reader.hasNext()) {
-                    String name = reader.nextName();
-                    if (name.startsWith("_")) {
-                        reader.skipValue(); // Skip metadata
-                    } else {
-                        parseLanguageObject(reader, name.toLowerCase());
-                    }
-                }
-                reader.endObject();
-
-                isLoaded = true;
-                Log.i(TAG, "Loaded sentiment dictionaries for " + dictionaries.size() + " languages");
-
+            try (InputStream is = context.getResources().openRawResource(resourceId)) {
+                loadFromStream(is);
             }
-            
         } catch (Exception e) {
-            Log.e(TAG, "Error loading sentiment dictionaries", e);
+            Log.e(TAG, "Error loading sentiment dictionaries from resources", e);
+        }
+    }
+    
+    /**
+     * Carrega dicionários de um InputStream.
+     * Método alternativo para testes e modularização (desacoplado de Android Context).
+     */
+    public synchronized void loadFromStream(InputStream inputStream) {
+        if (isLoaded) return;
+        
+        try (JsonReader reader = new JsonReader(new InputStreamReader(inputStream, StandardCharsets.UTF_8))) {
+            reader.beginObject();
+            while (reader.hasNext()) {
+                String name = reader.nextName();
+                if (name.startsWith("_")) {
+                    reader.skipValue(); // Skip metadata
+                } else {
+                    parseLanguageObject(reader, name.toLowerCase());
+                }
+            }
+            reader.endObject();
+            
+            isLoaded = true;
+            Log.i(TAG, "Loaded sentiment dictionaries for " + dictionaries.size() + " languages");
+        } catch (IOException e) {
+            Log.e(TAG, "Error loading sentiment dictionaries from stream", e);
         }
     }
 
@@ -112,7 +125,8 @@ public class SimpleSentimentAnalyzer {
                     readStringArray(reader, dict.negators);
                     break;
                 case "contrast":
-                    readStringArray(reader, dict.contrastWords);
+                    // Retrocompatibilidade: ignorar palavras de contraste se presentes
+                    reader.skipValue();
                     break;
                 default:
                     reader.skipValue(); // Retrocompatibilidade
@@ -157,8 +171,10 @@ public class SimpleSentimentAnalyzer {
         if (text == null) {
             text = "";
         }
+        
+        // Otimização: evitar concatenação desnecessária
         if (contentStatus.spoilerText != null && !contentStatus.spoilerText.isEmpty()) {
-            text += " " + contentStatus.spoilerText;
+            text = text.isEmpty() ? contentStatus.spoilerText : text + " " + contentStatus.spoilerText;
         }
         
         return analyzeSentiment(text, contentStatus.language);
@@ -169,18 +185,18 @@ public class SimpleSentimentAnalyzer {
      * Retorna score de -1.0 (negativo) a +1.0 (positivo).
      * 
      * Implementa regras inspiradas no VADER:
-     * - Negação multilíngue
+     * - Negação multilíngue com atenuação (não apenas inversão)
      * - Intensificadores multilíngues
      * - Amplificação por pontuação
      * - Fórmula de normalização VADER
+     * 
+     * Otimizações:
+     * - Acumulador primitivo (zero allocation, sem List<Double>)
+     * - Lookups diretos em estruturas de dados
+     * - Validações robustas contra NaN/Infinite
      */
     public double analyzeSentiment(String text, String language) {
-        if (text == null || text.isEmpty()) {
-            return 0.0;
-        }
-        
-        if (!isLoaded) {
-            Log.w(TAG, "Dictionaries not loaded, returning neutral sentiment");
+        if (text == null || text.isEmpty() || !isLoaded) {
             return 0.0;
         }
         
@@ -193,11 +209,10 @@ public class SimpleSentimentAnalyzer {
             dict = dictionaries.get("en"); // Fallback to English
         }
         if (dict == null) {
-            // If no dictionary available, return neutral
-            return 0.0;
+            return 0.0; // No dictionary available
         }
         
-        // Contar pontuação ANTES de normalizar (perde info)
+        // Contar pontuação ANTES de normalizar (normalização remove pontuação)
         int exclamationCount = Math.min(countChar(text, '!'), MAX_PUNCTUATION);
         
         // Normalize and tokenize text
@@ -207,9 +222,11 @@ public class SimpleSentimentAnalyzer {
         // Use Pattern compilado para split
         String[] tokens = SPLIT_PATTERN.split(normalized);
         
-        // Lista de scores para cada palavra de sentimento encontrada
-        List<Double> scores = new ArrayList<>();
+        // ACUMULADOR PRIMITIVO (Zero Allocation)
+        // Evita criar List<Double> e fazer boxing/unboxing
+        double sum = 0.0;
         
+        // Cache de referências para evitar lookups repetidos
         Set<String> positiveWords = dict.positive;
         Set<String> negativeWords = dict.negative;
         Map<String, Double> intensifiers = dict.intensifiers;
@@ -220,26 +237,29 @@ public class SimpleSentimentAnalyzer {
             if (token.length() <= MIN_WORD_LENGTH) continue;
             
             // Score base do léxico
-            double score = 0.0;
+            double wordScore = 0.0;
             if (positiveWords.contains(token)) {
-                score = 1.0;
+                wordScore = 1.0;
             } else if (negativeWords.contains(token)) {
-                score = -1.0;
+                wordScore = -1.0;
             } else {
-                continue; // Palavra neutra, pular
+                continue; // Palavra neutra, pular (otimização)
             }
             
-            // Aplicar intensificador (token anterior)
+            // Aplicar intensificador (lookback 1: token anterior)
             if (i > 0) {
                 String prevToken = tokens[i - 1];
                 Double multiplier = intensifiers.get(prevToken);
                 if (multiplier != null) {
-                    score *= multiplier;
+                    // Intensificador funciona corretamente para ambos os casos:
+                    // Positivo: 1.0 * 1.5 = 1.5 (mais positivo)
+                    // Negativo: -1.0 * 1.5 = -1.5 (mais negativo)
+                    wordScore *= multiplier;
                 }
             }
             
-            // Aplicar negação (verificar janela de lookback: i-1 e i-2)
-            // Ordem: aplicar intensificador primeiro, depois negação se encontrada
+            // Aplicar negação (lookback window 2: i-1 e i-2)
+            // Ordem: aplicar intensificador primeiro, depois negação
             boolean isNegated = false;
             if (i > 0 && negators.contains(tokens[i - 1])) {
                 isNegated = true;
@@ -248,35 +268,37 @@ public class SimpleSentimentAnalyzer {
             }
             
             if (isNegated) {
-                score *= -1.0;
+                // Lógica VADER: negação não apenas inverte, mas também atenua
+                // "good" (1.0) -> "not good" (-0.5)
+                // "bad" (-1.0) -> "not bad" (0.5)
+                // Isso captura melhor nuances como "não é ruim" (menos negativo)
+                wordScore *= NEGATION_MULTIPLIER;
             }
             
-            scores.add(score);
+            // Acumular diretamente (zero allocation)
+            sum += wordScore;
         }
         
-        if (scores.isEmpty()) {
-            return 0.0; // Neutral if no sentiment words found
-        }
-        
-        // Somar todos os scores
-        double sum = 0.0;
-        for (Double s : scores) {
-            sum += s;
+        // Se nenhuma palavra de sentimento foi encontrada, retornar neutro
+        if (sum == 0.0) {
+            return 0.0;
         }
         
         // Aplicar amplificação de pontuação
-        if (exclamationCount > 0 && sum != 0) {
+        if (exclamationCount > 0) {
             double amp = exclamationCount * EXCLAMATION_AMP;
             sum += (sum > 0) ? amp : -amp;
         }
         
         // Fórmula VADER: sum / sqrt(sum^2 + ALPHA)
         double sqrtValue = Math.sqrt(sum * sum + ALPHA);
-        // Proteger contra divisão por zero (não deve acontecer, mas por segurança)
+        
+        // Proteger contra divisão por zero e valores inválidos
         if (sqrtValue == 0.0 || Double.isNaN(sqrtValue) || Double.isInfinite(sqrtValue)) {
             Log.w(TAG, "Invalid sqrt value in sentiment calculation: " + sqrtValue + ", returning 0.0");
             return 0.0;
         }
+        
         double compound = sum / sqrtValue;
         
         // Validar compound antes de clamp

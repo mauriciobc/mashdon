@@ -1,0 +1,43 @@
+{
+  "diet": {
+    "hard_filters": {
+      "min_content_length": 0,
+      "must_have_alt_text": false,
+      "must_have_media": false,
+      "no_sensitive_media": false,
+      "positive_only": false
+    },
+    "keyword_blocklist": []
+  },
+  "id": "4cdf3eef-544d-4a23-9cc1-35f06d38b950",
+  "kitchen": {
+    "base_sort": "score",
+    "modifiers": [
+      {
+        "percentile_threshold": 73,
+        "type": "heat"
+      },
+      {
+        "cluster_strategy": "best_score",
+        "max_per_cluster": 3,
+        "similarity_threshold": 0.6,
+        "type": "similarity_cluster"
+      }
+    ]
+  },
+  "meta": {
+    "name": "Trending",
+    "version": 0
+  },
+  "pantry": {
+    "fetch_strategy": "mix",
+    "hashtags_exclude": [],
+    "hashtags_include": [],
+    "network_reach": {
+      "enabled": false,
+      "include_self": true,
+      "include_unknown": false
+    },
+    "scope": "home"
+  }
+}

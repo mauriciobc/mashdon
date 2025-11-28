@@ -142,9 +142,9 @@
                     {% for post in top_posts %}
                     <tr>
                         <td>#{{ post.rank }}</td>
-                        <td>{{ post.id }}</td>
+                        <td>{{ post.id|e }}</td>
                         <td><strong>{{ post.score|round(2) }}</strong></td>
-                        <td>{{ post.breakdown.base|round(1) }}</td>
+                        <td>{{ post.breakdown.base|default(1.0)|round(1) }}</td>
                         <td>x{{ post.breakdown.freshness_factor|default(1.0)|round(2) }}</td>
                         <td>x{{ post.breakdown.sentiment_boost|default(1.0)|round(2) }}</td>
                         <td>x{{ post.breakdown.trend_boost|default(1.0)|round(2) }}</td>

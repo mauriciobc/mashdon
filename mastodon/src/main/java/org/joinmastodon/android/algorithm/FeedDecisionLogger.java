@@ -6,6 +6,7 @@ import android.util.Log;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
+import org.joinmastodon.android.BuildConfig;
 import org.joinmastodon.android.MastodonApp;
 import org.joinmastodon.android.model.Status;
 
@@ -53,8 +54,10 @@ public class FeedDecisionLogger {
         currentLog.stages.pantry.hashtagFilteredCount = hashtagFilteredCount;
         currentLog.stages.pantry.durationMs = System.currentTimeMillis() - pantryStartTime;
         
-        Log.d(TAG, String.format("PANTRY: fetched=%d, deduped=%d, filtered=%d, duration=%dms",
-                fetchedCount, deduplicatedCount, hashtagFilteredCount, currentLog.stages.pantry.durationMs));
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, String.format("PANTRY: fetched=%d, deduped=%d, filtered=%d, duration=%dms",
+                    fetchedCount, deduplicatedCount, hashtagFilteredCount, currentLog.stages.pantry.durationMs));
+        }
     }
     
     // --- Diet Stage ---
@@ -80,7 +83,7 @@ public class FeedDecisionLogger {
             currentLog.stages.diet.decisions.add(decision);
         }
         
-        if ("FILTERED".equals(verdict)) {
+        if (BuildConfig.DEBUG && "FILTERED".equals(verdict)) {
             Log.d(TAG, String.format("DIET [%s]: FILTERED id=%s reason=%s (%s)", 
                     decision.author, status.id, reason, details));
         }
@@ -110,8 +113,10 @@ public class FeedDecisionLogger {
                     existing.checks = new HashMap<>(existing.checks);
                 }
                 existing.checks.putAll(checks);
-                Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks updated=%s", 
-                        author, postId, checks.toString()));
+                if (BuildConfig.DEBUG) {
+                    Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks updated=%s", 
+                            author, postId, checks.toString()));
+                }
             } else {
                 // Criar nova entrada
                 DecisionLog.DietDecision decision = new DecisionLog.DietDecision();
@@ -120,8 +125,10 @@ public class FeedDecisionLogger {
                 decision.verdict = "PASSED";
                 decision.checks = checks instanceof HashMap ? checks : new HashMap<>(checks);
                 currentLog.stages.diet.decisions.add(decision);
-                Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks=%s", 
-                        author, postId, checks.toString()));
+                if (BuildConfig.DEBUG) {
+                    Log.v(TAG, String.format("DIET [%s]: PASSED id=%s checks=%s", 
+                            author, postId, checks.toString()));
+                }
             }
         }
     }
@@ -146,13 +153,15 @@ public class FeedDecisionLogger {
             currentLog.stages.kitchen.decisions.add(decision);
         }
         
-        // Format factors: show "N/A" if null, otherwise show actual value
-        String freshStr = breakdown.freshnessFactor != null ? String.format("%.2f", breakdown.freshnessFactor) : "N/A";
-        String sentStr = breakdown.sentimentBoost != null ? String.format("%.2f", breakdown.sentimentBoost) : "N/A";
-        String trendStr = breakdown.trendBoost != null ? String.format("%.2f", breakdown.trendBoost) : "N/A";
-        
-        Log.d(TAG, String.format("KITCHEN id=%s score=%.2f (base=%.2f, fresh=%s, sent=%s, trend=%s)",
-                status.id, breakdown.finalScore, breakdown.base, freshStr, sentStr, trendStr));
+        if (BuildConfig.DEBUG) {
+            // Format factors: show "N/A" if null, otherwise show actual value
+            String freshStr = breakdown.freshnessFactor != null ? String.format("%.2f", breakdown.freshnessFactor) : "N/A";
+            String sentStr = breakdown.sentimentBoost != null ? String.format("%.2f", breakdown.sentimentBoost) : "N/A";
+            String trendStr = breakdown.trendBoost != null ? String.format("%.2f", breakdown.trendBoost) : "N/A";
+            
+            Log.d(TAG, String.format("KITCHEN id=%s score=%.2f (base=%.2f, fresh=%s, sent=%s, trend=%s)",
+                    status.id, breakdown.finalScore, breakdown.base, freshStr, sentStr, trendStr));
+        }
     }
     
     public void updateKitchenRanks(java.util.List<Status> finalFeed) {
@@ -241,7 +250,9 @@ public class FeedDecisionLogger {
     public void persist() {
         if (MastodonApp.context == null) return;
 
-        new Thread(() -> {
+        // Use MastodonAPIController background thread instead of creating anonymous thread
+        // This prevents thread leaks when persist() is called multiple times
+        org.joinmastodon.android.api.MastodonAPIController.runInBackground(() -> {
             try {
                 File logDir = new File(MastodonApp.context.getFilesDir(), LOG_DIR);
                 if (!logDir.exists()) {
@@ -284,7 +295,7 @@ public class FeedDecisionLogger {
             } catch (IOException e) {
                 Log.e(TAG, "Error saving decision log", e);
             }
-        }).start();
+        });
     }
 
     private String getHost(String url) {

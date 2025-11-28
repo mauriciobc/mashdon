@@ -27,7 +27,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="The Pantry (Ingredients)"
+                    android:text="@string/feed_chef_pantry_title"
                     android:textAppearance="@style/m3_title_medium"
                     android:layout_marginBottom="16dp"/>
 
@@ -35,7 +35,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="I want to see posts from"
+                    android:text="@string/feed_chef_pantry_want_to_see"
                     android:textAppearance="@style/m3_body_large"
                     android:textColor="?colorM3OnSurface"
                     android:layout_marginBottom="8dp"/>
@@ -49,7 +49,7 @@
                     android:paddingBottom="12dp"
                     app:labelTextColor="?colorM3Primary"
                     android:foreground="@drawable/bg_m3_outlined_text_field"
-                    android:hint="Scope">
+                    android:hint="@string/feed_chef_pantry_scope_hint">
 
                     <Spinner
                         android:id="@+id/pantry_scope_spinner"
@@ -71,23 +71,30 @@
                     android:layout_height="wrap_content"
                     android:layout_marginBottom="8dp"
                     android:visibility="gone"
+                    android:paddingTop="4dp"
+                    android:paddingBottom="12dp"
                     app:labelTextColor="?colorM3Primary"
-                    android:foreground="@drawable/bg_m3_outlined_text_field">
+                    android:foreground="@drawable/bg_m3_outlined_text_field"
+                    android:hint="@string/list_name">
 
-                    <EditText
-                        android:id="@+id/pantry_list_input"
+                    <Spinner
+                        android:id="@+id/pantry_list_spinner"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:inputType="text"
-                        android:hint="List ID (Optional)"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginStart="16dp"
+                        android:layout_marginEnd="16dp"
+                        android:layout_marginBottom="8dp"
+                        android:minHeight="48dp"
+                        android:dropDownWidth="match_parent"
                         android:background="@null"
-                        android:padding="16dp"/>
+                        android:elevation="0dp"/>
                 </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="containing these hashtags:"
+                    android:text="@string/feed_chef_pantry_containing_hashtags"
                     android:textAppearance="@style/m3_body_large"
                     android:textColor="?colorM3OnSurface"
                     android:layout_marginTop="8dp"
@@ -98,7 +105,7 @@
                     style="@style/Widget.Mastodon.M3.EditText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="#science, #space..."
+                    android:hint="@string/feed_chef_pantry_hashtags_include_hint"
                     android:paddingVertical="8dp"
                     android:layout_marginBottom="16dp"
                     app:chipBackground="?colorM3SecondaryContainer"
@@ -108,7 +115,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="but exclude posts with these hashtags:"
+                    android:text="@string/feed_chef_pantry_exclude_hashtags"
                     android:textAppearance="@style/m3_body_large"
                     android:textColor="?colorM3OnSurface"
                     android:layout_marginBottom="8dp"/>
@@ -118,7 +125,7 @@
                     style="@style/Widget.Mastodon.M3.EditText"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="#drama, #politics..."
+                    android:hint="@string/feed_chef_pantry_hashtags_exclude_hint"
                     android:paddingVertical="8dp"
                     android:layout_marginBottom="8dp"
                     app:chipBackground="?colorM3ErrorContainer"
@@ -156,6 +163,16 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="16dp"/>
                 </LinearLayout>
+
+                <TextView
+                    android:id="@+id/pantry_network_reach_status"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feed_chef_pantry_status_idle"
+                    android:textAppearance="@style/m3_body_small"
+                    android:textColor="?colorM3OnSurfaceVariant"
+                    android:layout_marginBottom="8dp"
+                    android:visibility="gone"/>
 
                 <LinearLayout
                     android:id="@+id/pantry_network_reach_controls"

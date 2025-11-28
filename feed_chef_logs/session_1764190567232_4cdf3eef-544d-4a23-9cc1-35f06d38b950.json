@@ -1,0 +1,23 @@
+{
+  "recipe_id": "4cdf3eef-544d-4a23-9cc1-35f06d38b950",
+  "session_id": "a4616646-f998-44cb-9652-d2a6b9bbca41",
+  "stages": {
+    "diet": {
+      "decisions": [],
+      "input_count": 0,
+      "output_count": 0
+    },
+    "kitchen": {
+      "decisions": [],
+      "input_count": 0,
+      "output_count": 0
+    },
+    "pantry": {
+      "deduplicated_count": 0,
+      "duration_ms": 30001,
+      "fetched_count": 0,
+      "hashtag_filtered_count": 0
+    }
+  },
+  "timestamp": "2025-11-26T20:55:37.228Z"
+}

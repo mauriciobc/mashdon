@@ -632,4 +632,107 @@
 	<string name="tab_profile">Perfil</string>
 	<string name="pin_post">Fixar no perfil</string>
 	<string name="unpin_post">Desafixar do perfil</string>
+	<!-- Feed Chef translations -->
+	<string name="feed_chef">Feed Chef</string>
+	<string name="feed_chef_builder_title">Construtor de Receitas de Feed</string>
+	<string name="create_recipe">Criar Receita</string>
+	<string name="recipe_name">Nome da Receita</string>
+	<string name="recipe_name_hint">Nome da Receita</string>
+	<string name="recipe_save_button">Salvar</string>
+	<string name="recipe_share_button">Compartilhar</string>
+	<string name="recipe_preview_button">Visualizar</string>
+	<string name="recipe_icon_button">Ícone da receita</string>
+	<string name="recipe_icon_button_tooltip">Alterar ícone da receita</string>
+	<string name="recipe_import_title">Importar Receita?</string>
+	<string name="recipe_import_message">Importar \'%1$s\' por %2$s?</string>
+	<string name="recipe_import_button">Importar</string>
+	<string name="recipe_imported">Receita Importada!</string>
+	<string name="error_recipe_not_found">Receita não encontrada</string>
+	<string name="recipe_deleted">Receita excluída</string>
+	<!-- Feed Chef - Pantry (Ingredients) -->
+	<string name="feed_chef_pantry_title">A Despensa (Ingredientes)</string>
+	<!-- Feed Chef - Diet (Filters) -->
+	<string name="feed_chef_diet_title">A Dieta (Filtros)</string>
+	<string name="feed_chef_diet_block_words_label">Bloquear postagens contendo estas palavras:</string>
+	<string name="feed_chef_diet_block_words_hint">spoilers, cripto…</string>
+	<string name="feed_chef_must_have_alt_text">Deve ter Texto Alternativo</string>
+	<string name="feed_chef_hide_sensitive_content">Ocultar Conteúdo Sensível</string>
+	<string name="feed_chef_min_content_length">Comprimento Mínimo do Conteúdo</string>
+	<string name="feed_chef_min_content_length_desc">Comprimento mínimo do conteúdo</string>
+	<!-- Feed Chef - Kitchen (Cooking) -->
+	<string name="feed_chef_kitchen_title">A Cozinha (Preparo)</string>
+	<string name="feed_chef_heat_cool">Frio (Mostrar Tudo)</string>
+	<string name="feed_chef_heat_warm">Morno (Filtrado)</string>
+	<string name="feed_chef_heat_hot">Quente (Em Alta)</string>
+	<string name="feed_chef_heat_fire">Fogo (Apenas Viral)</string>
+	<string name="feed_chef_heat_value_desc">Temperatura da cozinha: %s</string>
+	<!-- Feed Chef - Similarity & Clustering -->
+	<string name="feed_chef_similarity_cluster">Agrupar Postagens Similares</string>
+	<string name="feed_chef_similarity_threshold">Limiar de Similaridade</string>
+	<string name="feed_chef_max_per_cluster">Máximo por grupo</string>
+	<string name="feed_chef_cluster_strategy">Estratégia de Seleção</string>
+	<string name="feed_chef_cluster_strategy_best_score">Melhor Pontuação</string>
+	<string name="feed_chef_cluster_strategy_most_recent">Mais Recente</string>
+	<string name="feed_chef_cluster_strategy_centroid">Centroide</string>
+	<!-- Feed Chef - Diversity -->
+	<string name="feed_chef_diversity">Garantir Diversidade</string>
+	<string name="feed_chef_diversity_by_author">Por Autor</string>
+	<string name="feed_chef_diversity_by_hashtag">Por Hashtag</string>
+	<string name="feed_chef_diversity_by_topic">Por Tópico</string>
+	<!-- Feed Chef - Sentiment -->
+	<string name="feed_chef_positive_only">Apenas Conteúdo Positivo</string>
+	<string name="feed_chef_positive_only_hint">Ocultar postagens com sentimento negativo</string>
+	<string name="feed_chef_sentiment_boost">Impulso de Sentimento</string>
+	<string name="feed_chef_sentiment_boost_hint">Priorizar postagens positivas</string>
+	<string name="feed_chef_sentiment_boost_value">+%.0f%%</string>
+	<string name="feed_chef_sentiment_boost_value_label">Quantidade do Impulso</string>
+	<string name="feed_chef_sentiment_boost_value_desc">Impulso de sentimento: %s</string>
+	<!-- Feed Chef - Trending -->
+	<string name="feed_chef_trending_topics">Tópicos em Alta</string>
+	<string name="feed_chef_trending_topics_hint">Priorizar tópicos emergentes</string>
+	<string name="feed_chef_trending_info">Usa decaimento exponencial (meia-vida de 12h) para detectar tópicos em alta. Combina análise da linha do tempo local com tendências globais do servidor.</string>
+	<string name="feed_chef_trending_growth_threshold">Limiar de Crescimento</string>
+	<string name="feed_chef_trending_growth_threshold_value_desc">Limiar de crescimento em alta: %s</string>
+	<string name="feed_chef_trending_time_window_value_desc">Janela de tempo em alta: %s</string>
+	<!-- Feed Chef - Pantry additional strings -->
+	<string name="feed_chef_pantry_want_to_see">Eu quero ver postagens de</string>
+	<string name="feed_chef_pantry_containing_hashtags">contendo estas hashtags:</string>
+	<string name="feed_chef_pantry_exclude_hashtags">mas excluir postagens com estas hashtags:</string>
+	<string name="feed_chef_pantry_scope_hint">Escopo</string>
+	<string name="feed_chef_pantry_hashtags_include_hint">#ciência, #espaço…</string>
+	<string name="feed_chef_pantry_hashtags_exclude_hint">#drama, #política…</string>
+	<string name="feed_chef_pantry_status_idle">Status: Inativo</string>
+	<!-- Feed Chef - Kitchen additional strings -->
+	<string name="feed_chef_kitchen_sort_chronological">Cronológico</string>
+	<string name="feed_chef_kitchen_sort_algorithmic">Algorítmico</string>
+	<string name="feed_chef_kitchen_heat_title">Temperatura (Limiar de Engajamento)</string>
+	<string name="feed_chef_kitchen_freshness">Frescor (Decaimento em 6h)</string>
+	<string name="feed_chef_kitchen_heat_content_desc">Nível de temperatura do limiar de engajamento</string>
+	<!-- Feed Chef - Sharing strings -->
+	<string name="feed_chef_share_text">Confira minha receita do Feed Chef: %s\n\n%s</string>
+	<string name="feed_chef_share_subject">Receita do Feed Chef: %s</string>
+	<!-- Feed Chef - Recipe card buttons -->
+	<string name="feed_chef_add_to_timelines">Adicionar às Linhas do Tempo</string>
+	<string name="feed_chef_edit_recipe">Editar</string>
+	<string name="feed_chef_open_recipe">Abrir</string>
+	<!-- Feed Chef - Tab labels -->
+	<string name="feed_chef_tab_pantry">Despensa</string>
+	<string name="feed_chef_tab_diet">Dieta</string>
+	<string name="feed_chef_tab_kitchen">Cozinha</string>
+	<!-- Feed Chef - Network Reach status -->
+	<string name="feed_chef_network_reach_status_prefix">Status: </string>
+	<string name="feed_chef_network_reach_status_loading">Carregando…</string>
+	<string name="feed_chef_network_reach_status_error">Erro (Sem dados)</string>
+	<string name="feed_chef_network_reach_status_ready">Pronto (%d contas)</string>
+	<!-- Network Reach strings -->
+	<string name="sk_network_reach">Alcance da Rede</string>
+	<string name="sk_network_reach_enabled">Limitar por distância da rede</string>
+	<string name="sk_network_reach_degrees">Distância máxima</string>
+	<string name="sk_network_reach_1_degree">1º Grau (Seguidos diretamente)</string>
+	<string name="sk_network_reach_2_degree">2º Grau (Amigos de amigos)</string>
+	<string name="sk_network_reach_3_degree">3º Grau</string>
+	<string name="sk_network_reach_unlimited">Ilimitado</string>
+	<string name="sk_network_reach_degrees_fmt">%d Graus</string>
+	<string name="sk_network_reach_include_unknown">Incluir conexões desconhecidas</string>
+	<string name="sk_network_reach_include_unknown_hint">Mostrar postagens de contas ainda não analisadas</string>
 </resources>

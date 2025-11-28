@@ -42,20 +42,20 @@
                         android:id="@+id/sort_chrono"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Chronological"
+                        android:text="@string/feed_chef_kitchen_sort_chronological"
                         android:layout_marginEnd="16dp"/>
                     
                     <RadioButton
                         android:id="@+id/sort_algo"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Algorithmic"/>
+                        android:text="@string/feed_chef_kitchen_sort_algorithmic"/>
                 </RadioGroup>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Heat (Engagement Threshold)"
+                    android:text="@string/feed_chef_kitchen_heat_title"
                     android:textAppearance="@style/m3_body_large"
                     android:textColor="?colorM3OnSurface"
                     android:layout_marginTop="16dp"/>
@@ -64,7 +64,7 @@
                     android:id="@+id/kitchen_heat_slider"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:contentDescription="Engagement threshold heat level"/>
+                    android:contentDescription="@string/feed_chef_kitchen_heat_content_desc"/>
                 
                 <TextView
                     android:id="@+id/kitchen_heat_label"
@@ -76,7 +76,7 @@
                     android:textColor="?colorM3Primary"
                     android:layout_marginBottom="8dp"
                     android:contentDescription="@string/feed_chef_heat_value_desc"
-                    android:text="Cool (Show All)"/>
+                    android:text="@string/feed_chef_heat_cool"/>
 
                 <LinearLayout
                     android:id="@+id/kitchen_freshness_row"
@@ -91,7 +91,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Freshness (Decay over 6h)"
+                        android:text="@string/feed_chef_kitchen_freshness"
                         android:textAppearance="@style/m3_body_large"
                         android:textColor="?colorM3OnSurface"/>
                     
@@ -368,30 +368,11 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="@string/feed_chef_trending_time_window"
-                        android:textAppearance="@style/m3_body_large"
-                        android:textColor="?colorM3OnSurface"
-                        android:layout_marginTop="8dp"/>
-                    
-                    <SeekBar
-                        android:id="@+id/kitchen_trending_time_window_slider"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:max="168"
-                        android:progress="24"
-                        android:contentDescription="@string/feed_chef_trending_time_window"/>
-                    
-                    <TextView
-                        android:id="@+id/kitchen_trending_time_window_value"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:textAppearance="@style/m3_body_large"
-                        android:textStyle="bold"
-                        android:textColor="?colorM3Primary"
-                        android:layout_marginBottom="8dp"
-                        android:contentDescription="@string/feed_chef_trending_time_window_value_desc"
-                        android:text="24 hours"/>
+                        android:text="@string/feed_chef_trending_info"
+                        android:textAppearance="@style/m3_body_medium"
+                        android:textColor="?colorM3OnSurfaceVariant"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginBottom="8dp"/>
                     
                     <TextView
                         android:layout_width="wrap_content"

@@ -9,15 +9,20 @@ import org.joinmastodon.android.api.requests.accounts.GetAccountFollowing;
 import org.joinmastodon.android.model.Account;
 import org.joinmastodon.android.model.HeaderPaginationList;
 
+import org.joinmastodon.android.api.session.AccountSession;
+import org.joinmastodon.android.api.session.AccountSessionManager;
+
 import java.io.IOException;
-import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
@@ -34,18 +39,19 @@ public class NetworkReachCalculator {
 
     private final String myAccountID;
     private final NetworkReachCache cache;
-    private final Map<String, Integer> degreesCache = new ConcurrentHashMap<>();
-    private final AtomicBoolean cacheReady = new AtomicBoolean(false);
-    private final AtomicBoolean hasData = new AtomicBoolean(false);
-    private final CountDownLatch cacheReadyLatch = new CountDownLatch(1);
-    private final AtomicBoolean isPreloadingFirstDegree = new AtomicBoolean(false);
-    private final Handler retryHandler = new Handler(Looper.getMainLooper());
 
-    private enum ErrorType {
-        RETRYABLE,
-        NON_RETRYABLE,
-        UNKNOWN
-    }
+    // Optimization (Future): If this ever causes OOMs, switch Map<String, Integer> to sparse arrays
+    // (e.g., two parallel arrays int[] hashCodes and int[] values) or a specialized Trove/HPPC map.
+    // But for now, ConcurrentHashMap is acceptable.
+    private final Map<String, Integer> degreesCache = new ConcurrentHashMap<>();
+    
+    private enum State { IDLE, LOADING, READY, ERROR }
+    private volatile State currentState = State.IDLE;
+    private volatile boolean hasData = false;
+    
+    private final CountDownLatch cacheReadyLatch = new CountDownLatch(1);
+    
+    private final ExecutorService executor;
 
     public static class CacheStatus {
         public final boolean ready;
@@ -64,10 +70,91 @@ public class NetworkReachCalculator {
         }
     }
 
+    private static class FetchResult {
+        final List<String> ids;
+        final String nextMaxId;
+        final boolean isError;
+        final boolean canRetry;
+        final ErrorResponse error;
+
+        private FetchResult(List<String> ids, String nextMaxId) {
+            this.ids = ids;
+            this.nextMaxId = nextMaxId;
+            this.isError = false;
+            this.canRetry = false;
+            this.error = null;
+        }
+
+        private FetchResult(ErrorResponse error, boolean canRetry) {
+            this.ids = null;
+            this.nextMaxId = null;
+            this.isError = true;
+            this.canRetry = canRetry;
+            this.error = error;
+        }
+
+        static FetchResult success(HeaderPaginationList<Account> result) {
+            List<String> ids = new ArrayList<>();
+            if (result != null) {
+                for (Account a : result) {
+                    if (a != null && a.id != null) ids.add(a.id);
+                }
+            }
+            String next = result != null ? result.getNextPageMaxID() : null;
+            return new FetchResult(ids, next);
+        }
+
+        static FetchResult error(ErrorResponse e) {
+            boolean retryable = isRetryable(e);
+            return new FetchResult(e, retryable);
+        }
+        
+        private static boolean isRetryable(ErrorResponse error) {
+            if (error instanceof MastodonErrorResponse) {
+                int status = ((MastodonErrorResponse) error).httpStatus;
+                if (status >= 500 && status < 600) return true; // Server errors
+                if (status == 429) return true; // Rate limit
+                if (status >= 400 && status < 500) return false; // All client errors (4xx)
+            }
+            
+            // Check underlying exception
+            Throwable cause = null;
+            if (error instanceof MastodonErrorResponse) {
+                cause = ((MastodonErrorResponse) error).underlyingException;
+            }
+            
+            if (cause instanceof IOException) {
+                return true; // Network errors (SocketTimeoutException extends IOException)
+            }
+            
+            return false; // Unknown -> assume not retryable or handle as fatal to be safe, or true to be resilient? 
+            // Original logic returned UNKNOWN. Let's default to false to avoid infinite retries on unknown errors, 
+            // or true if we want to be aggressive. 
+            // The original logic had UNKNOWN. 
+            // Let's stick to: if we don't know it's safe to retry, we probably shouldn't, or maybe we should?
+            // Typically unknown network errors might be retryable.
+            // But let's stick to the specific checks.
+        }
+        
+        static FetchResult timeout() {
+            return new FetchResult(null, true);
+        }
+
+        static FetchResult interrupted() {
+            return new FetchResult(null, false);
+        }
+    }
+
     public NetworkReachCalculator(String accountID) {
         this.myAccountID = accountID;
         this.cache = new NetworkReachCache(accountID);
         degreesCache.put(myAccountID, 0);
+        
+        this.executor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "NetworkReach-" + myAccountID.hashCode());
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     /**
@@ -75,19 +162,19 @@ public class NetworkReachCalculator {
      * This can be used to decide how to handle unknown degrees.
      */
     public boolean isCacheReady() {
-        return cacheReady.get();
+        return currentState == State.READY;
     }
     
     public boolean hasCacheData() {
-        if (hasData.get()) return true;
+        if (hasData) return true;
         // Check DB directly if flag is false (maybe preloaded from previous session)
         boolean dbHasData = !cache.getFollowing(myAccountID).isEmpty();
-        if (dbHasData) hasData.set(true);
+        if (dbHasData) hasData = true;
         return dbHasData;
     }
 
     public CacheStatus getCacheStatus() {
-        boolean ready = cacheReady.get();
+        boolean ready = (currentState == State.READY);
         boolean data = hasCacheData();
         int count = cache.getFollowing(myAccountID).size();
         return new CacheStatus(ready, data, count);
@@ -99,13 +186,13 @@ public class NetworkReachCalculator {
      * @return true if cache became ready, false if timeout expired
      */
     public boolean awaitCacheReady(long timeoutMs) {
-        if (cacheReady.get()) return true;
+        if (currentState == State.READY) return true;
         try {
             return cacheReadyLatch.await(timeoutMs, TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
             Log.w(TAG, "Interrupted while waiting for cache", e);
             Thread.currentThread().interrupt();
-            return cacheReady.get();
+            return currentState == State.READY;
         }
     }
 
@@ -134,182 +221,138 @@ public class NetworkReachCalculator {
     }
 
     public void preloadFirstDegree() {
-        // Check if cache is already ready
-        if (cacheReady.get()) {
-            Log.d(TAG, "Cache already ready, skipping preload");
-            return;
-        }
+        if (currentState == State.READY || currentState == State.LOADING) return;
         
-        // Check if we have any following data
+        // Check cache first
         List<String> following = cache.getFollowing(myAccountID);
         if (!following.isEmpty()) {
+            hasData = true;
+            currentState = State.READY;
+            cacheReadyLatch.countDown();
             Log.d(TAG, "Cache hit for first degree connections (" + following.size() + ")");
-            markCacheReady(true);
             return;
         }
         
-        // Atomic check-and-set: only the first caller starts the fetch
-        if (isPreloadingFirstDegree.compareAndSet(false, true)) {
-            Log.i(TAG, "Cache empty, fetching first degree connections...");
-            fetchFollowing(null, 0, 1, null);
-        } else {
-            Log.d(TAG, "Preload already in progress, skipping duplicate fetch");
+        synchronized (this) {
+            if (currentState == State.IDLE || currentState == State.ERROR) {
+                currentState = State.LOADING;
+                Log.i(TAG, "Cache empty, fetching first degree connections...");
+                executor.execute(this::executeFetchLoop);
+            }
         }
     }
 
-    private void markCacheReady(boolean withData) {
-        if (withData) hasData.set(true);
-        if (cacheReady.compareAndSet(false, true)) {
-            cacheReadyLatch.countDown();
-            Log.i(TAG, "Network reach cache marked as ready (hasData=" + withData + ")");
+    private void executeFetchLoop() {
+        try {
+            // 1. Resolve Identity ONCE
+            String realAccountId = resolveAccountId();
+            String maxId = null;
+            int page = 0;
+            
+            // 2. The Loop
+            while (page < 20) {
+                FetchResult result = fetchPageBlocking(realAccountId, maxId);
+                
+                if (result.isError) {
+                    if (result.canRetry) {
+                        result = retryWithBackoff(realAccountId, maxId, page);
+                    }
+                    if (result.isError) {
+                        throw new IOException("Failed after retries on page " + page);
+                    }
+                }
+                
+                cache.updateFollowing(myAccountID, result.ids);
+                hasData = true;
+                
+                if (page == 0) {
+                    currentState = State.READY;
+                    cacheReadyLatch.countDown();
+                    Log.d(TAG, "Fetched and cached " + result.ids.size() + " accounts (first page)");
+                } else {
+                    Log.v(TAG, "Fetched and cached " + result.ids.size() + " accounts (page " + page + ")");
+                }
+                
+                if (result.nextMaxId == null) break; // Done
+                maxId = result.nextMaxId;
+                page++;
+            }
+            
+            currentState = State.READY;
+            Log.i(TAG, "Network reach calculation completed successfully");
+            
+        } catch (Exception e) {
+            Log.e(TAG, "Reach calculation failed", e);
+            if (!hasData) {
+                currentState = State.ERROR; 
+            }
+            // If we have partial data, we stay in whatever state we were (likely READY if page > 0)
         }
     }
-    
-    private void fetchFollowing(String maxId, int pageCount, int retryAttempt, ErrorResponse lastError) {
-        if (pageCount > 20) { // Safety limit: ~1600 accounts
-            Log.w(TAG, "Reached page limit for fetching following");
-            markCacheReady(true); // Mark as ready (we have data from previous pages)
-            isPreloadingFirstDegree.set(false);
-            return;
-        }
-        
-        if (retryAttempt > 1) {
-            Log.d(TAG, "Fetching page " + pageCount + ", retry attempt " + retryAttempt + "/" + MAX_RETRY_ATTEMPTS);
-        }
-        
-        // Resolve actual Account ID from Session ID
-        String targetAccountId = myAccountID;
+
+    private String resolveAccountId() {
         try {
-            org.joinmastodon.android.api.session.AccountSession session = org.joinmastodon.android.api.session.AccountSessionManager.getInstance().getAccount(myAccountID);
+            AccountSession session = AccountSessionManager.getInstance().getAccount(myAccountID);
             if (session != null && session.self != null && session.self.id != null) {
-                targetAccountId = session.self.id;
-                Log.d(TAG, "Resolved session ID " + myAccountID + " to account ID " + targetAccountId);
-            } else {
-                Log.w(TAG, "Could not resolve session ID " + myAccountID + " to account ID, using as is");
+                Log.d(TAG, "Resolved session ID " + myAccountID + " to account ID " + session.self.id);
+                return session.self.id;
             }
         } catch (Exception e) {
-            Log.w(TAG, "Error resolving account ID for session " + myAccountID + ": " + e.getMessage());
+            Log.w(TAG, "Error resolving account ID", e);
         }
-        
-        Log.d(TAG, "Requesting following for accountID: " + targetAccountId + " (maxId: " + maxId + ")");
-        
-        // Use the resolved targetAccountId for the API call, but keep using myAccountID (session ID) for executing the request context
-        final String finalTargetAccountId = targetAccountId;
-        
-        new GetAccountFollowing(finalTargetAccountId, maxId, 80).setCallback(new Callback<HeaderPaginationList<Account>>() {
-            @Override
-            public void onSuccess(HeaderPaginationList<Account> result) {
-                try {
-                    if (result == null || result.isEmpty()) {
-                        // No more results, cache is complete
-                        boolean hadData = pageCount > 0; // If we fetched at least one page, we have data
-                        markCacheReady(hadData); 
-                        isPreloadingFirstDegree.set(false);
-                        return;
-                    }
-                    
-                    List<String> ids = new ArrayList<>();
-                    for (Account a : result) {
-                        if (a == null || a.id == null) continue;
-                        ids.add(a.id);
-                    }
-                    // Update DB
-                    cache.updateFollowing(myAccountID, ids);
-                    if (pageCount == 0) {
-                        Log.d(TAG, "Fetched and cached " + ids.size() + " accounts (first page)");
-                    } else {
-                        Log.v(TAG, "Fetched and cached " + ids.size() + " accounts (page " + pageCount + ")");
-                    }
-                    
-                    // Mark cache as ready and having data after first page 
-                    if (pageCount == 0) {
-                        markCacheReady(true);
-                    }
-                    
-                    // Fetch next page
-                    String nextMaxId = result.getNextPageMaxID();
-                    if (nextMaxId != null) {
-                        fetchFollowing(nextMaxId, pageCount + 1, 1, null);
-                    } else {
-                        isPreloadingFirstDegree.set(false);
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "Unexpected error in fetchFollowing success handler", e);
-                    isPreloadingFirstDegree.set(false);
-                }
-            }
-
-            @Override
-            public void onError(ErrorResponse error) {
-                handleError(error, maxId, pageCount, retryAttempt);
-            }
-        }).exec(myAccountID);
+        Log.w(TAG, "Could not resolve session ID " + myAccountID + " to account ID, using as is");
+        return myAccountID;
     }
 
-    private void handleError(ErrorResponse error, String maxId, int pageCount, int currentAttempt) {
-        ErrorType errorType = classifyError(error);
-        logErrorDetails(error, errorType, currentAttempt);
-
-        if (errorType == ErrorType.RETRYABLE && currentAttempt < MAX_RETRY_ATTEMPTS) {
-            long delay = (long) (INITIAL_RETRY_DELAY_MS * Math.pow(BACKOFF_MULTIPLIER, currentAttempt - 1));
+    private FetchResult fetchPageBlocking(String accountId, String maxId) {
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicReference<FetchResult> ref = new AtomicReference<>();
+        
+        new GetAccountFollowing(accountId, maxId, 80)
+            .setCallback(new Callback<>() {
+                @Override
+                public void onSuccess(HeaderPaginationList<Account> r) {
+                    ref.set(FetchResult.success(r));
+                    latch.countDown();
+                }
+                @Override
+                public void onError(ErrorResponse e) {
+                    ref.set(FetchResult.error(e));
+                    latch.countDown();
+                }
+            }).exec(myAccountID);
+        
+        try {
+            if (!latch.await(15, TimeUnit.SECONDS)) {
+                return FetchResult.timeout();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return FetchResult.interrupted();
+        }
+        
+        return ref.get();
+    }
+    
+    private FetchResult retryWithBackoff(String accountId, String maxId, int page) {
+        for (int attempt = 1; attempt <= MAX_RETRY_ATTEMPTS; attempt++) {
+            long delay = (long) (INITIAL_RETRY_DELAY_MS * Math.pow(BACKOFF_MULTIPLIER, attempt - 1));
             delay = Math.min(delay, MAX_RETRY_DELAY_MS);
             
-            Log.i(TAG, String.format("Retrying fetch following in %dms (attempt %d/%d)", 
-                delay, currentAttempt + 1, MAX_RETRY_ATTEMPTS));
+            Log.i(TAG, String.format("Retrying fetch following page %d in %dms (attempt %d/%d)", 
+                page, delay, attempt, MAX_RETRY_ATTEMPTS));
                 
-            retryHandler.postDelayed(() -> 
-                fetchFollowing(maxId, pageCount, currentAttempt + 1, error), delay);
-        } else {
-            Log.e(TAG, "Giving up on fetch following after " + currentAttempt + " attempts. Error type: " + errorType);
-            
-            // If we already have some data (pageCount > 0), we are partially successful
-            // If we have no data (pageCount == 0), we failed completely
-            boolean partialSuccess = pageCount > 0;
-            
-            markCacheReady(partialSuccess);
-            isPreloadingFirstDegree.set(false);
-        }
-    }
-
-    private ErrorType classifyError(ErrorResponse error) {
-        if (error instanceof MastodonErrorResponse) {
-            int status = ((MastodonErrorResponse) error).httpStatus;
-            if (status >= 500 && status < 600) return ErrorType.RETRYABLE; // Server errors
-            if (status == 429) return ErrorType.RETRYABLE; // Rate limit
-            if (status == 401 || status == 403 || status == 404) return ErrorType.NON_RETRYABLE; // Auth/Client errors
-            // 400 and others
-        }
-        
-        // Check underlying exception
-        Throwable cause = null;
-        if (error instanceof MastodonErrorResponse) {
-            cause = ((MastodonErrorResponse) error).underlyingException;
-        }
-        
-        if (cause instanceof IOException || cause instanceof SocketTimeoutException) {
-            return ErrorType.RETRYABLE; // Network errors
-        }
-        
-        return ErrorType.UNKNOWN;
-    }
-
-    private void logErrorDetails(ErrorResponse error, ErrorType type, int attempt) {
-        String message = "Fetch following error (attempt " + attempt + "): ";
-        if (error instanceof MastodonErrorResponse) {
-            MastodonErrorResponse mer = (MastodonErrorResponse) error;
-            message += String.format("HTTP %d - %s", mer.httpStatus, mer.error);
-            if (mer.underlyingException != null) {
-                message += "\nCause: " + mer.underlyingException.getMessage();
+            try {
+                Thread.sleep(delay);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return FetchResult.interrupted();
             }
-        } else {
-            message += error.toString();
+            
+            FetchResult result = fetchPageBlocking(accountId, maxId);
+            if (!result.isError) return result;
+            if (!result.canRetry) return result; // Fatal error
         }
-        message += " [Type: " + type + "]";
-        
-        if (type == ErrorType.RETRYABLE) {
-            Log.w(TAG, message);
-        } else {
-            Log.e(TAG, message);
-        }
+        return new FetchResult(null, true); // Failed after retries
     }
 }

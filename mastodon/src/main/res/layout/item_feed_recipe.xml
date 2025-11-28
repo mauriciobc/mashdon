@@ -1,75 +1,122 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
-    android:padding="2dp"
-    android:background="@drawable/bg_filled_card"
-    android:clickable="false"
-    android:focusable="false">
+    android:layout_marginHorizontal="12dp"
+    android:layout_marginVertical="6dp"
+    app:cardBackgroundColor="?colorM3Surface"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="0dp"
+    app:strokeWidth="1dp"
+    app:strokeColor="?colorM3Outline">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp"
-        android:clickable="false"
-        android:focusable="false">
+        android:padding="16dp">
 
-        <TextView
-            android:id="@+id/recipe_name"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:textAppearance="@style/m3_title_medium"
-            android:textStyle="bold"/>
-
-        <TextView
-            android:id="@+id/recipe_desc"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:textAppearance="@style/m3_body_medium"/>
-
+        <!-- Header with Icon -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
             android:orientation="horizontal"
-            android:gravity="end"
-            android:clickable="false"
-            android:focusable="false">
+            android:gravity="center_vertical"
+            android:layout_marginBottom="20dp">
 
-            <Button
+            <ImageView
+                android:id="@+id/recipe_icon"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:src="@drawable/ic_fluent_food_pizza_24_regular"
+                app:tint="?colorM3Primary"
+                android:padding="8dp"
+                android:background="@drawable/bg_icon_circle_tonal"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginStart="16dp">
+
+                <TextView
+                    android:id="@+id/recipe_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/m3_title_large"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginBottom="2dp"/>
+
+                <TextView
+                    android:id="@+id/recipe_desc"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textAppearance="@style/m3_body_medium"
+                    android:textColor="?colorM3OnSurfaceVariant"/>
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Management Actions (Delete / Edit) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:layout_marginBottom="12dp">
+
+             <Button
                 android:id="@+id/btn_delete"
+                style="@style/Widget.Mastodon.M3.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:textColor="?colorM3Error"
                 android:text="@string/delete"
-                style="@style/Widget.Mastodon.M3.Button.Text"/>
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"/>
 
-            <Button
-                android:id="@+id/btn_add_to_timelines"
-                android:layout_width="wrap_content"
+             <Space
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:text="Add to Timelines"
-                style="@style/Widget.Mastodon.M3.Button.Text"/>
+                android:layout_weight="1"/>
 
-            <Button
+             <Button
                 android:id="@+id/btn_edit"
+                style="@style/Widget.Mastodon.M3.Button.Text"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Edit"
-                style="@style/Widget.Mastodon.M3.Button.Text"/>
+                android:text="@string/feed_chef_edit_recipe"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"/>
 
-            <Button
+        </LinearLayout>
+
+        <!-- Primary Actions (Open / Add to timelines) -->
+        <LinearLayout
+             android:layout_width="match_parent"
+             android:layout_height="wrap_content"
+             android:orientation="horizontal">
+
+             <Button
                 android:id="@+id/btn_open"
-                android:layout_width="wrap_content"
+                style="@style/Widget.Mastodon.M3.Button.Tonal"
+                android:layout_width="0dp"
+                android:layout_weight="1"
                 android:layout_height="wrap_content"
-                android:text="Open"
-                style="@style/Widget.Mastodon.M3.Button.Text"/>
+                android:layout_marginEnd="8dp"
+                android:text="@string/feed_chef_open_recipe"/>
+
+             <Button
+                android:id="@+id/btn_add_to_timelines"
+                style="@style/Widget.Mastodon.M3.Button.Filled"
+                android:layout_width="0dp"
+                android:layout_weight="1.5"
+                android:layout_height="wrap_content"
+                android:text="@string/feed_chef_add_to_timelines"/>
+
         </LinearLayout>
 
     </LinearLayout>
 
-</FrameLayout>
-
+</com.google.android.material.card.MaterialCardView>

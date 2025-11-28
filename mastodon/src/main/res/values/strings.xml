@@ -26,6 +26,7 @@
 	<string name="discard_draft">Discard draft?</string>
 	<string name="discard">Discard</string>
 	<string name="cancel">Cancel</string>
+	<string name="none">None</string>
 
 	<plurals name="followers">
 		<item quantity="one">follower</item>
@@ -721,7 +722,7 @@
 	<string name="discoverability">Discoverability</string>
 	<string name="discoverability_help">When you opt into discoverability on Mastodon, your posts may appear in search results and trending.\n\nYour profile may be suggested to people with similar interests to you.\n\nOpting out does not hide your profile if someone searches for you by name.</string>
 	<string name="app_version_copied">Version number copied to clipboard</string>
-	<string name="onboarding_recommendations_intro">You curate your own home feed. The more people you follow, the more active and interesting it will be.</string>
+	<string name="onboarding_recommendations_intro">You curate your own home feed.The more people you follow, the more active and interesting it will be.</string>
 	<string name="onboarding_recommendations_title">Personalize your home feed</string>
 	<string name="article_by_author">By %s</string>
 	<string name="info">Info</string>
@@ -820,7 +821,7 @@
 	<string name="feed_chef_sentiment_boost_value">+%.0f%%</string>
 	<string name="feed_chef_trending_topics">Trending Topics</string>
 	<string name="feed_chef_trending_topics_hint">Prioritize emerging topics</string>
-	<string name="feed_chef_trending_time_window">Time Window</string>
+	<string name="feed_chef_trending_info">Uses exponential decay (12h half-life) to detect trending topics. Combines local timeline analysis with global server trends.</string>
 	<string name="feed_chef_trending_growth_threshold">Growth Threshold</string>
 	<string name="feed_chef_sentiment_boost_value_label">Boost Amount</string>
     <string name="recipe_name">Recipe Name</string>
@@ -852,4 +853,29 @@
     <string name="recipe_import_message">Import \'%1$s\' by %2$s?</string>
     <string name="recipe_import_button">Import</string>
     <string name="recipe_imported">Recipe Imported!</string>
+    <string name="feed_chef_pantry_title">The Pantry (Ingredients)</string>
+    <string name="feed_chef_pantry_want_to_see">I want to see posts from</string>
+    <string name="feed_chef_pantry_containing_hashtags">containing these hashtags:</string>
+    <string name="feed_chef_pantry_exclude_hashtags">but exclude posts with these hashtags:</string>
+    <string name="feed_chef_pantry_scope_hint">Scope</string>
+    <string name="feed_chef_pantry_hashtags_include_hint">#science, #space...</string>
+    <string name="feed_chef_pantry_hashtags_exclude_hint">#drama, #politics...</string>
+    <string name="feed_chef_pantry_status_idle">Status: Idle</string>
+    <string name="feed_chef_kitchen_sort_chronological">Chronological</string>
+    <string name="feed_chef_kitchen_sort_algorithmic">Algorithmic</string>
+    <string name="feed_chef_kitchen_heat_title">Heat (Engagement Threshold)</string>
+    <string name="feed_chef_kitchen_freshness">Freshness (Decay over 6h)</string>
+    <string name="feed_chef_kitchen_heat_content_desc">Engagement threshold heat level</string>
+    <string name="feed_chef_share_text">Check out my Feed Chef recipe: %s\n\n%s</string>
+    <string name="feed_chef_share_subject">Feed Chef Recipe: %s</string>
+    <string name="feed_chef_add_to_timelines">Add to Timelines</string>
+    <string name="feed_chef_edit_recipe">Edit</string>
+    <string name="feed_chef_open_recipe">Open</string>
+    <string name="feed_chef_tab_pantry">Pantry</string>
+    <string name="feed_chef_tab_diet">Diet</string>
+    <string name="feed_chef_tab_kitchen">Kitchen</string>
+    <string name="feed_chef_network_reach_status_prefix">Status: </string>
+    <string name="feed_chef_network_reach_status_loading">Loading...</string>
+    <string name="feed_chef_network_reach_status_error">Error (No data)</string>
+    <string name="feed_chef_network_reach_status_ready">Ready (%d accounts)</string>
 </resources>

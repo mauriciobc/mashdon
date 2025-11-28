@@ -1,0 +1,45 @@
+{
+  "diet": {
+    "hard_filters": {
+      "min_content_length": 0,
+      "must_have_alt_text": false,
+      "must_have_media": false,
+      "no_sensitive_media": true,
+      "positive_only": true
+    },
+    "keyword_blocklist": []
+  },
+  "id": "8e1abd8c-0d5a-4ee0-ba3b-7d5b2c392efe",
+  "kitchen": {
+    "base_sort": "score",
+    "modifiers": [
+      {
+        "percentile_threshold": 49,
+        "type": "heat"
+      },
+      {
+        "decay_minutes": 360,
+        "type": "freshness"
+      },
+      {
+        "sentiment_boost": 0.2,
+        "type": "sentiment_boost"
+      }
+    ]
+  },
+  "meta": {
+    "name": "Test recipe",
+    "version": 0
+  },
+  "pantry": {
+    "fetch_strategy": "mix",
+    "hashtags_exclude": [],
+    "hashtags_include": [],
+    "network_reach": {
+      "enabled": false,
+      "include_self": true,
+      "include_unknown": false
+    },
+    "scope": "home"
+  }
+}

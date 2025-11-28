@@ -18,10 +18,12 @@ import me.grishka.appkit.api.ErrorResponse;
 
 public class LocalPostRepository {
     private static final String TAG = "LocalPostRepository";
+    private static final int PAGE_SIZE = 100; // Be reasonable with memory
+    private static final int MAX_PAGES = 10;  // Safety break to prevent infinite loops
 
     /**
      * Fetches all cached posts from the last week asynchronously.
-     * 
+     *
      * @param accountId The account ID to fetch posts for
      * @param callback Callback to receive the result or error
      */
@@ -32,69 +34,99 @@ public class LocalPostRepository {
     }
 
     /**
-     * Fetches cached posts from the last N hours asynchronously.
-     * 
-     * @param accountId The account ID to fetch posts for
-     * @param hours Number of hours to look back
-     * @param callback Callback to receive the result or error
+     * Fetches cached posts from the last N hours, handling pagination automatically.
      */
     public void getRecentPosts(String accountId, int hours, Callback<List<Status>> callback) {
-        if (callback == null) {
-            Log.e(TAG, "Callback cannot be null");
+        if (callback == null) return;
+
+        // 1. Resolve Dependencies (Ideally, inject these)
+        AccountSessionManager sessionManager = AccountSessionManager.getInstance();
+        if (sessionManager == null) {
+            callback.onError(new MastodonErrorResponse("SessionManager unavailable", 0, null));
             return;
         }
 
-        try {
-            AccountSessionManager sessionManager = AccountSessionManager.getInstance();
-            if (sessionManager == null) {
-                callback.onError(new MastodonErrorResponse("AccountSessionManager not available", 0, null));
-                return;
-            }
-
-            var account = sessionManager.getAccount(accountId);
-            if (account == null) {
-                callback.onError(new MastodonErrorResponse("Account not found: " + accountId, 0, null));
-                return;
-            }
-
-            CacheController cache = account.getCacheController();
-            if (cache == null) {
-                callback.onError(new MastodonErrorResponse("CacheController not available for account: " + accountId, 0, null));
-                return;
-            }
-
-            final Instant cutoff = Instant.now().minus(hours, ChronoUnit.HOURS);
-            
-            // We want to load from cache only, not network
-            // forceReload = false
-            // We request a decent amount, e.g. 300 posts
-            cache.getHomeTimeline(null, 300, false, new Callback<CacheablePaginatedResponse<List<Status>>>() {
-                @Override
-                public void onSuccess(CacheablePaginatedResponse<List<Status>> response) {
-                    List<Status> result = new ArrayList<>();
-                    
-                    if (response != null && response.items != null) {
-                        for (Status status : response.items) {
-                            // Filter by time (hours) and ensure createdAt is not null
-                            if (status != null && status.createdAt != null && status.createdAt.isAfter(cutoff)) {
-                                result.add(status);
-                            }
-                        }
-                    }
-                    
-                    callback.onSuccess(result);
-                }
-
-                @Override
-                public void onError(ErrorResponse error) {
-                    Log.e(TAG, "Error fetching cached posts: " + error);
-                    callback.onError(error);
-                }
-            });
-        } catch (Exception e) {
-            Log.e(TAG, "Exception while fetching cached posts", e);
-            callback.onError(new MastodonErrorResponse("Unexpected error: " + e.getMessage(), 0, e));
+        var account = sessionManager.getAccount(accountId);
+        if (account == null) {
+            callback.onError(new MastodonErrorResponse("Account not found", 0, null));
+            return;
         }
+
+        CacheController cache = account.getCacheController();
+        if (cache == null) {
+            callback.onError(new MastodonErrorResponse("Cache unavailable", 0, null));
+            return;
+        }
+
+        // 2. Define Time Window
+        final Instant cutoff = Instant.now().minus(hours, ChronoUnit.HOURS);
+        
+        // 3. Start Recursive Fetch
+        List<Status> accumulator = new ArrayList<>();
+        fetchRecursive(cache, null, cutoff, accumulator, 0, callback);
+    }
+
+    private void fetchRecursive(CacheController cache, 
+                                String maxId, 
+                                Instant cutoff, 
+                                List<Status> accumulator, 
+                                int pageCount, 
+                                Callback<List<Status>> finalCallback) {
+        
+        // Safety Break: Don't scan forever
+        if (pageCount >= MAX_PAGES) {
+            Log.w(TAG, "Hit max page limit (" + MAX_PAGES + ") while fetching history. Returning partial results.");
+            finalCallback.onSuccess(accumulator);
+            return;
+        }
+
+        cache.getHomeTimeline(maxId, PAGE_SIZE, false, new Callback<>() {
+            @Override
+            public void onSuccess(CacheablePaginatedResponse<List<Status>> response) {
+                if (response == null || response.items == null || response.items.isEmpty()) {
+                    // End of cache
+                    finalCallback.onSuccess(accumulator);
+                    return;
+                }
+
+                boolean hitCutoff = false;
+                String nextMaxId = null;
+
+                for (Status status : response.items) {
+                    if (status.createdAt == null) continue;
+
+                    if (status.createdAt.isAfter(cutoff)) {
+                        accumulator.add(status);
+                        nextMaxId = status.id; // Keep tracking the ID for pagination
+                    } else {
+                        // We found a post older than the cutoff. We can stop.
+                        hitCutoff = true;
+                        // Don't break immediately if you want to be exhaustive about 
+                        // out-of-order posts, but for cache, breaking here is usually safe.
+                        break; 
+                    }
+                }
+
+                if (!hitCutoff && response.maxID != null && !response.maxID.equals(maxId)) {
+                    // We haven't hit the time limit, and there are more pages.
+                    // Recurse.
+                    fetchRecursive(cache, response.maxID, cutoff, accumulator, pageCount + 1, finalCallback);
+                } else {
+                    // We are done.
+                    finalCallback.onSuccess(accumulator);
+                }
+            }
+
+            @Override
+            public void onError(ErrorResponse error) {
+                Log.e(TAG, "Error fetching page " + pageCount + ": " + error);
+                // Fail gracefully: return what we have so far instead of crashing the feature
+                if (!accumulator.isEmpty()) {
+                    finalCallback.onSuccess(accumulator);
+                } else {
+                    finalCallback.onError(error);
+                }
+            }
+        });
     }
 }
-

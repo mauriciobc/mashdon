@@ -33,7 +33,7 @@ import me.grishka.appkit.api.ErrorResponse;
 import me.grishka.appkit.api.SimpleCallback;
 
 public class HomeTimelineFragment extends StatusListFragment {
-	private HomeTabFragment parent;
+	protected HomeTabFragment parent;
 	private String maxID;
 	private String lastSavedMarkerID;
 
@@ -121,7 +121,11 @@ public class HomeTimelineFragment extends StatusListFragment {
 		prependItems(Collections.singletonList(status), true);
 	}
 
-	private void loadNewPosts(){
+	protected void onNewDataAvailable(List<Status> newItems) {
+		prependItems(newItems, true);
+	}
+
+	protected void loadNewPosts(){
 		dataLoading=true;
 		// we only care about the data that was actually retrieved from the timeline api since
 		// user-created statuses are probably in the wrong position
@@ -155,7 +159,7 @@ public class HomeTimelineFragment extends StatusListFragment {
 						toAdd.removeIf(s->existingIds.contains(s.getID()));
 						AccountSessionManager.get(accountID).filterStatuses(toAdd, getFilterContext());
 						if(!toAdd.isEmpty()){
-							prependItems(toAdd, true);
+							onNewDataAvailable(toAdd);
 							if(parent != null && GlobalUserPreferences.showNewPostsButton) parent.showNewPostsButton();
 						}
 					}

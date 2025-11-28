@@ -1,24 +1,30 @@
 package org.joinmastodon.android.algorithm;
 
-import android.util.Log;
-
-import org.joinmastodon.android.api.ObjectValidationException;
 import org.joinmastodon.android.model.SearchResult;
 import org.joinmastodon.android.model.Status;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
+import java.util.regex.Pattern;
 
 public class SemanticSearchEngine {
+    private static final Pattern SPLIT_PATTERN = Pattern.compile("\\s+");
+    
     private final TFIDFCalculator tfidfCalc;
     private final QueryExpander queryExpander;
     private final TextProcessor textProcessor;
+
+    // --- THE INDEX ---
+    // Maps Post ID -> Pre-calculated Vector
+    // Updated to use SparseVector to match TFIDFCalculator changes
+    private final Map<String, TFIDFCalculator.SparseVector> vectorCache = new HashMap<>();
+    
+    private boolean isIndexed = false;
 
     public SemanticSearchEngine(QueryExpander queryExpander) {
         this.queryExpander = queryExpander;
@@ -26,92 +32,93 @@ public class SemanticSearchEngine {
         this.textProcessor = new TextProcessor();
     }
 
+    /**
+     * Call this when the feed loads or updates. 
+     * Moves the heavy O(N) lifting out of the search hot-path.
+     */
+    public synchronized void index(List<Status> corpus) {
+        vectorCache.clear();
+        if (corpus == null || corpus.isEmpty()) return;
+
+        // 1. Build Global IDF
+        tfidfCalc.buildIDFIndex(corpus);
+
+        // 2. Build Vectors
+        for (Status post : corpus) {
+            if (post.id == null) continue;
+            // Calculate once, store forever
+            vectorCache.put(post.id, tfidfCalc.calculateTFIDFVector(post));
+        }
+        isIndexed = true;
+    }
+
     public List<SearchResultWithScore> search(String query, List<Status> localPosts, int maxResults) {
+        if (!isIndexed) {
+            // Fallback or lazy index
+            index(localPosts);
+        }
+
         if (localPosts == null || localPosts.isEmpty() || query == null || query.isBlank()) {
             return new ArrayList<>();
         }
 
-        // 1. Normalize query using TextProcessor
         String normalizedQuery = textProcessor.normalizeText(query);
-        if (normalizedQuery.isBlank()) {
-            return new ArrayList<>();
-        }
+        if (normalizedQuery.isBlank()) return new ArrayList<>();
 
-        // 2. Prepare Corpus & TF-IDF
-        tfidfCalc.buildIDFIndex(localPosts);
-
-        // 3. Expand Query
+        // 1. Expand Query
         QueryExpander.ExpandedQuery expandedQuery = queryExpander.expand(query, localPosts);
         List<String> searchTerms = expandedQuery.getAllTerms();
         
-        // Extract exact terms from normalized query for boost matching
         Set<String> exactTerms = new HashSet<>();
-        String[] queryTokens = normalizedQuery.split("\\s+");
-        for (String token : queryTokens) {
-            if (token.length() > 2) { // Only meaningful tokens (same as TextProcessor logic)
-                exactTerms.add(token);
-            }
+        for (String token : SPLIT_PATTERN.split(normalizedQuery)) {
+            if (token.length() > 2) exactTerms.add(token);
         }
 
         List<SearchResultWithScore> scoredResults = new ArrayList<>();
 
-        // 4. Score each post
+        // 2. Score using Cache
         for (Status post : localPosts) {
+            if (post.id == null) continue;
+            
+            // Fast Lookup
+            TFIDFCalculator.SparseVector sparseVector = vectorCache.get(post.id);
+            if (sparseVector == null) continue; // Should not happen if indexed
+
+            Map<String, Double> vector = sparseVector.vector;
+
             double score = 0.0;
             List<String> matchedTerms = new ArrayList<>();
-            
-            // Calculate TF-IDF sum for all search terms
-            Map<String, Double> vector = tfidfCalc.calculateTFIDFVector(post);
-            
+
             for (String term : searchTerms) {
-                if (vector.containsKey(term)) {
-                    double tfidf = vector.get(term);
-                    
+                Double tfidf = vector.get(term);
+                if (tfidf != null) {
                     // Apply Boosts
                     if (exactTerms.contains(term)) {
-                        tfidf *= 2.0; // Exact match boost
+                        tfidf *= 2.0; 
                     } else if (expandedQuery.synonyms.contains(term)) {
-                        tfidf *= 0.8; // Synonym penalty/lower weight
+                        tfidf *= 0.8;
                     } else if (expandedQuery.relatedTerms.contains(term)) {
-                        tfidf *= 0.5; // Related term lower weight
+                        tfidf *= 0.5;
                     }
-
                     score += tfidf;
                     matchedTerms.add(term);
                 }
             }
-            
-            // Additional metadata boosts
-            // Check spoiler text for exact term matches (normalized)
-            if (post.spoilerText != null && !post.spoilerText.isEmpty()) {
-                String normalizedSpoiler = textProcessor.normalizeText(post.spoilerText);
-                for (String term : exactTerms) {
-                    if (normalizedSpoiler.contains(term)) {
-                        score *= 1.3; // Boost for matches in spoiler text
-                        break;
-                    }
-                }
-            }
-            
-            // Boost for exact query matches in post content (beyond TF-IDF)
-            // This helps prioritize posts that contain the exact query terms
-            Status contentPost = post.reblog != null ? post.reblog : post;
-            String postText = contentPost.getStrippedText();
-            if (postText != null && !postText.isEmpty()) {
-                String normalizedPostText = textProcessor.normalizeText(postText);
-                int exactMatches = 0;
-                for (String term : exactTerms) {
-                    if (normalizedPostText.contains(term)) {
-                        exactMatches++;
-                    }
-                }
-                // Boost proportional to number of exact term matches
-                if (exactMatches > 0) {
-                    score *= (1.0 + (exactMatches * 0.1)); // 10% boost per exact term match
-                }
-            }
 
+            // Quick metadata boosts (No object creation)
             if (score > 0) {
+                // Spoiler boost
+                if (post.spoilerText != null) {
+                    String normSpoiler = textProcessor.normalizeText(post.spoilerText);
+                    for (String term : exactTerms) {
+                        if (normSpoiler.contains(term)) {
+                            score *= 1.3;
+                            break;
+                        }
+                    }
+                }
+                
+                // Result Object Construction
                 SearchResultWithScore res = new SearchResultWithScore();
                 res.result = new SearchResult(post);
                 res.relevanceScore = score;
@@ -121,7 +128,7 @@ public class SemanticSearchEngine {
             }
         }
 
-        // 5. Sort by score descending
+        // 3. Sort
         Collections.sort(scoredResults, (r1, r2) -> Double.compare(r2.relevanceScore, r1.relevanceScore));
 
         if (maxResults > 0 && scoredResults.size() > maxResults) {
@@ -131,84 +138,75 @@ public class SemanticSearchEngine {
     }
 
     public List<SearchResultWithScore> mergeResults(List<SearchResultWithScore> local, List<SearchResult> api) {
-        if (local.isEmpty() && api.isEmpty()) {
-            return new ArrayList<>();
-        }
+        // Create a new list to avoid modifying 'local' in place
+        List<SearchResultWithScore> merged = new ArrayList<>();
         
-        // Normalize local scores to [0.5, 5.0] range to allow API results (1.0-3.5) to integrate naturally
-        // This ensures both result types compete on the same scale
+        // 1. Handle Local Results (Normalize without mutation)
+        double maxLocal = 1.0; 
+        double minLocal = 0.0;
+        
         if (!local.isEmpty()) {
-            double maxLocalScore = local.stream()
-                    .mapToDouble(r -> r.relevanceScore)
-                    .max()
-                    .orElse(1.0);
-            double minLocalScore = local.stream()
-                    .mapToDouble(r -> r.relevanceScore)
-                    .min()
-                    .orElse(0.0);
+            maxLocal = local.get(0).relevanceScore; // List is already sorted desc
+            minLocal = local.get(local.size() - 1).relevanceScore;
             
-            double scoreRange = maxLocalScore - minLocalScore;
-            if (scoreRange > 0) {
-                // Normalize to [0.5, 5.0] range
-                for (SearchResultWithScore localRes : local) {
-                    double normalized = 0.5 + ((localRes.relevanceScore - minLocalScore) / scoreRange) * 4.5;
-                    localRes.relevanceScore = normalized;
+            for (SearchResultWithScore item : local) {
+                // CLONE the object before modifying score to keep function pure
+                SearchResultWithScore clone = new SearchResultWithScore();
+                clone.result = item.result;
+                clone.matchedTerms = item.matchedTerms;
+                clone.isFromLocalCache = true;
+                
+                // Normalize to [1.0, 5.0]
+                if (maxLocal > minLocal) {
+                    clone.relevanceScore = 1.0 + ((item.relevanceScore - minLocal) / (maxLocal - minLocal)) * 4.0;
+                } else {
+                    clone.relevanceScore = 3.0;
                 }
-            } else {
-                // All scores are the same, set to middle of range
-                for (SearchResultWithScore localRes : local) {
-                    localRes.relevanceScore = 2.75;
-                }
+                merged.add(clone);
             }
         }
-        
-        List<SearchResultWithScore> merged = new ArrayList<>(local);
-        
-        // Use a Set to avoid duplicates based on ID for all result types
-        // SearchResult.getID() returns unique IDs: "acc_"+account.id, "tag_"+hashtag.name.hashCode(), or "post_"+status.id
-        Set<String> existingIds = local.stream()
-                .filter(r -> r != null && r.result != null && r.result.getID() != null)
-                .map(r -> r.result.getID())
-                .collect(Collectors.toSet());
+
+        // 2. Handle API Results
+        Set<String> existingIds = new HashSet<>();
+        for (SearchResultWithScore r : merged) {
+            if (r.result.getID() != null) existingIds.add(r.result.getID());
+        }
 
         for (SearchResult apiRes : api) {
-            // Ensure ID is generated (should already be done via constructor/postprocess)
             if (apiRes.getID() == null) {
-                // Fallback: generate ID if not already set
-                try {
-                    apiRes.postprocess();
-                } catch (ObjectValidationException e) {
-                    Log.e("SemanticSearchEngine", "Error post-processing API result", e);
-                    continue;
-                }
+                try { apiRes.postprocess(); } catch (Exception e) { continue; }
             }
-            
-            // Check for duplicates across all result types (STATUS, ACCOUNT, HASHTAG)
+
             if (!existingIds.contains(apiRes.getID())) {
                 SearchResultWithScore res = new SearchResultWithScore();
                 res.result = apiRes;
-                
-                // Assign scores adjusted to compete with normalized local results
-                // Scores are calibrated to the [0.5, 5.0] normalized range
-                if (apiRes.type == SearchResult.Type.STATUS) {
-                    res.relevanceScore = 2.5; // Medium-high in normalized scale
-                    res.matchedTerms = Collections.singletonList("API Match");
-                } else if (apiRes.type == SearchResult.Type.ACCOUNT) {
-                    res.relevanceScore = 3.5; // High - accounts are important for discovery
-                    res.matchedTerms = Collections.emptyList();
-                } else { // HASHTAG
-                    res.relevanceScore = 3.0; // Medium-high - hashtags help discovery
-                    res.matchedTerms = Collections.emptyList();
-                }
-                
                 res.isFromLocalCache = false;
+
+                // Rationalized Scores
+                switch (apiRes.type) {
+                    case ACCOUNT:
+                        // Accounts match exactly usually, high relevance
+                        res.relevanceScore = 4.5; 
+                        res.matchedTerms = Collections.singletonList("Account");
+                        break;
+                    case HASHTAG:
+                        // Exact hashtag match
+                        res.relevanceScore = 4.0;
+                        res.matchedTerms = Collections.singletonList("Hashtag");
+                        break;
+                    case STATUS:
+                    default:
+                        // API statuses are usually text search matches, give them standard weight
+                        res.relevanceScore = 3.0;
+                        res.matchedTerms = Collections.singletonList("Remote");
+                        break;
+                }
                 merged.add(res);
             }
         }
-        
-        // Re-sort with compatible scores - all results now on the same scale
+
+        // Final Sort
         Collections.sort(merged, (r1, r2) -> Double.compare(r2.relevanceScore, r1.relevanceScore));
-        
         return merged;
     }
 
@@ -219,4 +217,3 @@ public class SemanticSearchEngine {
         public boolean isFromLocalCache;
     }
 }
-

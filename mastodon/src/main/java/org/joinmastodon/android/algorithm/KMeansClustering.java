@@ -3,137 +3,195 @@ package org.joinmastodon.android.algorithm;
 import org.joinmastodon.android.model.Status;
 
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Random;
 
+/**
+ * Implements K-Medoids (PAM-like) clustering optimized for small datasets (N <
+ * 1000).
+ * Uses a pre-calculated similarity matrix to avoid repeated expensive string
+ * comparisons.
+ */
 public class KMeansClustering {
-    private static final int MAX_ITERATIONS = 50;
+    private static final int MAX_ITERATIONS = 20; // 50 is overkill for a feed
+    private final Random random;
+
+    public KMeansClustering() {
+        this(new Random());
+    }
+
+    public KMeansClustering(Random random) {
+        this.random = random;
+    }
 
     public List<PostCluster> cluster(List<Status> posts, int k, PostSimilarityCalculator similarityCalc) {
-        if (posts == null || posts.isEmpty()) return new ArrayList<>();
-        
-        // Validate k
-        int numPosts = posts.size();
-        if (k <= 0) k = Math.min(10, Math.max(1, numPosts / 5));
-        if (k > numPosts) k = numPosts;
+        if (posts == null || posts.isEmpty())
+            return new ArrayList<>();
 
-        // Initialize medoids (random for simplicity)
-        List<Status> medoids = initializeMedoids(posts, k);
-        List<Status> oldMedoids;
-        Map<Integer, List<Status>> clusters = new HashMap<>();
-        
+        int n = posts.size();
+
+        // 1. Sanitize K
+        if (k <= 0)
+            k = Math.min(10, Math.max(1, n / 5));
+        if (k > n)
+            k = n;
+
+        // 2. Pre-calculate Similarity Matrix (The Performance Saver)
+        // Memory: 500 items * 500 items * 4 bytes = ~1MB. acceptable.
+        float[][] matrix = new float[n][n];
+
+        // Parallelize matrix filling to speed up O(N^2) operations
+        // PostSimilarityCalculator and dependencies are thread-safe for read-only
+        // operations
+        java.util.stream.IntStream.range(0, n).parallel().forEach(i -> {
+            for (int j = i; j < n; j++) {
+                if (i == j) {
+                    matrix[i][j] = 1.0f;
+                } else {
+                    // Calculate once, store forever
+                    float sim = (float) similarityCalc.calculateSimilarity(posts.get(i), posts.get(j));
+                    matrix[i][j] = sim;
+                    matrix[j][i] = sim; // Symmetric
+                }
+            }
+        });
+
+        // 3. Initialize Medoids (Indices only)
+        int[] medoidIndices = pickRandomIndices(n, k);
+        int[] assignments = new int[n]; // Post Index -> Cluster Index
+
         boolean converged = false;
         int iterations = 0;
-        
-        while (!converged && iterations < MAX_ITERATIONS) {
-            // Clear clusters
-            clusters.clear();
-            for (int i = 0; i < k; i++) {
-                clusters.put(i, new ArrayList<>());
-            }
 
-            // Assign posts to nearest medoid
-            for (Status post : posts) {
+        while (!converged && iterations < MAX_ITERATIONS) {
+            boolean changed = false;
+
+            // --- ASSIGNMENT STEP ---
+            // Assign every point to the closest medoid
+            for (int i = 0; i < n; i++) {
                 int bestCluster = -1;
-                double maxSim = -1.0;
-                
-                for (int i = 0; i < medoids.size(); i++) {
-                    double sim = similarityCalc.calculateSimilarity(post, medoids.get(i));
+                float maxSim = -1.0f;
+
+                for (int clusterIdx = 0; clusterIdx < k; clusterIdx++) {
+                    int medoidIdx = medoidIndices[clusterIdx];
+                    float sim = matrix[i][medoidIdx];
                     if (sim > maxSim) {
                         maxSim = sim;
-                        bestCluster = i;
+                        bestCluster = clusterIdx;
                     }
                 }
-                
-                if (bestCluster != -1) {
-                    clusters.get(bestCluster).add(post);
+
+                if (assignments[i] != bestCluster) {
+                    assignments[i] = bestCluster;
+                    changed = true;
                 }
             }
 
-            // Update medoids
-            oldMedoids = new ArrayList<>(medoids);
-            medoids = updateMedoids(clusters, medoids, similarityCalc);
-            
-            // Check convergence (if medoids didn't change)
-            converged = checkConvergence(oldMedoids, medoids);
+            if (!changed) {
+                converged = true;
+                break;
+            }
+
+            // --- UPDATE STEP ---
+            // Find the new best medoid for each cluster
+            // The medoid is the point that maximizes the sum of similarities to all other
+            // points in the cluster
+
+            int[] newMedoidIndices = new int[k];
+
+            for (int c = 0; c < k; c++) {
+                // Find the best candidate for this cluster
+                int bestCandidate = medoidIndices[c];
+                double maxTotalSim = -1.0;
+
+                // Identify members of this cluster and find the one with highest total
+                // similarity to others
+                for (int candidate = 0; candidate < n; candidate++) {
+                    if (assignments[candidate] != c)
+                        continue;
+
+                    double currentTotalSim = 0;
+                    for (int peer = 0; peer < n; peer++) {
+                        if (assignments[peer] == c) {
+                            currentTotalSim += matrix[candidate][peer];
+                        }
+                    }
+
+                    if (currentTotalSim > maxTotalSim) {
+                        maxTotalSim = currentTotalSim;
+                        bestCandidate = candidate;
+                    }
+                }
+                newMedoidIndices[c] = bestCandidate;
+            }
+
+            // Check if medoids actually moved
+            if (Arrays.equals(medoidIndices, newMedoidIndices)) {
+                converged = true;
+            }
+            medoidIndices = newMedoidIndices;
             iterations++;
         }
 
-        // Create result objects
-        List<PostCluster> result = new ArrayList<>();
+        // 4. Construct Result
+        return buildResult(posts, assignments, medoidIndices, k, matrix);
+    }
+
+    private int[] pickRandomIndices(int n, int k) {
+        int[] indices = new int[k];
+        boolean[] used = new boolean[n];
+        int count = 0;
+        while (count < k) {
+            int r = random.nextInt(n);
+            if (!used[r]) {
+                used[r] = true;
+                indices[count++] = r;
+            }
+        }
+        return indices;
+    }
+
+    private List<PostCluster> buildResult(List<Status> posts, int[] assignments, int[] medoidIndices, int k,
+            float[][] matrix) {
+        List<PostCluster> result = new ArrayList<>(k);
+
+        // Prepare lists
+        List<List<Status>> clusterLists = new ArrayList<>(k);
+        for (int i = 0; i < k; i++)
+            clusterLists.add(new ArrayList<>());
+
+        // Fill lists
+        for (int i = 0; i < posts.size(); i++) {
+            int clusterIdx = assignments[i];
+            if (clusterIdx >= 0 && clusterIdx < k) {
+                clusterLists.get(clusterIdx).add(posts.get(i));
+            }
+        }
+
+        // Create objects
         for (int i = 0; i < k; i++) {
-            List<Status> clusterPosts = clusters.get(i);
-            if (clusterPosts != null && !clusterPosts.isEmpty()) {
-                Status medoid = medoids.get(i);
-                double cohesion = calculateClusterCohesion(clusterPosts, medoid, similarityCalc);
-                result.add(new PostCluster(i, clusterPosts, medoid, cohesion));
+            List<Status> members = clusterLists.get(i);
+            if (!members.isEmpty()) {
+                Status medoid = posts.get(medoidIndices[i]);
+
+                // Calculate cohesion using matrix
+                double sumSim = 0;
+                int medoidIdx = medoidIndices[i];
+                int clusterSize = members.size();
+
+                // Iterate through assignments to find members and sum similarity to medoid
+                for (int p = 0; p < assignments.length; p++) {
+                    if (assignments[p] == i) {
+                        sumSim += matrix[p][medoidIdx];
+                    }
+                }
+
+                double cohesion = clusterSize > 0 ? sumSim / clusterSize : 0.0;
+
+                result.add(new PostCluster(i, members, medoid, cohesion));
             }
         }
         return result;
     }
-
-    private List<Status> initializeMedoids(List<Status> posts, int k) {
-        List<Status> medoids = new ArrayList<>();
-        List<Status> copy = new ArrayList<>(posts);
-        Collections.shuffle(copy, new Random());
-        for (int i = 0; i < k && i < copy.size(); i++) {
-            medoids.add(copy.get(i));
-        }
-        return medoids;
-    }
-
-    private List<Status> updateMedoids(Map<Integer, List<Status>> clusters, List<Status> currentMedoids, PostSimilarityCalculator calc) {
-        List<Status> newMedoids = new ArrayList<>();
-        for (int i = 0; i < currentMedoids.size(); i++) {
-            List<Status> clusterPosts = clusters.get(i);
-            if (clusterPosts == null || clusterPosts.isEmpty()) {
-                newMedoids.add(currentMedoids.get(i)); // Keep old if empty
-                continue;
-            }
-            
-            // Find post with max sum of similarities to all others in cluster (Medoid)
-            Status bestMedoid = currentMedoids.get(i);
-            double maxTotalSim = -1.0;
-            
-            // Optimization: if cluster is small, O(N^2) is fine. If large, maybe sample?
-            // For feed (Usually < 200 items), N^2 within cluster is fine.
-            
-            for (Status candidate : clusterPosts) {
-                double totalSim = 0;
-                for (Status peer : clusterPosts) {
-                    totalSim += calc.calculateSimilarity(candidate, peer);
-                }
-                
-                if (totalSim > maxTotalSim) {
-                    maxTotalSim = totalSim;
-                    bestMedoid = candidate;
-                }
-            }
-            newMedoids.add(bestMedoid);
-        }
-        return newMedoids;
-    }
-
-    private boolean checkConvergence(List<Status> oldMedoids, List<Status> newMedoids) {
-        if (oldMedoids.size() != newMedoids.size()) return false;
-        for (int i = 0; i < oldMedoids.size(); i++) {
-            if (!oldMedoids.get(i).id.equals(newMedoids.get(i).id)) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    private double calculateClusterCohesion(List<Status> cluster, Status medoid, PostSimilarityCalculator calc) {
-        if (cluster.isEmpty()) return 0.0;
-        double totalSim = 0;
-        for (Status s : cluster) {
-            totalSim += calc.calculateSimilarity(s, medoid);
-        }
-        return totalSim / cluster.size();
-    }
 }
-

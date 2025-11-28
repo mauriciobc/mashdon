@@ -31,24 +31,27 @@ android {
 
 	signingConfigs {
 		nightly{
-			storeFile = file("keystore/nightly_keystore.jks")
-			storePassword System.getenv("SIGNING_STORE_PASSWORD")
-			if (storePassword == null) {
-				Properties properties = new Properties()
-				properties.load(project.rootProject.file('local.properties').newDataInputStream())
-				storePassword = properties.getProperty('SIGNING_STORE_PASSWORD')
-			}
-			keyAlias System.getenv("SIGNING_KEY_ALIAS")
-			if (keyAlias == null) {
-				Properties properties = new Properties()
-				properties.load(project.rootProject.file('local.properties').newDataInputStream())
-				keyAlias = properties.getProperty('SIGNING_KEY_ALIAS')
-			}
-			keyPassword System.getenv("SIGNING_KEY_PASSWORD")
-			if (keyPassword == null) {
-				Properties properties = new Properties()
-				properties.load(project.rootProject.file('local.properties').newDataInputStream())
-				keyPassword = properties.getProperty('SIGNING_KEY_PASSWORD')
+			def keystoreFile = file("keystore/nightly_keystore.jks")
+			if (keystoreFile.exists()) {
+				storeFile = keystoreFile
+				storePassword System.getenv("SIGNING_STORE_PASSWORD")
+				if (storePassword == null) {
+					Properties properties = new Properties()
+					properties.load(project.rootProject.file('local.properties').newDataInputStream())
+					storePassword = properties.getProperty('SIGNING_STORE_PASSWORD')
+				}
+				keyAlias System.getenv("SIGNING_KEY_ALIAS")
+				if (keyAlias == null) {
+					Properties properties = new Properties()
+					properties.load(project.rootProject.file('local.properties').newDataInputStream())
+					keyAlias = properties.getProperty('SIGNING_KEY_ALIAS')
+				}
+				keyPassword System.getenv("SIGNING_KEY_PASSWORD")
+				if (keyPassword == null) {
+					Properties properties = new Properties()
+					properties.load(project.rootProject.file('local.properties').newDataInputStream())
+					keyPassword = properties.getProperty('SIGNING_KEY_PASSWORD')
+				}
 			}
 		}
 
@@ -100,7 +103,10 @@ android {
 			}
 			applicationIdSuffix '.nightly'
 
-			signingConfig signingConfigs.nightly
+			def keystoreFile = file("keystore/nightly_keystore.jks")
+			if (keystoreFile.exists()) {
+				signingConfig signingConfigs.nightly
+			}
 			manifestPlaceholders = [oAuthScheme:"moshidon-android-nightly-auth"]
 		}
 		playRelease{

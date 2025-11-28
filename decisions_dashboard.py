@@ -32,16 +32,30 @@ def show_header():
         return
         
     meta = analyzer.session_data
+    recipe_id = meta.get('recipe_id', 'unknown')
+    
+    # Carregar e formatar receita
+    recipe = analyzer.load_recipe(recipe_id)
+    recipe_display = analyzer.format_recipe_human_readable(recipe)
+    
+    # Truncar receita se muito longa
+    max_width = 80
+    if len(recipe_display) > max_width:
+        recipe_display = recipe_display[:max_width-3] + "..."
+    
     grid = Table.grid(expand=True)
     grid.add_column(justify="left")
     grid.add_column(justify="right")
     
+    session_id = meta.get('session_id', 'unknown')
+    session_id_short = session_id[:8] + "..." if len(session_id) > 8 else session_id
+    
     grid.add_row(
-        f"[bold cyan]Session ID:[/bold cyan] {meta.get('session_id')}",
-        f"[bold yellow]Time:[/bold yellow] {meta.get('timestamp')}"
+        f"[bold cyan]Session ID:[/bold cyan] {session_id_short}",
+        f"[bold yellow]Time:[/bold yellow] {meta.get('timestamp', 'unknown')}"
     )
     grid.add_row(
-        f"[bold green]Recipe ID:[/bold green] {meta.get('recipe_id')}",
+        f"[bold green]Recipe:[/bold green] {recipe_display}",
         ""
     )
     
@@ -53,6 +67,36 @@ def show_funnel():
         console.print("[red]No data available[/red]")
         return
 
+    # Verificar se não há dados e mostrar diagnóstico
+    diagnosis = stats.get('diagnosis')
+    if stats['fetched'] == 0:
+        # Mostrar diagnóstico apenas uma vez, de forma clara e concisa
+        if diagnosis == "timeout":
+            duration_sec = stats.get('pantry_duration_ms', 0) / 1000
+            console.print("\n[bold red]⏱️  Timeout Detectado[/bold red]")
+            console.print(f"[yellow]A busca expirou após {duration_sec:.1f}s sem retornar posts.[/yellow]")
+            console.print("[dim]Possíveis causas: problemas de conectividade, servidor lento ou filtros muito restritivos.[/dim]")
+        elif diagnosis == "empty_result":
+            console.print("\n[bold yellow]⚠️  Sessão sem dados[/bold yellow]")
+            console.print("[yellow]A busca completou mas não retornou nenhum post.[/yellow]")
+            console.print("[dim]Verifique os filtros da receita (scope, hashtags, etc.)[/dim]")
+        elif diagnosis == "not_started":
+            console.print("\n[bold yellow]⚠️  Sessão não iniciada[/bold yellow]")
+            console.print("[yellow]A sessão não iniciou o processo de busca.[/yellow]")
+        else:
+            console.print("\n[bold yellow]⚠️  Sessão sem dados[/bold yellow]")
+        
+        console.print("[dim]💡 Dica: Use 's' para selecionar uma sessão diferente ou 'r' para escolher outra receita[/dim]")
+        
+        # Mostrar informações sobre sessões disponíveis
+        if analyzer.all_sessions:
+            sessions_with_data = [
+                s for s in analyzer.all_sessions 
+                if s.get('stages', {}).get('pantry', {}).get('fetched_count', 0) > 0
+            ]
+            if sessions_with_data:
+                console.print(f"\n[green]✓ {len(sessions_with_data)} sessão(ões) com dados disponível(is)[/green]")
+    
     # Visual Funnel
     console.print("\n[bold]Conversion Funnel[/bold]")
     
@@ -188,8 +232,11 @@ def show_authors():
 def export_html(filepath):
     """Gera relatório HTML usando Jinja2 (simulado aqui com replace simples para não adicionar deps complexas se não tiver)"""
     try:
-        from jinja2 import Environment, FileSystemLoader
-        env = Environment(loader=FileSystemLoader('templates'))
+        from jinja2 import Environment, FileSystemLoader, select_autoescape
+        env = Environment(
+            loader=FileSystemLoader('templates'),
+            autoescape=select_autoescape(['html', 'xml'])
+        )
         template = env.get_template('decisions_report.html')
         
         # Preparar dados para o template
@@ -197,6 +244,10 @@ def export_html(filepath):
         diet = analyzer.get_diet_breakdown()
         scores = analyzer.get_score_distribution()
         perf = analyzer.get_performance_stats()
+        
+        if not all([funnel, diet, scores]):
+            console.print("[red]Insufficient data to generate report[/red]")
+            return
         
         # Dados para gráficos
         diet_labels = list(diet['reasons_breakdown'].keys())
@@ -251,6 +302,132 @@ def do_fetch_logs():
         
     return fetch_logs.fetch_logs()
 
+def select_session():
+    """Permite selecionar uma sessão pelo Session ID."""
+    sessions = analyzer.list_sessions()
+    if not sessions:
+        console.print("[red]Nenhuma sessão carregada[/red]")
+        return False
+    
+    # Criar tabela de sessões
+    s_table = Table(title="Sessões Disponíveis", box=box.ROUNDED)
+    s_table.add_column("#", style="cyan", justify="right")
+    s_table.add_column("Session ID", style="blue")
+    s_table.add_column("Recipe ID", style="green")
+    s_table.add_column("Timestamp", style="yellow")
+    
+    for idx, session in enumerate(sessions):
+        session_id_short = session['session_id'][:8] + "..." if len(session['session_id']) > 8 else session['session_id']
+        recipe_id_short = session['recipe_id'][:8] + "..." if len(session['recipe_id']) > 8 else session['recipe_id']
+        s_table.add_row(
+            str(idx + 1),
+            session_id_short,
+            recipe_id_short,
+            session['timestamp']
+        )
+    
+    console.print(s_table)
+    
+    try:
+        choice = Prompt.ask("\nEscolha o número da sessão (ou 'c' para cancelar)", default="c")
+        if choice.lower() == 'c':
+            return False
+        
+        idx = int(choice) - 1
+        if 0 <= idx < len(sessions):
+            selected = sessions[idx]
+            if analyzer.select_session_by_id(selected['session_id']):
+                console.print(f"[green]Sessão selecionada: {selected['session_id'][:8]}...[/green]")
+                return True
+            else:
+                console.print("[red]Erro ao selecionar sessão[/red]")
+                return False
+        else:
+            console.print("[red]Número inválido[/red]")
+            return False
+    except (ValueError, KeyboardInterrupt):
+        return False
+
+def select_recipe():
+    """Permite selecionar uma receita e filtrar sessões por ela."""
+    recipes = analyzer.list_available_recipes()
+    if not recipes:
+        console.print("[red]Nenhuma receita encontrada no diretório atual[/red]")
+        return False
+    
+    # Criar tabela de receitas
+    r_table = Table(title="Receitas Disponíveis", box=box.ROUNDED)
+    r_table.add_column("#", style="cyan", justify="right")
+    r_table.add_column("Nome", style="bold green")
+    r_table.add_column("ID", style="dim")
+    
+    for idx, recipe in enumerate(recipes):
+        recipe_id_short = recipe['id'][:8] + "..." if len(recipe['id']) > 8 else recipe['id']
+        r_table.add_row(
+            str(idx + 1),
+            recipe['name'],
+            recipe_id_short
+        )
+    
+    console.print(r_table)
+    
+    try:
+        choice = Prompt.ask("\nEscolha o número da receita (ou 'c' para cancelar)", default="c")
+        if choice.lower() == 'c':
+            return False
+        
+        idx = int(choice) - 1
+        if 0 <= idx < len(recipes):
+            selected_recipe_id = recipes[idx]['id']
+            
+            # Filtrar sessões por receita
+            matching_sessions = [s for s in analyzer.all_sessions if s.get('recipe_id') == selected_recipe_id]
+            
+            if not matching_sessions:
+                console.print(f"[yellow]Nenhuma sessão encontrada para a receita {recipes[idx]['name']}[/yellow]")
+                return False
+            
+            # Se houver apenas uma, selecionar automaticamente
+            if len(matching_sessions) == 1:
+                analyzer.session_data = matching_sessions[0]
+                console.print(f"[green]Sessão selecionada automaticamente para {recipes[idx]['name']}[/green]")
+                return True
+            
+            # Se houver múltiplas, mostrar para escolher
+            console.print(f"\n[bold]Encontradas {len(matching_sessions)} sessões para esta receita:[/bold]")
+            s_table = Table(box=box.SIMPLE)
+            s_table.add_column("#", style="cyan", justify="right")
+            s_table.add_column("Session ID", style="blue")
+            s_table.add_column("Timestamp", style="yellow")
+            
+            for idx2, session in enumerate(matching_sessions):
+                session_id_short = session['session_id'][:8] + "..." if len(session['session_id']) > 8 else session['session_id']
+                s_table.add_row(
+                    str(idx2 + 1),
+                    session_id_short,
+                    session.get('timestamp', 'unknown')
+                )
+            
+            console.print(s_table)
+            
+            choice2 = Prompt.ask("Escolha o número da sessão (ou 'c' para cancelar)", default="c")
+            if choice2.lower() == 'c':
+                return False
+            
+            idx2 = int(choice2) - 1
+            if 0 <= idx2 < len(matching_sessions):
+                analyzer.session_data = matching_sessions[idx2]
+                console.print(f"[green]Sessão selecionada![/green]")
+                return True
+            else:
+                console.print("[red]Número inválido[/red]")
+                return False
+        else:
+            console.print("[red]Número inválido[/red]")
+            return False
+    except (ValueError, KeyboardInterrupt):
+        return False
+
 def main():
     parser = argparse.ArgumentParser(description='Feed Chef Decisions Dashboard')
     parser.add_argument('file', nargs='?', help='Arquivo JSON de log de decisão')
@@ -284,22 +461,25 @@ def main():
                 loaded = True
                 console.print(f"[yellow]Usando arquivo padrão: {latest}[/yellow]")
         
-    if not loaded and not args.fetch:
-        console.print("[red]Nenhum arquivo de log encontrado![/red]")
-        console.print("Use: python3 decisions_dashboard.py <arquivo.json> ou --dir <diretorio> ou --fetch")
-        if not FETCH_AVAILABLE:
-             return
-        
-        if Prompt.ask("\nDeseja tentar baixar logs do dispositivo agora?", choices=["s", "n"], default="s") == "s":
-            if do_fetch_logs():
-                # Tentar carregar novamente do diretório padrão
-                count = analyzer.load_all_sessions('feed_chef_logs')
-                if count > 0:
-                    loaded = True
-                    console.print(f"[green]{count} sessões carregadas![/green]")
-        
         if not loaded:
-            return
+            if not FETCH_AVAILABLE:
+                console.print("[red]Nenhum arquivo de log encontrado![/red]")
+                console.print("Use: python3 decisions_dashboard.py <arquivo.json> ou --dir <diretorio>")
+                return
+            
+            console.print("[red]Nenhum arquivo de log encontrado![/red]")
+            console.print("Use: python3 decisions_dashboard.py <arquivo.json> ou --dir <diretorio> ou --fetch")
+            
+            if Prompt.ask("\nDeseja tentar baixar logs do dispositivo agora?", choices=["s", "n"], default="s") == "s":
+                if do_fetch_logs():
+                    # Tentar carregar novamente do diretório padrão
+                    count = analyzer.load_all_sessions('feed_chef_logs')
+                    if count > 0:
+                        loaded = True
+                        console.print(f"[green]{count} sessões carregadas![/green]")
+            
+            if not loaded:
+                return
 
     if args.export:
         export_html(args.export)
@@ -314,13 +494,15 @@ def main():
         console.print("  3. Kitchen Scores (k)")
         console.print("  4. Author Stats (a)")
         console.print("  5. Export HTML (e)")
+        console.print("  s. Selecionar Sessão (s)")
+        console.print("  r. Selecionar Receita (r)")
         if FETCH_AVAILABLE:
-            console.print("  6. Fetch Logs from Device (L)")
+            console.print("  L. Fetch Logs from Device (L)")
         console.print("  0. Sair (q)")
         
-        options = ["1", "2", "3", "4", "5", "0", "f", "d", "k", "a", "e", "q"]
+        options = ["1", "2", "3", "4", "5", "0", "f", "d", "k", "a", "e", "q", "s", "r"]
         if FETCH_AVAILABLE:
-            options.extend(["6", "l"])
+            options.extend(["6", "l", "L"])
             
         choice = Prompt.ask("\nEscolha uma opção", choices=options, default="1")
         
@@ -339,13 +521,19 @@ def main():
         elif choice in ["5", "e"]:
             filename = Prompt.ask("Nome do arquivo", default="report.html")
             export_html(filename)
-        elif choice in ["6", "l"] and FETCH_AVAILABLE:
+        elif choice in ["s"]:
+            if select_session():
+                console.print("[green]Sessão alterada com sucesso![/green]")
+        elif choice in ["r"]:
+            if select_recipe():
+                console.print("[green]Receita selecionada![/green]")
+        elif choice in ["6", "l", "L"] and FETCH_AVAILABLE:
             if do_fetch_logs():
                 # Recarregar sessões
                 count = analyzer.load_all_sessions('feed_chef_logs')
                 console.print(f"[green]Dashboard atualizado! {count} sessões disponíveis.[/green]")
             
-        if choice not in ["5", "e"]:
+        if choice not in ["5", "e", "s", "r"]:
             Prompt.ask("\n[dim]Pressione Enter para voltar...[/dim]")
             console.clear()
 

@@ -1,0 +1,115 @@
+================================================================================
+ANÁLISE DE PROBLEMAS NOS RANKINGS
+================================================================================
+
+Sessão: 0b64566d-1948-462a-9a69-b98888ca1174
+Receita: 9b7a9b4b-4666-4965-bd98-1260251af07e
+Timestamp: 2025-11-26T17:32:02.010Z
+
+────────────────────────────────────────────────────────────────────────────────
+ESTATÍSTICAS DE SCORE BREAKDOWN
+────────────────────────────────────────────────────────────────────────────────
+Total de decisões: 40
+Com freshness_factor: 0 (0.0%)
+Com sentiment_boost: 0 (0.0%)
+Com trend_boost: 0 (0.0%)
+
+
+Base Score: min=0.00, max=68.50, avg=5.97
+Final Score: min=0.00, max=68.50, avg=5.97
+
+────────────────────────────────────────────────────────────────────────────────
+PROBLEMAS DE RANKING
+────────────────────────────────────────────────────────────────────────────────
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 8 e 9: score 5.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 11 e 12: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 12 e 13: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 13 e 14: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 14 e 15: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 15 e 16: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 16 e 17: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 17 e 18: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 18 e 19: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 19 e 20: score 2.50
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 22 e 23: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 23 e 24: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 24 e 25: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 25 e 26: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 26 e 27: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 27 e 28: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 28 e 29: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 29 e 30: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 30 e 31: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 31 e 32: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 32 e 33: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 33 e 34: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 34 e 35: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 35 e 36: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 36 e 37: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 37 e 38: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 38 e 39: score 0.00
+
+⚠️  [MÉDIA] Scores idênticos em ranks diferentes
+   Rank 39 e 40: score 0.00
+
+────────────────────────────────────────────────────────────────────────────────
+ANÁLISE DE MODIFICADORES
+────────────────────────────────────────────────────────────────────────────────
+Freshness: ✗ Não aplicado
+
+Sentiment: ✗ Não aplicado
+
+Trend: ✗ Não aplicado

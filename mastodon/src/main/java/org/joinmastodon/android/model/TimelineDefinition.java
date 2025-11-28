@@ -135,6 +135,10 @@ public class TimelineDefinition {
         return recipeId;
     }
 
+    public void setRecipeName(String recipeName) {
+        this.recipeName = recipeName;
+    }
+
     public void setTitle(String title) {
         this.title = title == null || title.isBlank() ? null : title;
     }
@@ -295,7 +299,15 @@ public class TimelineDefinition {
             org.joinmastodon.android.api.session.FeedRecipeStorage storage =
                     new org.joinmastodon.android.api.session.FeedRecipeStorage(org.joinmastodon.android.MastodonApp.context, accountId);
             for (org.joinmastodon.android.model.FeedRecipe recipe : storage.loadRecipes()) {
-                list.add(TimelineDefinition.ofFeedChef(recipe.id, recipe.meta.name));
+                TimelineDefinition def = TimelineDefinition.ofFeedChef(recipe.id, recipe.meta.name);
+                if (recipe.meta != null && recipe.meta.icon != null) {
+                    try {
+                        def.setIcon(Icon.valueOf(recipe.meta.icon));
+                    } catch (IllegalArgumentException e) {
+                        // ignore
+                    }
+                }
+                list.add(def);
             }
         } catch (Exception e) {
             // ignore
