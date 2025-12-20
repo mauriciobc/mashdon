@@ -2,53 +2,108 @@ package org.joinmastodon.android.algorithm;
 
 import org.joinmastodon.android.model.Status;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.PriorityQueue;
 import java.util.Set;
 
 public class TFIDFCalculator {
+    
+    // Weight constants for vector expansion
+    private static final double WEIGHT_ORIGINAL = 1.0;
+    private static final double WEIGHT_SYNONYM = 0.5;
+    private static final double WEIGHT_TRIGRAM = 0.2;
+    
+    // Safety limit: max terms in a vector to prevent memory bloat
+    private static final int MAX_VECTOR_SIZE = 100;
+    
+    // Minimum word length for synonym/trigram expansion (avoid noise)
+    private static final int MIN_WORD_LENGTH_FOR_EXPANSION = 4;
     private final TextProcessor textProcessor;
     // Map Term -> IDF Score
     private final Map<String, Double> idfMap = new HashMap<>();
+    private final Object idfLock = new Object();
+    
+    // Optional: Synonym database for vector expansion
+    private SynonymDatabase synonymDatabase;
+    
+    // Flag: enable fuzzy matching (synonyms + trigrams)
+    private boolean enableFuzzyMatching = true;
 
     public TFIDFCalculator() {
-        this.textProcessor = new TextProcessor();
+        this(new TextProcessor(), null);
+    }
+    
+    /**
+     * Constructor with synonym database for enhanced matching.
+     * @param synonymDatabase The loaded synonym database (can be null)
+     */
+    public TFIDFCalculator(SynonymDatabase synonymDatabase) {
+        this(new TextProcessor(), synonymDatabase);
+    }
+
+    /**
+     * Constructor with dependency injection.
+     */
+    public TFIDFCalculator(TextProcessor textProcessor, SynonymDatabase synonymDatabase) {
+        this.textProcessor = textProcessor;
+        this.synonymDatabase = synonymDatabase;
+    }
+    
+    /**
+     * Sets whether fuzzy matching (synonyms + trigrams) is enabled.
+     * Disable on low-end devices to save memory.
+     */
+    public void setFuzzyMatchingEnabled(boolean enabled) {
+        this.enableFuzzyMatching = enabled;
+    }
+    
+    /**
+     * Sets the synonym database for vector expansion.
+     */
+    public void setSynonymDatabase(SynonymDatabase db) {
+        this.synonymDatabase = db;
     }
 
     public void buildIDFIndex(List<Status> corpus) {
-        idfMap.clear();
-        if (corpus == null || corpus.isEmpty()) return;
+        synchronized (idfLock) {
+            idfMap.clear();
+            if (corpus == null || corpus.isEmpty()) return;
 
-        Map<String, Integer> docFreq = new HashMap<>();
-        int totalDocs = corpus.size();
+            Map<String, Integer> docFreq = new HashMap<>();
+            int totalDocs = corpus.size();
 
-        // Reusable set to avoid allocation inside loop if possible, 
-        // but clearing a large set is O(N), so allocation might actually be cheaper for small docs.
-        // Let's stick to allocation but size it correctly.
-        
-        for (Status status : corpus) {
-            List<String> tokens = textProcessor.extractTokens(status);
-            if (tokens.isEmpty()) continue;
-
-            // Optimization: Use a Set to count DF only once per doc
-            Set<String> uniqueTokens = new HashSet<>(tokens.size());
+            // Reusable set to avoid GC churn
+            Set<String> uniqueTokens = new HashSet<>();
             
-            for (String token : tokens) {
-                if (uniqueTokens.add(token)) {
-                    // Only increment if we haven't seen this token in this doc yet
-                    // Using merge() is slightly cleaner in Java 8+
+            for (Status status : corpus) {
+                List<String> tokens = textProcessor.extractTokens(status);
+                if (tokens.isEmpty()) continue;
+
+                // Optimization: Count distinct terms per document (reuse set)
+                uniqueTokens.clear();
+                uniqueTokens.addAll(tokens);
+                for (String token : uniqueTokens) {
+                    // Java 8 merge is cleaner and slightly faster than getOrDefault + put
                     docFreq.merge(token, 1, Integer::sum);
                 }
             }
-        }
 
-        for (Map.Entry<String, Integer> entry : docFreq.entrySet()) {
-            // Standard IDF: log(N / (1 + df))
-            // The +1 prevents division by zero if we search for terms not in corpus (though this loop only has terms in corpus)
-            double idf = Math.log((double) totalDocs / (1 + entry.getValue()));
-            idfMap.put(entry.getKey(), idf);
+            for (Map.Entry<String, Integer> entry : docFreq.entrySet()) {
+                // FIX: Smoothed IDF
+                // 1. Add 1 to denominator to avoid division by zero (standard).
+                // 2. Add 1.0 to the result.
+                //    Why? So that even if a term appears in ALL docs (log=0),
+                //    it still has a base weight of 1.0. The TF (count) will then drive the score.
+                //    This prevents negative IDF values for very common terms.
+                double idf = Math.log((double) totalDocs / (1 + entry.getValue())) + 1.0;
+                idfMap.put(entry.getKey(), idf);
+            }
         }
     }
 
@@ -62,32 +117,127 @@ public class TFIDFCalculator {
         
         if (tokens.isEmpty()) return new SparseVector(vectorMap, 0.0);
 
-        // 1. Calculate TF
-        Map<String, Integer> termCounts = new HashMap<>();
+        // 1. Calculate TF for original tokens (optimized to avoid boxing/unboxing)
+        Map<String, int[]> termCounts = new HashMap<>();
         int maxFreq = 0;
         
         for (String token : tokens) {
-            int count = termCounts.getOrDefault(token, 0) + 1;
-            termCounts.put(token, count);
-            if (count > maxFreq) maxFreq = count;
+            int[] countHolder = termCounts.computeIfAbsent(token, k -> new int[1]);
+            countHolder[0]++;
+            if (countHolder[0] > maxFreq) maxFreq = countHolder[0];
         }
 
-        // 2. Calculate TF-IDF & Norm squared
-        double normSq = 0.0;
-        
-        for (Map.Entry<String, Integer> entry : termCounts.entrySet()) {
-            String term = entry.getKey();
-            double tf = 0.5 + 0.5 * ((double) entry.getValue() / maxFreq);
-            double idf = idfMap.getOrDefault(term, 0.0);
-            
-            double score = tf * idf;
-            if (score > 0) {
-                vectorMap.put(term, score);
-                normSq += score * score;
+        // 2. Calculate TF-IDF for original terms
+        synchronized (idfLock) {
+            for (Map.Entry<String, int[]> entry : termCounts.entrySet()) {
+                String term = entry.getKey();
+                double tf = 0.5 + 0.5 * ((double) entry.getValue()[0] / maxFreq);
+                double idf = idfMap.getOrDefault(term, 0.0);
+                
+                double score = tf * idf * WEIGHT_ORIGINAL;
+                if (score > 0) {
+                    vectorMap.put(term, score);
+                }
             }
         }
+        
+        // 3. Expand vector with synonyms and trigrams (if enabled)
+        if (enableFuzzyMatching) {
+            expandVectorWithSynonyms(vectorMap, termCounts.keySet());
+            expandVectorWithTrigrams(vectorMap, termCounts.keySet());
+        }
+        
+        // 4. Apply size limit to prevent memory bloat
+        if (vectorMap.size() > MAX_VECTOR_SIZE) {
+            vectorMap = trimVectorToTopTerms(vectorMap, MAX_VECTOR_SIZE);
+        }
+        
+        // 5. Calculate final norm
+        double normSq = 0.0;
+        for (double score : vectorMap.values()) {
+            normSq += score * score;
+        }
 
-        return new SparseVector(vectorMap, Math.sqrt(normSq));
+        return new SparseVector(Collections.unmodifiableMap(vectorMap), Math.sqrt(normSq));
+    }
+    
+    /**
+     * Expands vector with synonyms for each term.
+     * Uses lower weight (0.5) to prevent semantic drift.
+     */
+    private void expandVectorWithSynonyms(Map<String, Double> vector, Set<String> originalTerms) {
+        if (synonymDatabase == null) return;
+        
+        for (String term : originalTerms) {
+            // Only expand words with enough characters
+            if (term.length() < MIN_WORD_LENGTH_FOR_EXPANSION) continue;
+            
+            Double originalScore = vector.get(term);
+            if (originalScore == null || originalScore <= 0) continue;
+            
+            // Get top 3 synonyms
+            Set<String> synonyms = synonymDatabase.getSynonyms(term);
+            int count = 0;
+            for (String synonym : synonyms) {
+                if (count >= 3) break;
+                if (synonym.length() < 3) continue; // Skip very short synonyms
+                if (originalTerms.contains(synonym)) continue; // Already in vector
+                
+                // Synonym gets weighted score: original * WEIGHT_SYNONYM
+                double synScore = originalScore * WEIGHT_SYNONYM;
+                vector.merge(synonym, synScore, Math::max);
+                count++;
+            }
+        }
+    }
+    
+    /**
+     * Expands vector with trigrams for fuzzy matching.
+     * Uses lowest weight (0.2) as safety net for cognates/misspellings.
+     */
+    private void expandVectorWithTrigrams(Map<String, Double> vector, Set<String> originalTerms) {
+        for (String term : originalTerms) {
+            // Only generate trigrams for longer words
+            if (term.length() < MIN_WORD_LENGTH_FOR_EXPANSION) continue;
+            
+            Double originalScore = vector.get(term);
+            if (originalScore == null || originalScore <= 0) continue;
+            
+            List<String> termTrigrams = textProcessor.generateTrigrams(term);
+            for (String trigram : termTrigrams) {
+                if (originalTerms.contains(trigram)) continue; // Don't overwrite real words
+                
+                double triScore = originalScore * WEIGHT_TRIGRAM;
+                // Use max to avoid over-counting shared trigrams
+                vector.merge(trigram, triScore, Math::max);
+            }
+        }
+    }
+    
+    /**
+     * Trims vector to top N terms by score.
+     * Memory guardrail to prevent bloated vectors on long posts.
+     */
+    private Map<String, Double> trimVectorToTopTerms(Map<String, Double> vector, int limit) {
+        if (vector.size() <= limit) return vector;
+
+        // Use a Min-Heap to keep the top K elements.
+        // We want to keep the largest values, so we remove the smallest.
+        PriorityQueue<Map.Entry<String, Double>> minHeap = new PriorityQueue<>(limit + 1,
+                (a, b) -> Double.compare(a.getValue(), b.getValue()));
+
+        for (Map.Entry<String, Double> entry : vector.entrySet()) {
+            minHeap.offer(entry);
+            if (minHeap.size() > limit) {
+                minHeap.poll(); // Remove the smallest
+            }
+        }
+        
+        Map<String, Double> trimmed = new HashMap<>(limit);
+        for (Map.Entry<String, Double> entry : minHeap) {
+            trimmed.put(entry.getKey(), entry.getValue());
+        }
+        return trimmed;
     }
 
     // Overload for compatibility if you really need just the map (Warning: Lossy)
@@ -114,35 +264,8 @@ public class TFIDFCalculator {
         return dotProduct / (v1.norm * v2.norm);
     }
     
-    // Legacy support for your Map<String, Double> calls, but inefficient
-    public double calculateCosineSimilarity(Map<String, Double> vec1, Map<String, Double> vec2) {
-        // We have to calculate norms on the fly here, which is what we wanted to avoid.
-        // If you hit this method, you are doing it wrong. Refactor callers to use SparseVector.
-        double norm1 = calculateNorm(vec1);
-        double norm2 = calculateNorm(vec2);
-        
-        if (norm1 == 0 || norm2 == 0) return 0.0;
-        
-        Map<String, Double> small = (vec1.size() < vec2.size()) ? vec1 : vec2;
-        Map<String, Double> large = (vec1.size() < vec2.size()) ? vec2 : vec1;
-        
-        double dot = 0.0;
-        for (Map.Entry<String, Double> e : small.entrySet()) {
-            Double v2 = large.get(e.getKey());
-            if (v2 != null) dot += e.getValue() * v2;
-        }
-        
-        return dot / (norm1 * norm2);
-    }
-
-    private double calculateNorm(Map<String, Double> vec) {
-        double sum = 0;
-        for (double v : vec.values()) sum += v * v;
-        return Math.sqrt(sum);
-    }
-
     /**
-     * Value object to hold the vector and its pre-calculated norm.
+     * Immutable Value Object to hold the vector and its pre-calculated norm.
      */
     public static class SparseVector {
         public final Map<String, Double> vector;

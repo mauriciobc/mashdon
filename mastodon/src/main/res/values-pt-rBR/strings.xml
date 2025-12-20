@@ -709,7 +709,7 @@
 	<string name="feed_chef_kitchen_freshness">Frescor (Decaimento em 6h)</string>
 	<string name="feed_chef_kitchen_heat_content_desc">Nível de temperatura do limiar de engajamento</string>
 	<!-- Feed Chef - Sharing strings -->
-	<string name="feed_chef_share_text">Confira minha receita do Feed Chef: %s\n\n%s</string>
+	<string name="feed_chef_share_text" formatted="false">Confira minha receita do Feed Chef: %s\n\n%s</string>
 	<string name="feed_chef_share_subject">Receita do Feed Chef: %s</string>
 	<!-- Feed Chef - Recipe card buttons -->
 	<string name="feed_chef_add_to_timelines">Adicionar às Linhas do Tempo</string>

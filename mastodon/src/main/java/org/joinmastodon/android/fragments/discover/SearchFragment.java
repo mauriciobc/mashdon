@@ -53,12 +53,12 @@ import me.grishka.appkit.api.ErrorResponse;
 import me.grishka.appkit.api.SimpleCallback;
 import me.grishka.appkit.utils.V;
 
-public class SearchFragment extends BaseStatusListFragment<SearchResult>{
-	private static final String TAG="SearchFragment";
+public class SearchFragment extends BaseStatusListFragment<SearchResult> {
+	private static final String TAG = "SearchFragment";
 	private String currentQuery;
 	private List<StatusDisplayItem> prevDisplayItems;
-	private EnumSet<SearchResult.Type> currentFilter=EnumSet.allOf(SearchResult.Type.class);
-	private List<SearchResult> unfilteredResults=Collections.emptyList();
+	private EnumSet<SearchResult.Type> currentFilter = EnumSet.allOf(SearchResult.Type.class);
+	private List<SearchResult> unfilteredResults = Collections.emptyList();
 	private InputMethodManager imm;
 
 	private volatile SemanticSearchEngine semanticSearchEngine;
@@ -67,38 +67,39 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	private volatile boolean engineReady = false;
 	private ExecutorService backgroundExecutor;
 
-	public SearchFragment(){
+	public SearchFragment() {
 		setLayout(R.layout.fragment_search);
 	}
 
 	@Override
-	public void onCreate(Bundle savedInstanceState){
+	public void onCreate(Bundle savedInstanceState) {
 		super.onCreate(savedInstanceState);
-		if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.N)
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
 			setRetainInstance(true);
 		setEmptyText(R.string.sk_recent_searches_placeholder);
 		setHasOptionsMenu(true);
-		
+
 		// Initialize background executor for async tasks
 		backgroundExecutor = Executors.newSingleThreadExecutor();
-		
+
 		// Initialize semantic search engine in background
 		Context ctx = getActivity() != null ? getActivity().getApplicationContext() : null;
 		String accountId = accountID; // Store accountID for use in executor
-		if (ctx != null && backgroundExecutor != null && !backgroundExecutor.isShutdown() && !backgroundExecutor.isTerminated()) {
+		if (ctx != null && backgroundExecutor != null && !backgroundExecutor.isShutdown()
+				&& !backgroundExecutor.isTerminated()) {
 			try {
 				backgroundExecutor.execute(() -> {
-					SynonymDatabase db = new SynonymDatabase();
+					SynonymDatabase db = SynonymDatabase.getInstance();
 					db.loadFromResources(ctx);
-					
+
 					// Configure language resolver for better language detection
 					try {
 						AccountSession session = AccountSessionManager.getInstance().getAccount(accountId);
 						if (session != null) {
 							Optional<Instance> instanceOpt = session.getInstance();
 							if (instanceOpt.isPresent()) {
-								MastodonLanguage.LanguageResolver resolver = 
-									new MastodonLanguage.LanguageResolver(instanceOpt.get());
+								MastodonLanguage.LanguageResolver resolver = new MastodonLanguage.LanguageResolver(
+										instanceOpt.get());
 								db.setLanguageResolver(resolver);
 							}
 						}
@@ -106,12 +107,12 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 						// If language resolver setup fails, continue without it
 						// Database will use Locale.getDefault() as fallback
 					}
-					
+
 					QueryExpander expander = new QueryExpander(db);
 					SemanticSearchEngine engine = new SemanticSearchEngine(expander);
 					LocalPostRepository repository = new LocalPostRepository();
 					boolean ready = true;
-					
+
 					// Post final assignments to UI thread only if fragment is still active
 					Activity activity = getActivity();
 					if (activity != null && isAdded() && !isDetached()) {
@@ -129,7 +130,7 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 				android.util.Log.d(TAG, "Executor rejected task during initialization, fragment likely destroyed");
 			}
 		}
-		
+
 		loadData();
 	}
 
@@ -151,13 +152,13 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	}
 
 	@Override
-	public void onAttach(Activity activity){
+	public void onAttach(Activity activity) {
 		super.onAttach(activity);
-		imm=activity.getSystemService(InputMethodManager.class);
+		imm = activity.getSystemService(InputMethodManager.class);
 	}
 
 	@Override
-	public void onDestroy(){
+	public void onDestroy() {
 		super.onDestroy();
 		// Shutdown executor to prevent tasks from running after fragment destruction
 		if (backgroundExecutor != null && !backgroundExecutor.isShutdown()) {
@@ -166,102 +167,107 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	}
 
 	@Override
-	protected List<StatusDisplayItem> buildDisplayItems(SearchResult s){
-		return switch(s.type){
+	protected List<StatusDisplayItem> buildDisplayItems(SearchResult s) {
+		return switch (s.type) {
 			case ACCOUNT -> Collections.singletonList(new AccountStatusDisplayItem(s.id, this, s.account));
 			case HASHTAG -> Collections.singletonList(new HashtagStatusDisplayItem(s.id, this, s.hashtag));
-			case STATUS -> StatusDisplayItem.buildItems(this, s.status, accountID, s, knownAccounts, FilterContext.PUBLIC, 0);
+			case STATUS ->
+				StatusDisplayItem.buildItems(this, s.status, accountID, s, knownAccounts, FilterContext.PUBLIC, 0);
 		};
 	}
 
 	@Override
-	protected void addAccountToKnown(SearchResult s){
-		Account acc=switch(s.type){
+	protected void addAccountToKnown(SearchResult s) {
+		Account acc = switch (s.type) {
 			case ACCOUNT -> s.account;
 			case STATUS -> s.status.account;
 			case HASHTAG -> null;
 		};
-		if(acc!=null && !knownAccounts.containsKey(acc.id))
+		if (acc != null && !knownAccounts.containsKey(acc.id))
 			knownAccounts.put(acc.id, acc);
 	}
 
 	@Override
-	public void onItemClick(String id){
-		SearchResult res=getResultByID(id);
-		if(res==null)
+	public void onItemClick(String id) {
+		SearchResult res = getResultByID(id);
+		if (res == null)
 			return;
-		switch(res.type){
+		switch (res.type) {
 			case ACCOUNT -> {
-				Bundle args=new Bundle();
+				Bundle args = new Bundle();
 				args.putString("account", accountID);
 				args.putParcelable("profileAccount", Parcels.wrap(res.account));
 				Nav.go(getActivity(), ProfileFragment.class, args);
 			}
 			case HASHTAG -> UiUtils.openHashtagTimeline(getActivity(), accountID, res.hashtag);
 			case STATUS -> {
-				Status status=res.status.getContentStatus();
-				Bundle args=new Bundle();
+				Status status = res.status.getContentStatus();
+				Bundle args = new Bundle();
 				args.putString("account", accountID);
 				args.putParcelable("status", Parcels.wrap(status));
-				if(status.inReplyToAccountId!=null && knownAccounts.containsKey(status.inReplyToAccountId))
+				if (status.inReplyToAccountId != null && knownAccounts.containsKey(status.inReplyToAccountId))
 					args.putParcelable("inReplyToAccount", Parcels.wrap(knownAccounts.get(status.inReplyToAccountId)));
 				Nav.go(getActivity(), ThreadFragment.class, args);
 			}
 		}
-		if(res.type!=SearchResult.Type.STATUS)
+		if (res.type != SearchResult.Type.STATUS)
 			AccountSessionManager.getInstance().getAccount(accountID).getCacheController().putRecentSearch(res);
 	}
 
 	@Override
-	protected void doLoadData(int _offset, int count){
+	protected void doLoadData(int _offset, int count) {
 		GetSearchResults.Type type;
-		if(currentFilter.size()==1){
-			type=switch(currentFilter.iterator().next()){
+		if (currentFilter.size() == 1) {
+			type = switch (currentFilter.iterator().next()) {
 				case ACCOUNT -> GetSearchResults.Type.ACCOUNTS;
 				case HASHTAG -> GetSearchResults.Type.HASHTAGS;
 				case STATUS -> GetSearchResults.Type.STATUSES;
 			};
-		}else{
-			type=null;
+		} else {
+			type = null;
 		}
-		if(currentQuery==null){
+		if (currentQuery == null) {
 			dataLoaded();
 			return;
 		}
 
-		// If semantic search is enabled and engine is ready, perform semantic search first
+		// If semantic search is enabled and engine is ready, perform semantic search
+		// first
 		if (semanticSearchEnabled && engineReady && semanticSearchEngine != null && localPostRepository != null) {
 			// Perform semantic search on local cache in background
-			// Capture local references to avoid accessing fragment fields from background thread
+			// Capture local references to avoid accessing fragment fields from background
+			// thread
 			SemanticSearchEngine engine = semanticSearchEngine;
 			LocalPostRepository repository = localPostRepository;
 			String query = currentQuery;
 			String accId = accountID;
-			
+
 			// Use async callback-based API to avoid blocking
 			repository.getAllCachedPosts(accId, new Callback<List<Status>>() {
 				@Override
 				public void onSuccess(List<Status> localPosts) {
 					// Execute semantic search in background thread
 					// Guard against RejectedExecutionException if executor was shut down
-					if (backgroundExecutor != null && !backgroundExecutor.isShutdown() && !backgroundExecutor.isTerminated()) {
+					if (backgroundExecutor != null && !backgroundExecutor.isShutdown()
+							&& !backgroundExecutor.isTerminated()) {
 						try {
 							backgroundExecutor.execute(() -> {
 								// Check if fragment is still active before proceeding
 								if (!isAdded() || isDetached()) {
 									return;
 								}
-								
+
 								if (localPosts != null && !localPosts.isEmpty()) {
-									List<SemanticSearchEngine.SearchResultWithScore> semanticResults = 
-										engine.search(query, localPosts, 50);
-									
+									List<SemanticSearchEngine.SearchResultWithScore> semanticResults = engine
+											.search(query, localPosts, 50);
+
 									// Filter to only STATUS results, preserving scores
-									List<SemanticSearchEngine.SearchResultWithScore> filteredSemanticResults = 
-										semanticResults.stream()
-											.filter(scored -> scored.result != null && scored.result.type == SearchResult.Type.STATUS)
+									List<SemanticSearchEngine.SearchResultWithScore> filteredSemanticResults = semanticResults
+											.stream()
+											.filter(scored -> scored.result != null
+													&& scored.result.type == SearchResult.Type.STATUS)
 											.collect(Collectors.toList());
-									
+
 									// Now fetch API results and merge, passing scores directly
 									// fetchAndMergeResults will handle UI thread posting and lifecycle checks
 									fetchAndMergeResults(type, _offset, count, filteredSemanticResults);
@@ -271,8 +277,10 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 								}
 							});
 						} catch (RejectedExecutionException e) {
-							// Executor was shut down, fragment likely destroyed - fall back to API-only search
-							android.util.Log.d(TAG, "Executor rejected task during semantic search, falling back to API-only search");
+							// Executor was shut down, fragment likely destroyed - fall back to API-only
+							// search
+							android.util.Log.d(TAG,
+									"Executor rejected task during semantic search, falling back to API-only search");
 							fetchAndMergeResults(type, _offset, count, Collections.emptyList());
 						}
 					} else {
@@ -280,7 +288,7 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 						fetchAndMergeResults(type, _offset, count, Collections.emptyList());
 					}
 				}
-				
+
 				@Override
 				public void onError(ErrorResponse error) {
 					// Log error and fall back to API-only search
@@ -294,61 +302,64 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 		}
 	}
 
-	private void fetchAndMergeResults(GetSearchResults.Type type, int offset, int count, List<SemanticSearchEngine.SearchResultWithScore> semanticResults) {
-		String maxID=null;
+	private void fetchAndMergeResults(GetSearchResults.Type type, int offset, int count,
+			List<SemanticSearchEngine.SearchResultWithScore> semanticResults) {
+		String maxID = null;
 		// TODO server-side bug
-		/*int offset=0;
-		if(_offset>0){
-			if(type==GetSearchResults.Type.STATUSES){
-				if(!preloadedData.isEmpty())
-					maxID=preloadedData.get(preloadedData.size()-1).status.id;
-				else if(!data.isEmpty())
-					maxID=data.get(data.size()-1).status.id;
-			}else{
-				offset=_offset;
-			}
-		}*/
-		
-		currentRequest=new GetSearchResults(currentQuery, type, type==null, maxID, offset, type==null ? 0 : count)
-				.setCallback(new SimpleCallback<SearchResults>(this){
+		/*
+		 * int offset=0;
+		 * if(_offset>0){
+		 * if(type==GetSearchResults.Type.STATUSES){
+		 * if(!preloadedData.isEmpty())
+		 * maxID=preloadedData.get(preloadedData.size()-1).status.id;
+		 * else if(!data.isEmpty())
+		 * maxID=data.get(data.size()-1).status.id;
+		 * }else{
+		 * offset=_offset;
+		 * }
+		 * }
+		 */
+
+		currentRequest = new GetSearchResults(currentQuery, type, type == null, maxID, offset, type == null ? 0 : count)
+				.setCallback(new SimpleCallback<SearchResults>(this) {
 					@Override
-					public void onSuccess(SearchResults result){
-						ArrayList<SearchResult> results=new ArrayList<>();
-						
+					public void onSuccess(SearchResults result) {
+						ArrayList<SearchResult> results = new ArrayList<>();
+
 						// Add semantic search results first (if any)
 						if (!semanticResults.isEmpty() && semanticSearchEngine != null) {
 							// Convert API results to SearchResult for merging
 							List<SearchResult> apiResults = new ArrayList<>();
-							if(result.accounts!=null){
-								for(Account acc:result.accounts)
+							if (result.accounts != null) {
+								for (Account acc : result.accounts)
 									apiResults.add(new SearchResult(acc));
 							}
-							if(result.hashtags!=null){
-								for(Hashtag tag:result.hashtags)
+							if (result.hashtags != null) {
+								for (Hashtag tag : result.hashtags)
 									apiResults.add(new SearchResult(tag));
 							}
-							if(result.statuses!=null){
-								for(Status status:result.statuses)
+							if (result.statuses != null) {
+								for (Status status : result.statuses)
 									apiResults.add(new SearchResult(status));
 							}
-							
+
 							// Merge semantic and API results, preserving original scores
-							List<SemanticSearchEngine.SearchResultWithScore> merged = 
-								semanticSearchEngine.mergeResults(semanticResults, apiResults);
-							
+							List<SemanticSearchEngine.SearchResultWithScore> merged = semanticSearchEngine
+									.mergeResults(semanticResults, apiResults);
+
 							// Convert back to SearchResult
 							// Filter out duplicate statuses that are already loaded
 							Set<String> alreadyLoadedStatuses = data.stream()
-								.filter(r -> r.type == SearchResult.Type.STATUS)
-								.map(r -> r.status.id)
-								.collect(Collectors.toSet());
-							
+									.filter(r -> r.type == SearchResult.Type.STATUS)
+									.map(r -> r.status.id)
+									.collect(Collectors.toSet());
+
 							int skippedNulls = 0;
 							for (SemanticSearchEngine.SearchResultWithScore scored : merged) {
 								if (scored != null && scored.result != null) {
 									// Filter out duplicate statuses that are already loaded
-									if (scored.result.type == SearchResult.Type.STATUS 
-										&& alreadyLoadedStatuses.contains(scored.result.status.id)) {
+									if (scored.result.type == SearchResult.Type.STATUS
+											&& alreadyLoadedStatuses.contains(scored.result.status.id)) {
 										continue;
 									}
 									results.add(scored.result);
@@ -357,32 +368,35 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 								}
 							}
 							if (skippedNulls > 0) {
-								android.util.Log.w("SearchFragment", "Skipped " + skippedNulls + " null search results during merge");
+								android.util.Log.w("SearchFragment",
+										"Skipped " + skippedNulls + " null search results during merge");
 							}
 						} else {
 							// Standard API results only
-							if(result.accounts!=null){
-								for(Account acc:result.accounts)
+							if (result.accounts != null) {
+								for (Account acc : result.accounts)
 									results.add(new SearchResult(acc));
 							}
-							if(result.hashtags!=null){
-								for(Hashtag tag:result.hashtags)
+							if (result.hashtags != null) {
+								for (Hashtag tag : result.hashtags)
 									results.add(new SearchResult(tag));
 							}
-							if(result.statuses!=null){
-								Set<String> alreadyLoadedStatuses=data.stream().filter(r->r.type==SearchResult.Type.STATUS).map(r->r.status.id).collect(Collectors.toSet());
-								for(Status status:result.statuses){
-									if(!alreadyLoadedStatuses.contains(status.id))
+							if (result.statuses != null) {
+								Set<String> alreadyLoadedStatuses = data.stream()
+										.filter(r -> r.type == SearchResult.Type.STATUS).map(r -> r.status.id)
+										.collect(Collectors.toSet());
+								for (Status status : result.statuses) {
+									if (!alreadyLoadedStatuses.contains(status.id))
 										results.add(new SearchResult(status));
 								}
 							}
 						}
-						
-						prevDisplayItems=new ArrayList<>(displayItems);
-						unfilteredResults=results;
-						boolean wasRefreshing=refreshing;
-						onDataLoaded(filterSearchResults(results), type!=null && !results.isEmpty());
-						if(wasRefreshing)
+
+						prevDisplayItems = new ArrayList<>(displayItems);
+						unfilteredResults = results;
+						boolean wasRefreshing = refreshing;
+						onDataLoaded(filterSearchResults(results), type != null && !results.isEmpty());
+						if (wasRefreshing)
 							list.scrollToPosition(0);
 					}
 				})
@@ -391,54 +405,56 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	}
 
 	@Override
-	public void updateList(){
-		if(prevDisplayItems==null){
+	public void updateList() {
+		if (prevDisplayItems == null) {
 			super.updateList();
 			return;
 		}
-		UiUtils.updateList(prevDisplayItems, displayItems, list, adapter, (i1, i2)->i1.parentID.equals(i2.parentID) && i1.index==i2.index && i1.getType()==i2.getType());
+		UiUtils.updateList(prevDisplayItems, displayItems, list, adapter,
+				(i1, i2) -> i1.parentID.equals(i2.parentID) && i1.index == i2.index && i1.getType() == i2.getType());
 		imgLoader.forceUpdateImages();
-		prevDisplayItems=null;
+		prevDisplayItems = null;
 	}
 
-	public void setQuery(String q, SearchResult.Type filter){
-		if(q.isBlank()) {
+	public void setQuery(String q, SearchResult.Type filter) {
+		if (q.isBlank()) {
 			setEmptyText(R.string.sk_recent_searches_placeholder);
 			return;
 		}
-		if(currentRequest!=null){
+		if (currentRequest != null) {
 			currentRequest.cancel();
-			currentRequest=null;
+			currentRequest = null;
 		}
-		currentQuery=q;
+		currentQuery = q;
 		setEmptyText(R.string.no_search_results);
-		if(filter==null)
-			currentFilter=EnumSet.allOf(SearchResult.Type.class);
+		if (filter == null)
+			currentFilter = EnumSet.allOf(SearchResult.Type.class);
 		else
-			currentFilter=EnumSet.of(filter);
-		refreshing=true;
+			currentFilter = EnumSet.of(filter);
+		refreshing = true;
 		loadData();
 	}
 
-	private void setFilter(EnumSet<SearchResult.Type> filter){
-		if(filter.equals(currentFilter))
+	private void setFilter(EnumSet<SearchResult.Type> filter) {
+		if (filter.equals(currentFilter))
 			return;
-		currentFilter=filter;
-		// This can be optimized by not rebuilding display items every time filter is changed, but I'm too lazy
-		prevDisplayItems=new ArrayList<>(displayItems);
-		refreshing=true;
+		currentFilter = filter;
+		// This can be optimized by not rebuilding display items every time filter is
+		// changed, but I'm too lazy
+		prevDisplayItems = new ArrayList<>(displayItems);
+		refreshing = true;
 		onDataLoaded(filterSearchResults(unfilteredResults), false);
 	}
 
-	private List<SearchResult> filterSearchResults(List<SearchResult> input){
-		if(currentFilter.size()==SearchResult.Type.values().length)
+	private List<SearchResult> filterSearchResults(List<SearchResult> input) {
+		if (currentFilter.size() == SearchResult.Type.values().length)
 			return input;
-		return input.stream().filter(sr->currentFilter.contains(sr.type)).collect(Collectors.toList());
+		return input.stream().filter(sr -> currentFilter.contains(sr.type)).collect(Collectors.toList());
 	}
 
-	protected SearchResult getResultByID(String id){
-		for(SearchResult s:data){
-			if(s.id.equals(id)){
+	protected SearchResult getResultByID(String id) {
+		for (SearchResult s : data) {
+			if (s.id.equals(id)) {
 				return s;
 			}
 		}
@@ -446,9 +462,9 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	}
 
 	@Override
-	public void onScrollStarted(){
+	public void onScrollStarted() {
 		super.onScrollStarted();
-		if(imm.isActive()){
+		if (imm.isActive()) {
 			imm.hideSoftInputFromWindow(getActivity().getWindow().getDecorView().getWindowToken(), 0);
 		}
 	}
@@ -469,7 +485,7 @@ public class SearchFragment extends BaseStatusListFragment<SearchResult>{
 	}
 
 	@FunctionalInterface
-	public interface ProgressVisibilityListener{
+	public interface ProgressVisibilityListener {
 		void onProgressVisibilityChanged(boolean visible);
 	}
 }

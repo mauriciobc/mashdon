@@ -36,6 +36,7 @@ import org.joinmastodon.android.model.QuoteApproval;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.model.StatusPrivacy;
 import org.joinmastodon.android.ui.M3AlertDialogBuilder;
+import org.joinmastodon.android.ui.displayitems.MoreLikeThisHandler;
 import org.joinmastodon.android.ui.utils.UiUtils;
 import org.parceler.Parcels;
 
@@ -63,6 +64,8 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 	public static class Holder extends StatusDisplayItem.Holder<FooterStatusDisplayItem>{
 		private final TextView replies, boosts, favorites;
 		private final View reply, boost, favorite, share, bookmark;
+		private final View moreLikeThisBtn;
+		private final ImageView moreLikeThisIcon;
 		private final ImageView favIcon;
 		private static Animation spin;
 
@@ -106,6 +109,8 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			share=findViewById(R.id.share_btn);
 			bookmark=findViewById(R.id.bookmark_btn);
 			favIcon=findViewById(R.id.favorite_icon);
+			moreLikeThisBtn=findViewById(R.id.more_like_this_btn);
+			moreLikeThisIcon=findViewById(R.id.more_like_this);
 
 			reply.setOnTouchListener(this::onButtonTouch);
 			reply.setOnClickListener(this::onReplyClick);
@@ -127,6 +132,16 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			share.setOnClickListener(this::onShareClick);
 			share.setOnLongClickListener(this::onShareLongClick);
 			share.setAccessibilityDelegate(buttonAccessibilityDelegate);
+			if (moreLikeThisIcon != null) {
+				// Set click listener on the ImageView itself, like share button
+				moreLikeThisIcon.setOnTouchListener((v, event) -> {
+					android.util.Log.d("MoreLikeThis", "Icon Touch event: action=" + event.getAction());
+					return false; // Don't consume - let click listener handle it
+				});
+				moreLikeThisIcon.setClickable(true);
+				moreLikeThisIcon.setFocusable(true);
+				moreLikeThisIcon.setOnClickListener(this::onMoreLikeThisClick);
+			}
 		}
 
 		@Override
@@ -161,6 +176,76 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 					condenseBottom ? V.dp(-5) : 0);
 
 			itemView.requestLayout();
+			
+			bindMoreLikeThis();
+		}
+		
+		private void bindMoreLikeThis() {
+			android.util.Log.d("MoreLikeThis", "bindMoreLikeThis called, moreLikeThisBtn=" + (moreLikeThisBtn != null));
+			if (moreLikeThisBtn == null)
+				return;
+
+			boolean showMoreLikeThis = false;
+			boolean isActive = false;
+
+			android.util.Log.d("MoreLikeThis", "parentFragment: " + (item.parentFragment != null ? item.parentFragment.getClass().getSimpleName() : "null"));
+			if (item.parentFragment instanceof MoreLikeThisHandler handler) {
+				android.util.Log.d("MoreLikeThis", "Is MoreLikeThisHandler, canHandle: " + handler.canHandleMoreLikeThis());
+				if (handler.canHandleMoreLikeThis()) {
+					showMoreLikeThis = item.status != null && !item.status.isRemote
+							&& item.status.visibility != StatusPrivacy.PRIVATE;
+					// Check if THIS specific status is the source of the More Like This
+					isActive = item.status != null && handler.isMoreLikeThisActiveForStatus(item.status.id);
+					android.util.Log.d("MoreLikeThis", "showMoreLikeThis: " + showMoreLikeThis + ", isActive: " + isActive + ", statusId: " + (item.status != null ? item.status.id : "null"));
+				}
+			}
+
+			if (showMoreLikeThis) {
+				android.util.Log.d("MoreLikeThis", "Setting button VISIBLE");
+				moreLikeThisBtn.setVisibility(View.VISIBLE);
+				// Debug: log button state
+				moreLikeThisBtn.post(() -> {
+					android.util.Log.d("MoreLikeThis", "Button dimensions: w=" + moreLikeThisBtn.getWidth() + " h=" + moreLikeThisBtn.getHeight());
+					android.util.Log.d("MoreLikeThis", "Button clickable=" + moreLikeThisBtn.isClickable() + " enabled=" + moreLikeThisBtn.isEnabled());
+					android.util.Log.d("MoreLikeThis", "Button hasOnClickListeners=" + moreLikeThisBtn.hasOnClickListeners());
+				});
+				if (isActive) {
+					moreLikeThisIcon.setImageResource(R.drawable.ic_fluent_sparkle_24_filled);
+					moreLikeThisIcon.setImageTintList(android.content.res.ColorStateList
+							.valueOf(UiUtils.getThemeColor(item.parentFragment.getContext(), R.attr.colorM3Primary)));
+				} else {
+					moreLikeThisIcon.setImageResource(R.drawable.ic_fluent_sparkle_24_regular);
+					moreLikeThisIcon.setImageTintList(android.content.res.ColorStateList.valueOf(
+							UiUtils.getThemeColor(item.parentFragment.getContext(), R.attr.colorM3OnSurfaceVariant)));
+				}
+			} else {
+				android.util.Log.d("MoreLikeThis", "Setting button GONE");
+				// Hide button if not in a MoreLikeThisHandler context
+				moreLikeThisBtn.setVisibility(View.GONE);
+			}
+		}
+		
+		private void onMoreLikeThisClick(View v) {
+			android.util.Log.d("MoreLikeThis", "onMoreLikeThisClick called");
+			android.util.Log.d("MoreLikeThis", "parentFragment: " + (item.parentFragment != null ? item.parentFragment.getClass().getSimpleName() : "null"));
+			android.util.Log.d("MoreLikeThis", "is MoreLikeThisHandler: " + (item.parentFragment instanceof MoreLikeThisHandler));
+			if (item.parentFragment instanceof MoreLikeThisHandler handler) {
+				android.util.Log.d("MoreLikeThis", "canHandleMoreLikeThis: " + handler.canHandleMoreLikeThis());
+				if (handler.canHandleMoreLikeThis() && item.status != null) {
+					// Check if THIS status is currently active
+					if (handler.isMoreLikeThisActiveForStatus(item.status.id)) {
+						android.util.Log.d("MoreLikeThis", "Clearing more like this for status: " + item.status.id);
+						handler.onClearMoreLikeThis();
+					} else {
+						android.util.Log.d("MoreLikeThis", "Activating more like this for status: " + item.status.id);
+						handler.onMoreLikeThis(item.status);
+					}
+					// Rebind to update icon
+					bindMoreLikeThis();
+				}
+			} else {
+				android.util.Log.w("MoreLikeThis", "parentFragment is not MoreLikeThisHandler");
+			}
 		}
 
 		private void bindText(TextView btn, long count){
@@ -189,6 +274,10 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			} else if (action == MotionEvent.ACTION_DOWN) {
 				longClickPerformed = false;
 				touchingView = v;
+				// Prevent parent (RecyclerView) from intercepting touch events
+				if (v.getParent() != null) {
+					v.getParent().requestDisallowInterceptTouchEvent(true);
+				}
 				v.animate().scaleX(0.85f).scaleY(0.85f).setInterpolator(CubicBezierInterpolator.DEFAULT).setDuration(75).start();
 				if (disabled) return true;
 				v.postDelayed(longClickRunnable, ViewConfiguration.getLongPressTimeout());

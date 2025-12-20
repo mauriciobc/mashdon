@@ -146,6 +146,10 @@ android {
 		checkReleaseBuilds false
 	}
 
+	testOptions {
+		unitTests.returnDefaultValues = true
+	}
+
 	buildFeatures {
 		buildConfig true
 	}

@@ -824,6 +824,10 @@
 	<string name="feed_chef_trending_info">Uses exponential decay (12h half-life) to detect trending topics. Combines local timeline analysis with global server trends.</string>
 	<string name="feed_chef_trending_growth_threshold">Growth Threshold</string>
 	<string name="feed_chef_sentiment_boost_value_label">Boost Amount</string>
+	<string name="feed_chef_more_like_this">More like this</string>
+	<string name="feed_chef_more_like_this_active">Showing similar posts</string>
+	<string name="feed_chef_clear_focus">Clear focus</string>
+	<string name="feed_chef_focus_keywords">Focus: %s</string>
     <string name="recipe_name">Recipe Name</string>
     <string name="recipe_name_hint">Recipe Name</string>
     <string name="share">Share</string>
@@ -866,7 +870,7 @@
     <string name="feed_chef_kitchen_heat_title">Heat (Engagement Threshold)</string>
     <string name="feed_chef_kitchen_freshness">Freshness (Decay over 6h)</string>
     <string name="feed_chef_kitchen_heat_content_desc">Engagement threshold heat level</string>
-    <string name="feed_chef_share_text">Check out my Feed Chef recipe: %s\n\n%s</string>
+    <string name="feed_chef_share_text" formatted="false">Check out my Feed Chef recipe: %s\n\n%s</string>
     <string name="feed_chef_share_subject">Feed Chef Recipe: %s</string>
     <string name="feed_chef_add_to_timelines">Add to Timelines</string>
     <string name="feed_chef_edit_recipe">Edit</string>

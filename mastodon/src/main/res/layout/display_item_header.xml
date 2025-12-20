@@ -50,6 +50,8 @@
 			android:tint="?colorM3OnSurfaceVariant"
 			android:visibility="gone" />
 
+
+
 		<FrameLayout
 			android:id="@+id/collapse_btn"
 			android:layout_width="36dp"
@@ -197,6 +199,10 @@
 			android:textColor="?colorM3OnSurfaceVariant"
 			tools:text="9h ago"/>
 
+
+
 	</org.joinmastodon.android.ui.views.HeaderSubtitleLinearLayout>
+
+
 
 </RelativeLayout>

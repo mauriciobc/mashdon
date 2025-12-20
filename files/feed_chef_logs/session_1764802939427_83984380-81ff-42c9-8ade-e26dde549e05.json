@@ -1,0 +1,436 @@
+{
+  "recipe_id": "83984380-81ff-42c9-8ade-e26dde549e05",
+  "reliability": {
+    "errors": [],
+    "fallbacks": []
+  },
+  "session_id": "24dc224b-45c8-4e3a-a75b-57c7ea05500d",
+  "stages": {
+    "diet": {
+      "decisions": [
+        {
+          "author": "FlipboardBR@flipboard.com",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117739488905",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "JMarkOckerbloom@mastodon.social",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117621310007",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "cdarwin.bsky.social@bsky.brid.gy",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117580128411",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "WIRED@flipboard.com",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117514346890",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "BBC@c.im",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117450918104",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "Pinchy63@mstdn.ca",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117417004602",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "djangonews@mastodon.social",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117401887105",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "MeuRefugioNerd@mastodon.com.br",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117380838465",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "collectifission@greennuclear.online",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117340953454",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "CapybaraHourly@mastodon.social",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117244500786",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "hourlyslothbot@mastodon.seism0saurus.de",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117226997374",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "wordofthehour@mastodon.social",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117202419823",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "BirdPerHour@mas.to",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117195419020",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "keyboards@mastodon.social",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117172897949",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "macthemes@social.erambert.me",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117148296588",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "uchileradio@lile.cl",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117140021352",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "BBC@c.im",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117124949476",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "shodansafari@infosec.exchange",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117067953226",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "possumeveryhour@eu-isoe-west-1.com",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117064717349",
+          "verdict": "PASSED"
+        },
+        {
+          "author": "usercounts@mastodon.social",
+          "checks": {
+            "keyword_blocklist": "pass",
+            "network_reach": "unknown (included)",
+            "no_sensitive_media": false,
+            "min_content_length": 0,
+            "must_have_alt_text": false
+          },
+          "post_id": "115658117036235819",
+          "verdict": "PASSED"
+        }
+      ],
+      "duration_ms": 6,
+      "input_count": 20,
+      "network_reach_stats": {
+        "cache_size": 38,
+        "cache_status": "READY",
+        "fallback_active": false
+      },
+      "output_count": 20
+    },
+    "kitchen": {
+      "decisions": [
+        {
+          "post_id": "115658117580128411",
+          "rank": 1,
+          "score_breakdown": {
+            "base": 1.5,
+            "final_score": 1.5
+          }
+        },
+        {
+          "post_id": "115658117739488905",
+          "rank": 2,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117621310007",
+          "rank": 3,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117514346890",
+          "rank": 4,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117450918104",
+          "rank": 5,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117417004602",
+          "rank": 6,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117401887105",
+          "rank": 7,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117380838465",
+          "rank": 8,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117340953454",
+          "rank": 9,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117244500786",
+          "rank": 10,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117226997374",
+          "rank": 11,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117202419823",
+          "rank": 12,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117195419020",
+          "rank": 13,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117172897949",
+          "rank": 14,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117148296588",
+          "rank": 15,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117140021352",
+          "rank": 16,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117124949476",
+          "rank": 17,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117067953226",
+          "rank": 18,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117064717349",
+          "rank": 19,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        },
+        {
+          "post_id": "115658117036235819",
+          "rank": 20,
+          "score_breakdown": {
+            "base": 0.0,
+            "final_score": 0.0
+          }
+        }
+      ],
+      "duration_ms": 1,
+      "input_count": 20,
+      "output_count": 20
+    },
+    "pantry": {
+      "deduplicated_count": 20,
+      "duration_ms": 360,
+      "fetched_count": 20,
+      "hashtag_filtered_count": 20
+    }
+  },
+  "timestamp": "2025-12-03T23:02:19.058Z"
+}

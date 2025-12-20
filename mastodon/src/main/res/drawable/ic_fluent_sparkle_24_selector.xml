@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selector for sparkle icon - switches between regular and filled based on state -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@drawable/ic_fluent_sparkle_24_filled" android:state_activated="true"/>
+    <item android:drawable="@drawable/ic_fluent_sparkle_24_filled" android:state_checked="true"/>
+    <item android:drawable="@drawable/ic_fluent_sparkle_24_filled" android:state_selected="true"/>
+    <item android:drawable="@drawable/ic_fluent_sparkle_24_regular"/>
+</selector>

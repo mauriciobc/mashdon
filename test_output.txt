@@ -1,0 +1,65 @@
+Calculating task graph as no cached configuration is available for tasks: testDebugUnitTest --tests org.joinmastodon.android.algorithm.FeedEngineTest
+> Task :mastodon:preBuild UP-TO-DATE
+> Task :mastodon:preDebugBuild UP-TO-DATE
+> Task :mastodon:preDebugUnitTestBuild UP-TO-DATE
+> Task :mastodon:generateDebugResValues UP-TO-DATE
+> Task :mastodon:generateDebugBuildConfig UP-TO-DATE
+> Task :mastodon:javaPreCompileDebug UP-TO-DATE
+> Task :mastodon:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :mastodon:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :mastodon:generateDebugResources UP-TO-DATE
+> Task :mastodon:processDebugUnitTestJavaRes NO-SOURCE
+> Task :mastodon:processDebugNavigationResources UP-TO-DATE
+> Task :mastodon:extractDeepLinksDebug UP-TO-DATE
+> Task :mastodon:checkDebugAarMetadata UP-TO-DATE
+> Task :mastodon:mapDebugSourceSetPaths UP-TO-DATE
+> Task :mastodon:compileDebugNavigationResources UP-TO-DATE
+> Task :mastodon:packageDebugResources UP-TO-DATE
+> Task :mastodon:mergeDebugResources UP-TO-DATE
+> Task :mastodon:processDebugMainManifest UP-TO-DATE
+> Task :mastodon:parseDebugLocalResources UP-TO-DATE
+> Task :mastodon:processDebugManifest UP-TO-DATE
+> Task :mastodon:processDebugManifestForPackage UP-TO-DATE
+> Task :mastodon:processDebugResources UP-TO-DATE
+> Task :mastodon:compileDebugJavaWithJavac UP-TO-DATE
+> Task :mastodon:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :mastodon:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :mastodon:processDebugJavaRes UP-TO-DATE
+> Task :mastodon:compileDebugUnitTestJavaWithJavac UP-TO-DATE
+
+> Task :mastodon:testDebugUnitTest FAILED
+
+FeedEngineTest > testPantryDietKitchenFlow FAILED
+    java.lang.ExceptionInInitializerError at FeedEngineTest.java:46
+        Caused by: java.lang.NullPointerException at FeedEngineTest.java:46
+
+FeedEngineTest > testKeywordBlocklist FAILED
+    java.lang.NoClassDefFoundError at FeedEngineTest.java:46
+        Caused by: java.lang.ExceptionInInitializerError at FeedEngineTest.java:46
+
+FeedEngineTest > testRelevanceSortingOverridesScore FAILED
+    java.lang.NoClassDefFoundError at FeedEngineTest.java:46
+        Caused by: java.lang.ExceptionInInitializerError at FeedEngineTest.java:46
+
+3 tests completed, 3 failed
+
+[Incubating] Problems report is available at: file:///home/mauriciobc/Documentos/Code/moshidon/build/reports/problems/problems-report.html
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':mastodon:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/mauriciobc/Documentos/Code/moshidon/mastodon/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD FAILED in 878ms
+24 actionable tasks: 1 executed, 23 up-to-date
+Configuration cache entry stored.

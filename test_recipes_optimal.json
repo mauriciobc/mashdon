@@ -1,0 +1,702 @@
+{
+  "description": "Optimal Test Recipes for Feed Chef Algorithm Evaluation",
+  "version": "1.0",
+  "created": "2025-12-04",
+  "purpose": "Comprehensive testing of all Feed Chef algorithm components",
+  "test_recipes": [
+    {
+      "id": "test-baseline-001",
+      "meta": {
+        "name": "🎯 Baseline Control",
+        "icon": "🎯",
+        "version": 1
+      },
+      "description": "Minimal configuration to establish baseline behavior. No modifiers, no filters.",
+      "test_goals": [
+        "Establish baseline post count",
+        "Verify basic scope fetching works",
+        "Confirm chronological ordering without modifiers"
+      ],
+      "pantry": {
+        "scope": "home",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix",
+        "network_reach": {
+          "enabled": false
+        }
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "chronological",
+        "modifiers": []
+      }
+    },
+    {
+      "id": "test-heat-only-002",
+      "meta": {
+        "name": "🔥 Heat Threshold Test",
+        "icon": "🔥",
+        "version": 1
+      },
+      "description": "Tests heat modifier in isolation with P50 threshold (should filter ~50% of posts)",
+      "test_goals": [
+        "Verify percentile calculation is correct",
+        "Confirm ~50% filter rate with P50",
+        "Validate low-engagement posts are removed"
+      ],
+      "expected_behavior": {
+        "filter_rate": "~50%",
+        "remaining_posts_quality": "above median engagement"
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "heat",
+            "percentile_threshold": 50
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-freshness-only-003",
+      "meta": {
+        "name": "⏰ Freshness Decay Test",
+        "icon": "⏰",
+        "version": 1
+      },
+      "description": "Tests freshness modifier with 6-hour decay (360 min). Posts older than 6h should have score near 0.",
+      "test_goals": [
+        "Verify time-based decay formula",
+        "Confirm recent posts rank higher",
+        "Validate decay_minutes parameter works correctly"
+      ],
+      "expected_behavior": {
+        "6h_old_post_score_multiplier": "~0",
+        "3h_old_post_score_multiplier": "~0.5",
+        "fresh_post_score_multiplier": "~1.0"
+      },
+      "pantry": {
+        "scope": "local",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "freshness",
+            "decay_minutes": 360
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-sentiment-boost-004",
+      "meta": {
+        "name": "😊 Sentiment Boost Test",
+        "icon": "😊",
+        "version": 1
+      },
+      "description": "Tests sentiment boost modifier. Positive posts should receive 20% score boost.",
+      "test_goals": [
+        "Verify SimpleSentimentAnalyzer integration",
+        "Confirm positive sentiment detection",
+        "Validate boost calculation (1 + sentiment * 0.2)"
+      ],
+      "expected_behavior": {
+        "positive_post_boost": "up to 20%",
+        "neutral_post_boost": "0%",
+        "negative_post_boost": "0% (no penalty unless positive_only)"
+      },
+      "pantry": {
+        "scope": "home",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "sentiment_boost",
+            "sentiment_boost": 0.2
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-similarity-cluster-005",
+      "meta": {
+        "name": "🔗 Similarity Clustering Test",
+        "icon": "🔗",
+        "version": 1
+      },
+      "description": "Tests TF-IDF similarity clustering. Should group similar posts and limit to 2 per cluster.",
+      "test_goals": [
+        "Verify TFIDFCalculator works correctly",
+        "Confirm K-Medoids clustering groups similar content",
+        "Validate max_per_cluster is respected",
+        "Test cluster_strategy 'best_score' selection"
+      ],
+      "expected_behavior": {
+        "similar_posts_grouped": true,
+        "max_per_topic": 2,
+        "best_scoring_selected": true
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 20,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "similarity_cluster",
+            "similarity_threshold": 0.5,
+            "max_per_cluster": 2,
+            "cluster_strategy": "best_score"
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-diversity-006",
+      "meta": {
+        "name": "🌈 Diversity Filter Test",
+        "icon": "🌈",
+        "version": 1
+      },
+      "description": "Tests author diversity. Should limit posts per author to prevent feed domination.",
+      "test_goals": [
+        "Verify posts are grouped by author",
+        "Confirm max_per_cluster limits author posts",
+        "Validate diverse feed output"
+      ],
+      "expected_behavior": {
+        "max_posts_per_author": 3,
+        "author_variety": "maximized"
+      },
+      "pantry": {
+        "scope": "home",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "diversity",
+            "diversity_dimensions": ["author"],
+            "max_per_cluster": 3
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-hashtag-focus-007",
+      "meta": {
+        "name": "#️⃣ Hashtag Include Test",
+        "icon": "#️⃣",
+        "version": 1
+      },
+      "description": "Tests hashtag inclusion with fetch_strategy 'mix'. Should prioritize hashtag content.",
+      "test_goals": [
+        "Verify parallel hashtag fetching",
+        "Confirm hashtag posts appear before scope posts",
+        "Validate deduplication works correctly"
+      ],
+      "expected_behavior": {
+        "hashtag_posts_priority": "first",
+        "mix_ratio": "50% hashtag / 50% scope",
+        "no_duplicates": true
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": ["tech", "programming"],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": []
+      }
+    },
+    {
+      "id": "test-diet-strict-008",
+      "meta": {
+        "name": "🥗 Strict Diet Test",
+        "icon": "🥗",
+        "version": 1
+      },
+      "description": "Tests all diet hard filters together. Should significantly reduce post count.",
+      "test_goals": [
+        "Verify must_have_media filter",
+        "Verify must_have_alt_text filter",
+        "Verify no_sensitive_media filter",
+        "Verify min_content_length filter",
+        "Verify positive_only filter",
+        "Measure combined filter rate"
+      ],
+      "expected_behavior": {
+        "filter_rate": ">70%",
+        "remaining_posts": "high quality, accessible, positive"
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": true,
+          "must_have_alt_text": true,
+          "no_sensitive_media": true,
+          "min_content_length": 50,
+          "positive_only": true
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": []
+      }
+    },
+    {
+      "id": "test-keyword-blocklist-009",
+      "meta": {
+        "name": "🚫 Keyword Blocklist Test",
+        "icon": "🚫",
+        "version": 1
+      },
+      "description": "Tests keyword blocklist with word boundary matching.",
+      "test_goals": [
+        "Verify word boundary regex works",
+        "Confirm exact word match (not substring)",
+        "Validate case-insensitive matching"
+      ],
+      "expected_behavior": {
+        "blocked_words_filtered": true,
+        "partial_matches_kept": true,
+        "case_insensitive": true
+      },
+      "pantry": {
+        "scope": "local",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": ["spam", "crypto", "nft"]
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": []
+      }
+    },
+    {
+      "id": "test-network-reach-010",
+      "meta": {
+        "name": "🕸️ Network Reach Test",
+        "icon": "🕸️",
+        "version": 1
+      },
+      "description": "Tests social graph filtering. Only posts from 2-degree connections or closer.",
+      "test_goals": [
+        "Verify NetworkReachCalculator integration",
+        "Confirm degree calculation works",
+        "Validate include_unknown fallback behavior"
+      ],
+      "expected_behavior": {
+        "max_degrees_filter": "2 or closer",
+        "unknown_users": "excluded",
+        "own_posts": "always included"
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix",
+        "network_reach": {
+          "enabled": true,
+          "max_degrees": 2,
+          "include_self": true,
+          "include_unknown": false
+        }
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": []
+      }
+    },
+    {
+      "id": "test-combined-optimal-011",
+      "meta": {
+        "name": "⭐ Optimal Combined Recipe",
+        "icon": "⭐",
+        "version": 1
+      },
+      "description": "Combines optimal settings for federated timeline: high heat, freshness, clustering, diversity.",
+      "test_goals": [
+        "Verify all modifiers work together",
+        "Confirm modifier order is respected",
+        "Validate overall feed quality improvement"
+      ],
+      "expected_behavior": {
+        "high_engagement_posts": true,
+        "recent_posts_preferred": true,
+        "topic_diversity": true,
+        "author_diversity": true
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "heat",
+            "percentile_threshold": 70
+          },
+          {
+            "type": "freshness",
+            "decay_minutes": 1440
+          },
+          {
+            "type": "similarity_cluster",
+            "similarity_threshold": 0.6,
+            "max_per_cluster": 3,
+            "cluster_strategy": "best_score"
+          },
+          {
+            "type": "diversity",
+            "diversity_dimensions": ["author"],
+            "max_per_cluster": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-trending-boost-012",
+      "meta": {
+        "name": "📈 Trending Boost Test",
+        "icon": "📈",
+        "version": 1
+      },
+      "description": "Tests trending modifier. Should boost posts with trending hashtags.",
+      "test_goals": [
+        "Verify TrendAnalyzer integration",
+        "Confirm trending hashtag detection",
+        "Validate growth_threshold parameter"
+      ],
+      "expected_behavior": {
+        "trending_posts_boosted": true,
+        "growth_threshold": "2.0x baseline",
+        "time_window": "24 hours"
+      },
+      "pantry": {
+        "scope": "local",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "trending",
+            "time_window_hours": 24,
+            "growth_threshold": 2.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-scope-home-vs-federated-013",
+      "meta": {
+        "name": "🏠 Home Scope Optimal",
+        "icon": "🏠",
+        "version": 1
+      },
+      "description": "Optimal settings for HOME timeline based on scope analysis.",
+      "test_goals": [
+        "Verify lower heat threshold for smaller feed",
+        "Confirm faster freshness decay for personal feed",
+        "Compare with federated optimal settings"
+      ],
+      "expected_behavior": {
+        "heat_threshold": "40 (lower for less content)",
+        "freshness_decay": "480 min (8h - faster engagement)",
+        "more_permissive": true
+      },
+      "pantry": {
+        "scope": "home",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "heat",
+            "percentile_threshold": 40
+          },
+          {
+            "type": "freshness",
+            "decay_minutes": 480
+          }
+        ]
+      }
+    },
+    {
+      "id": "test-more-like-this-014",
+      "meta": {
+        "name": "🔍 More Like This Test",
+        "icon": "🔍",
+        "version": 1
+      },
+      "description": "Tests 'More Like This' feature with pre-set focus keywords.",
+      "test_goals": [
+        "Verify active_focus_keywords sorting",
+        "Confirm TF-IDF similarity matching",
+        "Validate focus_decay persistence"
+      ],
+      "expected_behavior": {
+        "focus_keywords_used": true,
+        "similar_posts_ranked_higher": true,
+        "focus_persists": "until cleared"
+      },
+      "pantry": {
+        "scope": "federated",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": false,
+          "must_have_alt_text": false,
+          "no_sensitive_media": false,
+          "min_content_length": 0,
+          "positive_only": false
+        },
+        "keyword_blocklist": []
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [],
+        "active_focus_keywords": ["coffee", "espresso", "brewing", "beans", "grinder"],
+        "focus_decay": 1.0
+      }
+    },
+    {
+      "id": "test-extreme-filter-015",
+      "meta": {
+        "name": "⚠️ Extreme Filter Stress Test",
+        "icon": "⚠️",
+        "version": 1
+      },
+      "description": "Stress test with maximum filtering. Should handle edge case of very few posts.",
+      "test_goals": [
+        "Verify system handles low post count gracefully",
+        "Confirm no crashes with empty results",
+        "Validate fallback behavior"
+      ],
+      "expected_behavior": {
+        "filter_rate": ">95%",
+        "handles_empty": true,
+        "no_crashes": true
+      },
+      "pantry": {
+        "scope": "local",
+        "hashtags_include": [],
+        "hashtags_exclude": [],
+        "fetch_strategy": "mix"
+      },
+      "diet": {
+        "hard_filters": {
+          "must_have_media": true,
+          "must_have_alt_text": true,
+          "no_sensitive_media": true,
+          "min_content_length": 200,
+          "positive_only": true
+        },
+        "keyword_blocklist": ["the", "a", "is", "are"]
+      },
+      "kitchen": {
+        "base_sort": "score",
+        "modifiers": [
+          {
+            "type": "heat",
+            "percentile_threshold": 95
+          }
+        ]
+      }
+    }
+  ],
+  "evaluation_matrix": {
+    "metrics_to_measure": [
+      "initial_post_count",
+      "after_pantry_count",
+      "after_diet_count",
+      "after_kitchen_count",
+      "diet_filter_rate",
+      "kitchen_filter_rate",
+      "overall_filter_rate",
+      "score_mean",
+      "score_median",
+      "score_p90",
+      "execution_time_ms"
+    ],
+    "quality_indicators": [
+      "engagement_rate_improvement",
+      "freshness_distribution",
+      "topic_diversity_score",
+      "author_diversity_score"
+    ],
+    "comparison_pairs": [
+      ["test-baseline-001", "test-combined-optimal-011"],
+      ["test-heat-only-002", "test-freshness-only-003"],
+      ["test-scope-home-vs-federated-013", "test-combined-optimal-011"],
+      ["test-diet-strict-008", "test-baseline-001"]
+    ]
+  },
+  "usage_instructions": {
+    "single_recipe": "python3 evaluate_recipes.py --recipe-file test_recipes_optimal.json --detailed",
+    "compare_all": "python3 evaluate_recipes.py --recipe-file test_recipes_optimal.json --compare",
+    "with_api": "python3 evaluate_recipes.py --recipe-file test_recipes_optimal.json --use-api",
+    "html_report": "python3 evaluate_recipes.py --recipe-file test_recipes_optimal.json --html --output test_report.html"
+  }
+}

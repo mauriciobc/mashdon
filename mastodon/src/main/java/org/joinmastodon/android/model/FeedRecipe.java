@@ -67,6 +67,9 @@ public class FeedRecipe extends BaseModel {
         @SerializedName("keyword_blocklist")
         public List<String> keywordBlocklist = new ArrayList<>();
 
+        @SerializedName("min_content_length")
+        public Integer legacyMinContentLength;
+
         public static class HardFilters {
             @SerializedName("must_have_media")
             public boolean mustHaveMedia;
@@ -86,6 +89,68 @@ public class FeedRecipe extends BaseModel {
         public String baseSort = "score"; // 'chronological' or 'score'
         @SerializedName("modifiers")
         public List<Modifier> modifiers = new ArrayList<>();
+        
+        /**
+         * Active focus keywords for "More Like This" feature.
+         * When the user clicks "More Like This" on a post, we extract the top TF-IDF terms
+         * and save them here. This allows the focus to survive app restarts.
+         * 
+         * Example: ["espresso", "coffee", "beans", "grinder", "brewing"]
+         * 
+         * On feed refresh, these keywords are used to recreate a reference vector
+         * and sort posts by similarity.
+         */
+        @SerializedName("active_focus_keywords")
+        public List<String> activeFocusKeywords;
+        
+        /**
+         * Stored weights for focus keywords (parallel to activeFocusKeywords).
+         * Preserves the TF-IDF importance from the original extraction.
+         * 
+         * Example: If activeFocusKeywords = ["espresso", "coffee", "beans"]
+         * then activeFocusWeights might be [0.85, 0.72, 0.65]
+         * 
+         * If null, all keywords are treated with equal weight (1.0).
+         */
+        @SerializedName("active_focus_weights")
+        public List<Double> activeFocusWeights;
+        
+        /**
+         * Decay factor for focus keywords (0.0 to 1.0).
+         * Applied each time the feed is refreshed to gradually fade the focus.
+         * 
+         * - 1.0 = No decay (focus persists indefinitely)
+         * - 0.9 = 10% decay per refresh (focus fades slowly)
+         * - 0.0 = Instant decay (focus is cleared on refresh)
+         * 
+         * Default is 1.0 (no automatic decay - user must explicitly clear focus).
+         */
+        @SerializedName("focus_decay")
+        public float focusDecay = 1.0f;
+        
+        /**
+         * Enable fuzzy matching for "More Like This" feature.
+         * When true, uses synonym expansion and trigrams for better cross-language matching.
+         * 
+         * Disable on low-end devices to save memory and CPU.
+         * Default is true.
+         */
+        @SerializedName("enable_fuzzy_matching")
+        public boolean enableFuzzyMatching = true;
+        
+        /**
+         * Active focus hashtags for "More Like This" feature.
+         * Extracted from the source status's tags when user clicks "More Like This".
+         * Hashtags are prioritized over keywords for API searches because they work
+         * on all Mastodon instances (with or without ElasticSearch).
+         * 
+         * Example: ["linux", "opensource", "coding"]
+         * 
+         * Note: This field may be null in older recipes (backwards compatibility).
+         * Always use null-safe checks: List<String> hashtags = (activeFocusHashtags != null) ? activeFocusHashtags : Collections.emptyList();
+         */
+        @SerializedName("active_focus_hashtags")
+        public List<String> activeFocusHashtags;
 
         public static class Modifier {
             @SerializedName("type")
@@ -110,6 +175,31 @@ public class FeedRecipe extends BaseModel {
             public Integer timeWindowHours;
             @SerializedName("growth_threshold")
             public Double growthThreshold;
+        }
+    }
+
+    /**
+     * Migrates legacy recipe fields to the current schema.
+     * 
+     * Handles:
+     * - Legacy diet.min_content_length -> diet.hardFilters.minContentLength
+     * - Ensures diet.hardFilters is never null when diet exists
+     */
+    public void migrate() {
+        // Ensure hardFilters is never null when diet exists
+        if (diet != null && diet.hardFilters == null) {
+            diet.hardFilters = new DietConfig.HardFilters();
+        }
+        
+        // Migrate legacy min_content_length from diet root to hardFilters
+        if (diet != null && diet.legacyMinContentLength != null) {
+            // Only migrate if hardFilters.minContentLength hasn't been explicitly set
+            // (primitive int defaults to 0, so we check if it's still at default)
+            if (diet.hardFilters.minContentLength == 0) {
+                diet.hardFilters.minContentLength = diet.legacyMinContentLength;
+            }
+            // Clear legacy field after migration
+            diet.legacyMinContentLength = null;
         }
     }
 }

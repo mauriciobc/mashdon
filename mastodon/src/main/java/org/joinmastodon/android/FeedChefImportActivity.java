@@ -41,6 +41,10 @@ public class FeedChefImportActivity extends Activity {
                     Gson gson = MastodonAPIController.gson;
                     FeedRecipe recipe = gson.fromJson(json, FeedRecipe.class);
                     
+                    if (recipe != null) {
+                        recipe.migrate();
+                    }
+                    
                     // Validate recipe and meta are non-null before proceeding
                     if (recipe == null) {
                         Log.e(TAG, "Invalid recipe: recipe is null");

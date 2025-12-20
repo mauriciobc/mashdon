@@ -19,8 +19,12 @@ public class PostSimilarityCalculator {
     // Cache for tags to avoid creating HashSets repeatedly
     private final Map<String, Set<String>> tagCache = new HashMap<>();
 
-    private static final double WEIGHT_HASHTAG = 0.3;
-    private static final double WEIGHT_TEXT = 0.5;
+    // Rebalanced weights: Hashtags are rarely used on Mastodon, so we shift 
+    // weight toward enriched text (with synonyms + trigrams) for better matching.
+    // Old: Hashtag 0.3, Text 0.5, Author 0.2
+    // New: Hashtag 0.1, EnrichedText 0.7, Author 0.2
+    private static final double WEIGHT_HASHTAG = 0.1;
+    private static final double WEIGHT_TEXT = 0.7;
     private static final double WEIGHT_AUTHOR = 0.2;
 
     public PostSimilarityCalculator() {
@@ -125,7 +129,15 @@ public class PostSimilarityCalculator {
 
     private double authorSimilarity(Status post1, Status post2) {
         if (post1.account == null || post2.account == null) return 0.0;
-        // String.equals is fast enough
         return post1.account.id.equals(post2.account.id) ? 1.0 : 0.0;
+    }
+
+    /**
+     * Returns the cached TF-IDF vector for a post ID.
+     * Useful for debug overlays to show "why" a post was ranked.
+     * Returns null if the cache was not warmed with prepare().
+     */
+    public TFIDFCalculator.SparseVector getVectorFromCache(String statusId) {
+        return vectorCache.get(statusId);
     }
 }

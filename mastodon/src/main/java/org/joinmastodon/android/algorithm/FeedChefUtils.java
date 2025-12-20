@@ -1,93 +1,195 @@
 package org.joinmastodon.android.algorithm;
 
+import org.joinmastodon.android.algorithm.TFIDFCalculator.SparseVector;
 import org.joinmastodon.android.model.Hashtag;
 import org.joinmastodon.android.model.Status;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * Utility class for Feed Chef algorithm logic.
- * Extracted to facilitate unit testing without Android dependencies.
+ * Stateless, allocation-conscious, deterministic.
  */
 public class FeedChefUtils {
 
     /**
-     * Normalizes a hashtag by removing the leading '#' (if present) and converting
-     * to lowercase.
-     * This ensures that hashtags like "#ux" are treated as "ux" for comparison and
-     * search.
+     * EXTRACTOR: Saves the "Why".
+     * Extracts top N terms from a TF-IDF vector for persistence.
+     * Saves user intent without saving the fragile math.
      */
-    public static String normalizeHashtag(String tag) {
-        if (tag == null)
-            return null;
-        String normalized = tag.trim();
-        // Remove '#' from start if present
-        if (normalized.startsWith("#")) {
-            normalized = normalized.substring(1);
+    public static List<String> extractTopKeywords(SparseVector vector, int limit) {
+        if (vector == null || vector.vector.isEmpty()) {
+            return Collections.emptyList();
         }
-        return normalized.toLowerCase();
+
+        List<Map.Entry<String, Double>> entries = new ArrayList<>(vector.vector.entrySet());
+
+        // Sort Descending: O(N log N).
+        // For a post (max ~50 unique words), this is negligible.
+        // Don't over-optimize with MinHeaps unless posts get huge.
+        Collections.sort(entries, (e1, e2) -> Double.compare(e2.getValue(), e1.getValue()));
+
+        List<String> keywords = new ArrayList<>();
+        for (int i = 0; i < Math.min(entries.size(), limit); i++) {
+            keywords.add(entries.get(i).getKey());
+        }
+
+        return keywords;
+    }
+    
+    /**
+     * EXTRACTOR WITH WEIGHTS: Extracts top N terms AND their weights.
+     * Returns a pair: [0] = keywords list, [1] = weights list (parallel arrays).
+     * 
+     * Use this for "More Like This" to preserve importance ranking.
+     */
+    public static KeywordsWithWeights extractTopKeywordsWithWeights(SparseVector vector, int limit) {
+        if (vector == null || vector.vector.isEmpty()) {
+            return new KeywordsWithWeights(Collections.emptyList(), Collections.emptyList());
+        }
+
+        List<Map.Entry<String, Double>> entries = new ArrayList<>(vector.vector.entrySet());
+        Collections.sort(entries, (e1, e2) -> Double.compare(e2.getValue(), e1.getValue()));
+
+        List<String> keywords = new ArrayList<>();
+        List<Double> weights = new ArrayList<>();
+        
+        // Normalize weights to 0.0-1.0 range based on max
+        double maxWeight = entries.isEmpty() ? 1.0 : entries.get(0).getValue();
+        if (maxWeight <= 0) maxWeight = 1.0;
+        
+        for (int i = 0; i < Math.min(entries.size(), limit); i++) {
+            Map.Entry<String, Double> e = entries.get(i);
+            keywords.add(e.getKey());
+            weights.add(e.getValue() / maxWeight); // Normalize to 0-1
+        }
+
+        return new KeywordsWithWeights(keywords, weights);
+    }
+    
+    /**
+     * Holder for keywords and their corresponding weights.
+     */
+    public static class KeywordsWithWeights {
+        public final List<String> keywords;
+        public final List<Double> weights;
+        
+        public KeywordsWithWeights(List<String> keywords, List<Double> weights) {
+            this.keywords = keywords;
+            this.weights = weights;
+        }
     }
 
-    public static boolean hasMatchingHashtag(Status status, List<String> requiredHashtags) {
-        if (requiredHashtags == null || requiredHashtags.isEmpty()) {
-            return true; // If no required hashtags, accept any post (or logic should be handled by
-                         // caller)
-            // Note: Caller usually checks if list is empty before calling this for
-            // inclusion logic.
-            // For exclusion logic, if list is empty, we return false (no match).
-            // But here we return true to indicate "match found" if the set of requirements
-            // is empty?
-            // Actually, if requiredHashtags is empty, "hasMatchingHashtag" is technically
-            // false (no match found).
-            // However, the original implementation returned true.
-            // Let's stick to the original logic but clarify:
-            // "Does this post satisfy the requirement of having one of these tags?"
-            // If the requirement list is empty, the requirement is trivially satisfied?
-            // No, wait.
-            // Original logic:
-            // if (requiredHashtags == null || requiredHashtags.isEmpty()) {
-            // return true; // Se não há hashtags requeridas, aceita qualquer post
-            // }
-            // This implies it was used for INCLUSION.
-            // For EXCLUSION, if list is empty, we shouldn't match.
-            // But the caller usually checks !isEmpty() before calling.
-            // Let's keep it compatible but maybe we should split logic or just rely on
-            // caller.
+    /**
+     * RECONSTRUCTOR: Restores the "Why".
+     * Creates a standard unit-weight vector for "Cold Start" similarity.
+     */
+    public static SparseVector createReferenceVectorFromKeywords(List<String> keywords) {
+        if (keywords == null || keywords.isEmpty()) {
+            return new SparseVector(Collections.emptyMap(), 0.0);
         }
 
-        Status contentStatus = status.reblog != null ? status.reblog : status;
+        Map<String, Double> vectorMap = new HashMap<>();
+        double sumSquares = 0.0;
 
-        if (contentStatus.tags == null || contentStatus.tags.isEmpty()) {
-            return false; // Post without tags cannot have required hashtags
+        for (String word : keywords) {
+            vectorMap.put(word, 1.0);
+            sumSquares += 1.0;
         }
 
-        // Normalize required hashtags
-        List<String> normalizedRequired = new ArrayList<>();
-        for (String tag : requiredHashtags) {
+        return new SparseVector(vectorMap, Math.sqrt(sumSquares));
+    }
+    
+    /**
+     * RECONSTRUCTOR WITH WEIGHTS: Restores the "Why" with original importance.
+     * Uses stored weights instead of flat 1.0 for better reconstruction.
+     * 
+     * @param keywords The saved keywords
+     * @param weights The saved weights (parallel to keywords). If null, falls back to 1.0.
+     */
+    public static SparseVector createReferenceVectorFromKeywords(List<String> keywords, List<Double> weights) {
+        if (keywords == null || keywords.isEmpty()) {
+            return new SparseVector(Collections.emptyMap(), 0.0);
+        }
+        
+        // Fallback to equal weights if none provided
+        if (weights == null || weights.size() != keywords.size()) {
+            return createReferenceVectorFromKeywords(keywords);
+        }
+
+        Map<String, Double> vectorMap = new HashMap<>();
+        double sumSquares = 0.0;
+
+        for (int i = 0; i < keywords.size(); i++) {
+            String word = keywords.get(i);
+            double weight = weights.get(i);
+            if (weight <= 0) weight = 0.1; // Minimum weight to avoid zero
+            
+            vectorMap.put(word, weight);
+            sumSquares += weight * weight;
+        }
+
+        return new SparseVector(vectorMap, Math.sqrt(sumSquares));
+    }
+
+    /**
+     * Normalizes a hashtag: trim, remove #, lowercase.
+     * Returns empty string for null input (no allocation of null checks downstream).
+     */
+    public static String normalizeHashtag(String tag) {
+        if (tag == null) return "";
+        return tag.trim().replace("#", "").toLowerCase();
+    }
+
+    /**
+     * CHECKER: Strict deterministic check.
+     * Returns TRUE only if the status contains one of the target tags.
+     * Returns FALSE if targetTags is null or empty.
+     * 
+     * @param status The post to check
+     * @param targetTags A pre-normalized Set of tags (lowercase, no #). Caller owns normalization.
+     */
+    public static boolean hasMatchingHashtag(Status status, Set<String> targetTags) {
+        // 1. Fast Fail
+        if (targetTags == null || targetTags.isEmpty()) return false;
+
+        Status content = status.reblog != null ? status.reblog : status;
+        if (content.tags == null || content.tags.isEmpty()) return false;
+
+        // 2. O(N) Scan with O(1) Lookup
+        for (Hashtag postTag : content.tags) {
+            if (postTag.name == null) continue;
+
+            String normalized = normalizeHashtag(postTag.name);
+            if (targetTags.contains(normalized)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * CHECKER: List-based overload for backward compatibility.
+     * Converts List to Set internally - use Set version if calling in a loop.
+     * Returns FALSE if targetTags is null or empty.
+     */
+    public static boolean hasMatchingHashtag(Status status, List<String> targetTags) {
+        if (targetTags == null || targetTags.isEmpty()) return false;
+        
+        // Convert once, then delegate
+        Set<String> normalizedSet = new java.util.HashSet<>();
+        for (String tag : targetTags) {
             String normalized = normalizeHashtag(tag);
-            if (normalized != null && !normalized.isEmpty()) {
-                normalizedRequired.add(normalized);
+            if (!normalized.isEmpty()) {
+                normalizedSet.add(normalized);
             }
         }
-
-        if (normalizedRequired.isEmpty()) {
-            // If we filtered out all required tags (e.g. they were all empty strings),
-            // then we effectively have an empty requirement list.
-            // Original logic returned true here.
-            return true;
-        }
-
-        // Check if any tag of the post matches the required ones
-        for (Hashtag postTag : contentStatus.tags) {
-            if (postTag.name != null) {
-                String normalizedPostTag = postTag.name.toLowerCase();
-                if (normalizedRequired.contains(normalizedPostTag)) {
-                    return true; // Match found
-                }
-            }
-        }
-
-        return false; // No hashtag matched
+        
+        return hasMatchingHashtag(status, normalizedSet);
     }
 }

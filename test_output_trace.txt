@@ -1,0 +1,57 @@
+Reusing configuration cache.
+> Task :mastodon:preBuild UP-TO-DATE
+> Task :mastodon:preDebugBuild UP-TO-DATE
+> Task :mastodon:preDebugUnitTestBuild UP-TO-DATE
+> Task :mastodon:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :mastodon:generateDebugResValues UP-TO-DATE
+> Task :mastodon:javaPreCompileDebug UP-TO-DATE
+> Task :mastodon:generateDebugBuildConfig UP-TO-DATE
+> Task :mastodon:javaPreCompileDebugUnitTest UP-TO-DATE
+> Task :mastodon:processDebugUnitTestJavaRes NO-SOURCE
+> Task :mastodon:extractDeepLinksDebug UP-TO-DATE
+> Task :mastodon:processDebugNavigationResources UP-TO-DATE
+> Task :mastodon:generateDebugResources UP-TO-DATE
+> Task :mastodon:checkDebugAarMetadata UP-TO-DATE
+> Task :mastodon:mapDebugSourceSetPaths UP-TO-DATE
+> Task :mastodon:compileDebugNavigationResources UP-TO-DATE
+> Task :mastodon:packageDebugResources UP-TO-DATE
+> Task :mastodon:mergeDebugResources UP-TO-DATE
+> Task :mastodon:processDebugMainManifest UP-TO-DATE
+> Task :mastodon:parseDebugLocalResources UP-TO-DATE
+> Task :mastodon:processDebugManifest UP-TO-DATE
+> Task :mastodon:processDebugManifestForPackage UP-TO-DATE
+> Task :mastodon:processDebugResources UP-TO-DATE
+> Task :mastodon:compileDebugJavaWithJavac UP-TO-DATE
+> Task :mastodon:bundleDebugClassesToRuntimeJar UP-TO-DATE
+> Task :mastodon:bundleDebugClassesToCompileJar UP-TO-DATE
+> Task :mastodon:processDebugJavaRes UP-TO-DATE
+> Task :mastodon:compileDebugUnitTestJavaWithJavac
+
+> Task :mastodon:testDebugUnitTest FAILED
+
+FeedEngineTest > testPantryDietKitchenFlow FAILED
+    java.lang.ExceptionInInitializerError at FeedEngineTest.java:47
+        Caused by: java.lang.NullPointerException at FeedEngineTest.java:47
+
+FeedEngineTest > testKeywordBlocklist FAILED
+    java.lang.NoClassDefFoundError at FeedEngineTest.java:47
+        Caused by: java.lang.ExceptionInInitializerError at FeedEngineTest.java:47
+
+FeedEngineTest > testRelevanceSortingOverridesScore FAILED
+    java.lang.NoClassDefFoundError at FeedEngineTest.java:47
+        Caused by: java.lang.ExceptionInInitializerError at FeedEngineTest.java:47
+
+3 tests completed, 3 failed
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':mastodon:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/mauriciobc/Documentos/Code/moshidon/mastodon/build/reports/tests/testDebugUnitTest/index.html
+
+* Try:
+> Run with --scan to get full insights.
+
+BUILD FAILED in 812ms
+24 actionable tasks: 2 executed, 22 up-to-date
+Configuration cache entry reused.
