@@ -25,6 +25,11 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
+import androidx.core.splashscreen.SplashScreen;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.joinmastodon.android.R;
 import org.joinmastodon.android.api.ObjectValidationException;
 import org.joinmastodon.android.api.requests.search.GetSearchResults;
 import org.joinmastodon.android.api.session.AccountSession;
@@ -57,106 +62,114 @@ import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
 
 public class MainActivity extends FragmentStackActivity implements ProvidesAssistContent {
-	private static final String TAG="MainActivity";
+	private static final String TAG = "MainActivity";
 
 	@Override
-	protected void onCreate(@Nullable Bundle savedInstanceState){
-		AccountSession session=getCurrentSession();
+	protected void onCreate(@Nullable Bundle savedInstanceState) {
+		SplashScreen.installSplashScreen(this);
+		AccountSession session = getCurrentSession();
 		UiUtils.setUserPreferredTheme(this, session);
 		super.onCreate(savedInstanceState);
 
-		Thread.UncaughtExceptionHandler defaultHandler=Thread.getDefaultUncaughtExceptionHandler();
-		Thread.setDefaultUncaughtExceptionHandler((t, e)->{
-			File file=new File(MastodonApp.context.getFilesDir(), "crash.log");
-			try(FileOutputStream out=new FileOutputStream(file)){
-				PrintWriter writer=new PrintWriter(out);
-				writer.println(BuildConfig.VERSION_NAME+" ("+BuildConfig.VERSION_CODE+")");
+		Thread.UncaughtExceptionHandler defaultHandler = Thread.getDefaultUncaughtExceptionHandler();
+		Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+			File file = new File(MastodonApp.context.getFilesDir(), "crash.log");
+			try (FileOutputStream out = new FileOutputStream(file)) {
+				PrintWriter writer = new PrintWriter(out);
+				writer.println(BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")");
 				writer.println(Instant.now().toString());
 				writer.println();
 				e.printStackTrace(writer);
 				writer.flush();
-			}catch(IOException x){
+			} catch (IOException x) {
 				Log.e(TAG, "Error writing crash.log", x);
-			}finally{
+			} finally {
 				defaultHandler.uncaughtException(t, e);
 			}
 		});
 
-		if(savedInstanceState==null){
+		if (savedInstanceState == null) {
 			restartHomeFragment();
 		}
 
-		if(GithubSelfUpdater.needSelfUpdating()){
+		if (GithubSelfUpdater.needSelfUpdating()) {
 			GithubSelfUpdater.getInstance().maybeCheckForUpdates();
 		}
 	}
 
 	@Override
-	protected void onNewIntent(Intent intent){
+	protected void onNewIntent(Intent intent) {
 		super.onNewIntent(intent);
 		AccountSessionManager.getInstance().maybeUpdateLocalInfo();
-		if (intent.hasExtra("fromExternalShare")) showFragmentForExternalShare(intent.getExtras());
+		if (intent.hasExtra("fromExternalShare"))
+			showFragmentForExternalShare(intent.getExtras());
 		else if (intent.getBooleanExtra("fromNotification", false)) {
-			String accountID=intent.getStringExtra("accountID");
-			try{
+			String accountID = intent.getStringExtra("accountID");
+			try {
 				AccountSessionManager.getInstance().getAccount(accountID);
-			}catch(IllegalStateException x){
+			} catch (IllegalStateException x) {
 				return;
 			}
-			if(intent.hasExtra("notification")){
-				Notification notification=Parcels.unwrap(intent.getParcelableExtra("notification"));
+			if (intent.hasExtra("notification")) {
+				Notification notification = Parcels.unwrap(intent.getParcelableExtra("notification"));
 				showFragmentForNotification(notification, accountID);
-			}else{
+			} else {
 				AccountSessionManager.getInstance().setLastActiveAccountID(accountID);
-				Bundle args=new Bundle();
+				Bundle args = new Bundle();
 				args.putString("account", accountID);
 				args.putString("tab", "notifications");
-				Fragment fragment=new HomeFragment();
+				Fragment fragment = new HomeFragment();
 				fragment.setArguments(args);
 				showFragmentClearingBackStack(fragment);
 			}
-		}else if(Intent.ACTION_VIEW.equals(intent.getAction())){
+		} else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
 			handleURL(intent.getData(), null);
-		}/*else if(intent.hasExtra(PackageInstaller.EXTRA_STATUS) && GithubSelfUpdater.needSelfUpdating()){
-			GithubSelfUpdater.getInstance().handleIntentFromInstaller(intent, this);
-		}*/
+		} /*
+			 * else if(intent.hasExtra(PackageInstaller.EXTRA_STATUS) &&
+			 * GithubSelfUpdater.needSelfUpdating()){
+			 * GithubSelfUpdater.getInstance().handleIntentFromInstaller(intent, this);
+			 * }
+			 */
 	}
 
-	public void handleURL(Uri uri, String accountID){
-		if(uri==null)
+	public void handleURL(Uri uri, String accountID) {
+		if (uri == null)
 			return;
-		if(!"https".equals(uri.getScheme()) && !"http".equals(uri.getScheme()))
+		if (!"https".equals(uri.getScheme()) && !"http".equals(uri.getScheme()))
 			return;
 		AccountSession session;
-		if(accountID==null)
-			session=AccountSessionManager.getInstance().getLastActiveAccount();
+		if (accountID == null)
+			session = AccountSessionManager.getInstance().getLastActiveAccount();
 		else
-			session=AccountSessionManager.get(accountID);
-		if(session==null || !session.activated)
+			session = AccountSessionManager.get(accountID);
+		if (session == null || !session.activated)
 			return;
 		openSearchQuery(uri.toString(), session.getID(), R.string.opening_link, false, null);
 	}
 
-	public void openSearchQuery(String q, String accountID, int progressText, boolean fromSearch, GetSearchResults.Type type){
+	public void openSearchQuery(String q, String accountID, int progressText, boolean fromSearch,
+			GetSearchResults.Type type) {
 		new GetSearchResults(q, type, true, null, 0, 0)
-				.setCallback(new Callback<>(){
+				.setCallback(new Callback<>() {
 					@Override
-					public void onSuccess(SearchResults result){
-						Bundle args=new Bundle();
+					public void onSuccess(SearchResults result) {
+						Bundle args = new Bundle();
 						args.putString("account", accountID);
-						if(result.statuses!=null && !result.statuses.isEmpty()){
+						if (result.statuses != null && !result.statuses.isEmpty()) {
 							args.putParcelable("status", Parcels.wrap(result.statuses.get(0)));
 							Nav.go(MainActivity.this, ThreadFragment.class, args);
-						}else if(result.accounts!=null && !result.accounts.isEmpty()){
+						} else if (result.accounts != null && !result.accounts.isEmpty()) {
 							args.putParcelable("profileAccount", Parcels.wrap(result.accounts.get(0)));
 							Nav.go(MainActivity.this, ProfileFragment.class, args);
-						}else{
-							Toast.makeText(MainActivity.this, fromSearch ? R.string.no_search_results : R.string.link_not_supported, Toast.LENGTH_SHORT).show();
+						} else {
+							Toast.makeText(MainActivity.this,
+									fromSearch ? R.string.no_search_results : R.string.link_not_supported,
+									Toast.LENGTH_SHORT).show();
 						}
 					}
 
 					@Override
-					public void onError(ErrorResponse error){
+					public void onError(ErrorResponse error) {
 						error.showToast(MainActivity.this);
 					}
 				})
@@ -164,10 +177,10 @@ public class MainActivity extends FragmentStackActivity implements ProvidesAssis
 				.exec(accountID);
 	}
 
-	private void showFragmentForNotification(Notification notification, String accountID){
-		try{
+	private void showFragmentForNotification(Notification notification, String accountID) {
+		try {
 			notification.postprocess();
-		}catch(ObjectValidationException x){
+		} catch (ObjectValidationException x) {
 			Log.w("MainActivity", x);
 			return;
 		}
@@ -183,29 +196,33 @@ public class MainActivity extends FragmentStackActivity implements ProvidesAssis
 			case "ProfileFragment" -> new ProfileFragment();
 			default -> null;
 		};
-		if (fragment == null) return;
+		if (fragment == null)
+			return;
 		args.putBoolean("_can_go_back", true);
 		fragment.setArguments(args);
 		showFragment(fragment);
 	}
 
-	private void maybeRequestNotificationsPermission(){
-		if(Build.VERSION.SDK_INT>=Build.VERSION_CODES.TIRAMISU && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED){
-			requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 100);
+	private void maybeRequestNotificationsPermission() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+				&& checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+			requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, 100);
 		}
 	}
 
 	/**
-	 * when opening app through a notification: if (thread) fragment "can go back", clear back stack
-	 * and show home fragment. upstream's implementation doesn't require this as it opens home first
-	 * and then immediately switches to the notification's ThreadFragment. this causes a black
+	 * when opening app through a notification: if (thread) fragment "can go back",
+	 * clear back stack
+	 * and show home fragment. upstream's implementation doesn't require this as it
+	 * opens home first
+	 * and then immediately switches to the notification's ThreadFragment. this
+	 * causes a black
 	 * screen in megalodon, for some reason, so i'm working around this that way.
- 	 */
+	 */
 	@Override
 	public void onBackPressed() {
 		Fragment currentFragment = getFragmentManager().findFragmentById(
-				(fragmentContainers.get(fragmentContainers.size() - 1)).getId()
-		);
+				(fragmentContainers.get(fragmentContainers.size() - 1)).getId());
 		Bundle currentArgs = currentFragment.getArguments();
 		if (fragmentContainers.size() != 1
 				|| currentArgs == null
@@ -221,24 +238,25 @@ public class MainActivity extends FragmentStackActivity implements ProvidesAssis
 			if (getIntent().getBooleanExtra("fromNotification", false)) {
 				args.putString("tab", "notifications");
 			}
-			Fragment fragment=new HomeFragment();
+			Fragment fragment = new HomeFragment();
 			fragment.setArguments(args);
 			showFragmentClearingBackStack(fragment);
 		}
 	}
 
-//	@Override
-//	public void onActivityResult(int requestCode, int resultCode, Intent data){
-//		if(requestCode==CAMERA_PIC_REQUEST_CODE && resultCode== Activity.RESULT_OK){
-//			E.post(new TakePictureRequestEvent());
-//		}
-//	}
+	// @Override
+	// public void onActivityResult(int requestCode, int resultCode, Intent data){
+	// if(requestCode==CAMERA_PIC_REQUEST_CODE && resultCode== Activity.RESULT_OK){
+	// E.post(new TakePictureRequestEvent());
+	// }
+	// }
 
 	@Override
 	public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
 		super.onRequestPermissionsResult(requestCode, permissions, grantResults);
 
-		if (requestCode == CAMERA_PERMISSION_CODE && (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)) {
+		if (requestCode == CAMERA_PERMISSION_CODE
+				&& (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED)) {
 			E.post(new TakePictureRequestEvent());
 		} else {
 			Toast.makeText(this, R.string.permission_required, Toast.LENGTH_SHORT);
@@ -259,47 +277,49 @@ public class MainActivity extends FragmentStackActivity implements ProvidesAssis
 	public void onProvideAssistContent(AssistContent assistContent) {
 		super.onProvideAssistContent(assistContent);
 		Fragment fragment = getCurrentFragment();
-		if (fragment != null) callFragmentToProvideAssistContent(fragment, assistContent);
+		if (fragment != null)
+			callFragmentToProvideAssistContent(fragment, assistContent);
 	}
 
-	public AccountSession getCurrentSession(){
+	public AccountSession getCurrentSession() {
 		AccountSession session;
-		Bundle args=new Bundle();
-		Intent intent=getIntent();
-		if(intent.hasExtra("fromExternalShare")) {
+		Bundle args = new Bundle();
+		Intent intent = getIntent();
+		if (intent.hasExtra("fromExternalShare")) {
 			return AccountSessionManager.getInstance()
 					.getAccount(intent.getStringExtra("account"));
 		}
 
 		boolean fromNotification = intent.getBooleanExtra("fromNotification", false);
 		boolean hasNotification = intent.hasExtra("notification");
-		if(fromNotification){
-			String accountID=intent.getStringExtra("accountID");
-			try{
-				session=AccountSessionManager.getInstance().getAccount(accountID);
-				if(!hasNotification) args.putString("tab", "notifications");
-			}catch(IllegalStateException x){
-				session=AccountSessionManager.getInstance().getLastActiveAccount();
+		if (fromNotification) {
+			String accountID = intent.getStringExtra("accountID");
+			try {
+				session = AccountSessionManager.getInstance().getAccount(accountID);
+				if (!hasNotification)
+					args.putString("tab", "notifications");
+			} catch (IllegalStateException x) {
+				session = AccountSessionManager.getInstance().getLastActiveAccount();
 			}
-		}else{
-			session=AccountSessionManager.getInstance().getLastActiveAccount();
+		} else {
+			session = AccountSessionManager.getInstance().getLastActiveAccount();
 		}
 		return session;
 	}
 
-	public void restartActivity(){
+	public void restartActivity() {
 		finish();
 		startActivity(new Intent(this, MainActivity.class));
 	}
 
-	public void restartHomeFragment(){
-		if(AccountSessionManager.getInstance().getLoggedInAccounts().isEmpty()){
+	public void restartHomeFragment() {
+		if (AccountSessionManager.getInstance().getLoggedInAccounts().isEmpty()) {
 			showFragmentClearingBackStack(new CustomWelcomeFragment());
-		}else{
+		} else {
 			AccountSession session;
-			Bundle args=new Bundle();
-			Intent intent=getIntent();
-			if(intent.hasExtra("fromExternalShare")) {
+			Bundle args = new Bundle();
+			Intent intent = getIntent();
+			if (intent.hasExtra("fromExternalShare")) {
 				AccountSessionManager.getInstance()
 						.setLastActiveAccountID(intent.getStringExtra("account"));
 				AccountSessionManager.getInstance().maybeUpdateLocalInfo(
@@ -310,31 +330,34 @@ public class MainActivity extends FragmentStackActivity implements ProvidesAssis
 
 			boolean fromNotification = intent.getBooleanExtra("fromNotification", false);
 			boolean hasNotification = intent.hasExtra("notification");
-			if(fromNotification){
-				String accountID=intent.getStringExtra("accountID");
-				try{
-					session=AccountSessionManager.getInstance().getAccount(accountID);
-					if(!hasNotification) args.putString("tab", "notifications");
-				}catch(IllegalStateException x){
-					session=AccountSessionManager.getInstance().getLastActiveAccount();
+			if (fromNotification) {
+				String accountID = intent.getStringExtra("accountID");
+				try {
+					session = AccountSessionManager.getInstance().getAccount(accountID);
+					if (!hasNotification)
+						args.putString("tab", "notifications");
+				} catch (IllegalStateException x) {
+					session = AccountSessionManager.getInstance().getLastActiveAccount();
 				}
-			}else{
-				session=AccountSessionManager.getInstance().getLastActiveAccount();
+			} else {
+				session = AccountSessionManager.getInstance().getLastActiveAccount();
 			}
 			AccountSessionManager.getInstance().maybeUpdateLocalInfo(session);
 			args.putString("account", session.getID());
-			Fragment fragment=session.activated ? new HomeFragment() : new AccountActivationFragment();
+			Fragment fragment = session.activated ? new HomeFragment() : new AccountActivationFragment();
 			fragment.setArguments(args);
-			if(fromNotification && hasNotification){
-				// Parcelables might not be compatible across app versions so this protects against possible crashes
-				// when a notification was received, then the app was updated, and then the user opened the notification
-				try{
-					Notification notification=Parcels.unwrap(intent.getParcelableExtra("notification"));
+			if (fromNotification && hasNotification) {
+				// Parcelables might not be compatible across app versions so this protects
+				// against possible crashes
+				// when a notification was received, then the app was updated, and then the user
+				// opened the notification
+				try {
+					Notification notification = Parcels.unwrap(intent.getParcelableExtra("notification"));
 					showFragmentForNotification(notification, session.getID());
-				}catch(BadParcelableException x){
+				} catch (BadParcelableException x) {
 					Log.w(TAG, x);
 				}
-			} else if (Intent.ACTION_VIEW.equals(intent.getAction())){
+			} else if (Intent.ACTION_VIEW.equals(intent.getAction())) {
 				handleURL(intent.getData(), null);
 			} else {
 				showFragmentClearingBackStack(fragment);
@@ -352,7 +375,8 @@ public class MainActivity extends FragmentStackActivity implements ProvidesAssis
 
 		final Configuration override = new Configuration(base.getResources().getConfiguration());
 
-		// This is the font multiplier, which should be multiplied by, because the system settings also play a role here
+		// This is the font multiplier, which should be multiplied by, because the
+		// system settings also play a role here
 		override.fontScale *= 1.15f;
 		final Context newBase = base.createConfigurationContext(override);
 

@@ -249,7 +249,7 @@ public class FeedEngineTest {
 
         // SEAM 1: Bypass Network Fetching
         @Override
-        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, String maxId, int count,
+        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, String maxId, int count,
                 FeedDecisionLogger logger, AtomicBoolean taskCancelled) {
             // Return a COPY of the mock data so the engine can mutate the list freely
             return new ArrayList<>(mockPantryData);

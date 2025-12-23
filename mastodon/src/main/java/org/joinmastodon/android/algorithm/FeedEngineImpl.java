@@ -51,7 +51,7 @@ public class FeedEngineImpl implements FeedEngine {
      * Duration to cache server trends to prevent rate limiting.
      */
     private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-    
+
     /**
      * Duration to cache "More Like This" search results to prevent rate limiting
      * from repeated pull-to-refresh.
@@ -77,7 +77,7 @@ public class FeedEngineImpl implements FeedEngine {
      */
     private volatile TrendAnalyzer.ServerTrendContext cachedServerTrends = null;
     private volatile long cachedServerTrendsTimestamp = 0;
-    
+
     /**
      * Cache for "More Like This" search results to prevent rate limiting.
      * Key: combination of hashtags/keywords used for search
@@ -86,17 +86,17 @@ public class FeedEngineImpl implements FeedEngine {
     private static class CachedSearchResult {
         final List<Status> results;
         final long timestamp;
-        
+
         CachedSearchResult(List<Status> results, long timestamp) {
             this.results = results;
             this.timestamp = timestamp;
         }
-        
+
         boolean isExpired(long ttlMs) {
             return (System.currentTimeMillis() - timestamp) > ttlMs;
         }
     }
-    
+
     private final Map<String, CachedSearchResult> moreLikeThisCache = Collections.synchronizedMap(new HashMap<>());
 
     public FeedEngineImpl(String accountID) {
@@ -425,7 +425,7 @@ public class FeedEngineImpl implements FeedEngine {
         return fetchPantry(config, null, null, 80, logger, taskCancelled);
     }
 
-    protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, 
+    protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
             String maxId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled)
             throws InterruptedException {
         // Use thread-safe lists for concurrent access
@@ -463,15 +463,20 @@ public class FeedEngineImpl implements FeedEngine {
                 latch.countDown();
             }
         }
-        
-        // 3. More Like This Search (only on first page, not when paginating, and only if focus is active)
-        // This runs in parallel with other fetches but has its own graceful error handling
+
+        // 3. More Like This Search (only on first page, not when paginating, and only
+        // if focus is active)
+        // This runs in parallel with other fetches but has its own graceful error
+        // handling
         if (maxId == null && kitchenConfig != null) {
-            List<String> hashtags = (kitchenConfig.activeFocusHashtags != null) ? kitchenConfig.activeFocusHashtags : Collections.emptyList();
-            List<String> keywords = (kitchenConfig.activeFocusKeywords != null) ? kitchenConfig.activeFocusKeywords : Collections.emptyList();
+            List<String> hashtags = (kitchenConfig.activeFocusHashtags != null) ? kitchenConfig.activeFocusHashtags
+                    : Collections.emptyList();
+            List<String> keywords = (kitchenConfig.activeFocusKeywords != null) ? kitchenConfig.activeFocusKeywords
+                    : Collections.emptyList();
             if (!hashtags.isEmpty() || !keywords.isEmpty()) {
                 try {
-                    // Fetch More Like This search (with graceful fallback - errors don't break feed)
+                    // Fetch More Like This search (with graceful fallback - errors don't break
+                    // feed)
                     List<Status> moreLikeThis = fetchMoreLikeThisSearch(kitchenConfig, logger, taskCancelled);
                     moreLikeThisResults.addAll(moreLikeThis);
                     logWithTrace("More Like This search returned " + moreLikeThis.size() + " statuses");
@@ -556,12 +561,12 @@ public class FeedEngineImpl implements FeedEngine {
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                 continue;
             }
-            
+
             if (seenIds.add(s.id)) {
                 unique.add(s);
             }
         }
-        
+
         // Add hashtag results (likely more relevant if explicitly searched)
         for (Status s : hashtagResults) {
             // Apply exclusion to explicit hashtag fetches too
@@ -681,66 +686,72 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Fetches statuses related to "More Like This" focus using the search API.
-     * Implements cache/debounce to prevent rate limiting from repeated pull-to-refresh.
+     * Implements cache/debounce to prevent rate limiting from repeated
+     * pull-to-refresh.
      * 
      * Strategy:
      * 1. Check cache first (TTL 30s)
      * 2. Prioritize hashtags (work on all instances, with or without ElasticSearch)
-     * 3. Fallback to keyword search only if no hashtags (simple query, no boolean operators)
+     * 3. Fallback to keyword search only if no hashtags (simple query, no boolean
+     * operators)
      * 4. Graceful fallback: if search fails, return empty list (don't break feed)
      * 
-     * @param config Kitchen config containing activeFocusKeywords and activeFocusHashtags
-     * @param logger Optional logger for decision tracking
+     * @param config        Kitchen config containing activeFocusKeywords and
+     *                      activeFocusHashtags
+     * @param logger        Optional logger for decision tracking
      * @param taskCancelled Cancellation signal
-     * @return List of related statuses (may be empty if search fails or no focus active)
+     * @return List of related statuses (may be empty if search fails or no focus
+     *         active)
      */
     private List<Status> fetchMoreLikeThisSearch(FeedRecipe.KitchenConfig config, FeedDecisionLogger logger,
             AtomicBoolean taskCancelled) throws InterruptedException {
         // Check if "More Like This" is active
-        List<String> hashtags = (config.activeFocusHashtags != null) ? config.activeFocusHashtags : Collections.emptyList();
-        List<String> keywords = (config.activeFocusKeywords != null) ? config.activeFocusKeywords : Collections.emptyList();
-        
+        List<String> hashtags = (config.activeFocusHashtags != null) ? config.activeFocusHashtags
+                : Collections.emptyList();
+        List<String> keywords = (config.activeFocusKeywords != null) ? config.activeFocusKeywords
+                : Collections.emptyList();
+
         if (hashtags.isEmpty() && keywords.isEmpty()) {
             logWithTrace("No active focus keywords/hashtags, skipping More Like This search");
             return Collections.emptyList();
         }
-        
+
         // Generate cache key from hashtags and keywords
         String cacheKey = generateSearchCacheKey(hashtags, keywords);
-        
+
         // Check cache first (prevent rate limiting from repeated pull-to-refresh)
         synchronized (moreLikeThisCache) {
             CachedSearchResult cached = moreLikeThisCache.get(cacheKey);
             if (cached != null && !cached.isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS)) {
-                logWithTrace("Using cached More Like This search results (age: " + 
+                logWithTrace("Using cached More Like This search results (age: " +
                         (System.currentTimeMillis() - cached.timestamp) + "ms)");
                 return new ArrayList<>(cached.results); // Return copy to avoid modification
             }
         }
-        
+
         logWithTrace("Fetching More Like This search: hashtags=" + hashtags + ", keywords=" + keywords);
-        
+
         List<Status> searchResults = new CopyOnWriteArrayList<>();
         List<MastodonAPIRequest<?>> activeRequests = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean isTimedOut = new AtomicBoolean(false);
-        
+
         // Determine number of search requests
         int hashtagSearchCount = Math.min(hashtags.size(), 3); // Max 3 hashtag searches
         int keywordSearchCount = (hashtags.isEmpty() && !keywords.isEmpty()) ? 1 : 0; // Only if no hashtags
         int totalSearches = hashtagSearchCount + keywordSearchCount;
-        
+
         if (totalSearches == 0) {
             return Collections.emptyList();
         }
-        
+
         CountDownLatch searchLatch = new CountDownLatch(totalSearches);
-        
+
         // PRIORITY 1: Search by hashtags (work on all instances)
         for (int i = 0; i < hashtagSearchCount; i++) {
             String hashtag = hashtags.get(i);
             // Search query format: #hashtag (with # prefix for API)
             String query = hashtag.startsWith("#") ? hashtag : "#" + hashtag;
-            
+
             MastodonAPIRequest<?> req = new GetSearchResults(query, GetSearchResults.Type.STATUSES, false, null, 0, 0)
                     .limit(20) // Conservative limit to reduce server load
                     .setCallback(new Callback<SearchResults>() {
@@ -748,19 +759,20 @@ public class FeedEngineImpl implements FeedEngine {
                         public void onSuccess(SearchResults results) {
                             if (!isTimedOut.get() && !taskCancelled.get() && results.statuses != null) {
                                 searchResults.addAll(results.statuses);
-                                logWithTrace("More Like This search by hashtag '" + hashtag + "' returned " + 
+                                logWithTrace("More Like This search by hashtag '" + hashtag + "' returned " +
                                         results.statuses.size() + " statuses");
                             }
                             searchLatch.countDown();
                         }
-                        
+
                         @Override
                         public void onError(ErrorResponse error) {
                             // Graceful fallback: log but don't break feed
-                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse ? 
-                                    ((org.joinmastodon.android.api.MastodonErrorResponse) error).httpStatus : 0;
+                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse
+                                    ? ((org.joinmastodon.android.api.MastodonErrorResponse) error).httpStatus
+                                    : 0;
                             if (statusCode == 429 || statusCode == 503) {
-                                logWarning("More Like This search rate limited (429/503) for hashtag '" + hashtag + 
+                                logWarning("More Like This search rate limited (429/503) for hashtag '" + hashtag +
                                         "', continuing with feed normal");
                             } else {
                                 logWarning("More Like This search failed for hashtag '" + hashtag + "': " + error);
@@ -771,18 +783,20 @@ public class FeedEngineImpl implements FeedEngine {
                             searchLatch.countDown();
                         }
                     });
-            
+
             activeRequests.add(req);
             req.exec(accountID);
         }
-        
-        // PRIORITY 2: Search by keyword (only if no hashtags, simple query, no boolean operators)
+
+        // PRIORITY 2: Search by keyword (only if no hashtags, simple query, no boolean
+        // operators)
         if (keywordSearchCount > 0 && !keywords.isEmpty()) {
-            // Use only the top keyword (simple query, works on instances without ElasticSearch)
+            // Use only the top keyword (simple query, works on instances without
+            // ElasticSearch)
             String topKeyword = keywords.get(0);
             // Simple query: just the keyword (no OR, AND, or other boolean operators)
             String query = topKeyword;
-            
+
             MastodonAPIRequest<?> req = new GetSearchResults(query, GetSearchResults.Type.STATUSES, false, null, 0, 0)
                     .limit(20) // Conservative limit
                     .setCallback(new Callback<SearchResults>() {
@@ -790,19 +804,20 @@ public class FeedEngineImpl implements FeedEngine {
                         public void onSuccess(SearchResults results) {
                             if (!isTimedOut.get() && !taskCancelled.get() && results.statuses != null) {
                                 searchResults.addAll(results.statuses);
-                                logWithTrace("More Like This search by keyword '" + topKeyword + "' returned " + 
+                                logWithTrace("More Like This search by keyword '" + topKeyword + "' returned " +
                                         results.statuses.size() + " statuses");
                             }
                             searchLatch.countDown();
                         }
-                        
+
                         @Override
                         public void onError(ErrorResponse error) {
                             // Graceful fallback: log but don't break feed
-                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse ? 
-                                    ((org.joinmastodon.android.api.MastodonErrorResponse) error).httpStatus : 0;
+                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse
+                                    ? ((org.joinmastodon.android.api.MastodonErrorResponse) error).httpStatus
+                                    : 0;
                             if (statusCode == 429 || statusCode == 503) {
-                                logWarning("More Like This search rate limited (429/503) for keyword '" + topKeyword + 
+                                logWarning("More Like This search rate limited (429/503) for keyword '" + topKeyword +
                                         "', continuing with feed normal");
                             } else {
                                 logWarning("More Like This search failed for keyword '" + topKeyword + "': " + error);
@@ -813,21 +828,21 @@ public class FeedEngineImpl implements FeedEngine {
                             searchLatch.countDown();
                         }
                     });
-            
+
             activeRequests.add(req);
             req.exec(accountID);
         }
-        
+
         // Wait for searches to complete (with timeout)
         long timeoutSeconds = 15L; // Reasonable timeout for search API
         boolean completed = searchLatch.await(timeoutSeconds, TimeUnit.SECONDS);
-        
+
         if (!completed || taskCancelled.get() || Thread.interrupted()) {
             if (!completed) {
                 isTimedOut.set(true);
                 logWarning("More Like This search timed out after " + timeoutSeconds + "s");
             }
-            
+
             // Cancel pending requests
             synchronized (activeRequests) {
                 for (MastodonAPIRequest<?> req : activeRequests) {
@@ -838,15 +853,15 @@ public class FeedEngineImpl implements FeedEngine {
                     }
                 }
             }
-            
+
             if (taskCancelled.get() || Thread.interrupted()) {
                 throw new InterruptedException("More Like This search cancelled");
             }
-            
+
             // Timeout: return empty list (graceful fallback)
             return Collections.emptyList();
         }
-        
+
         // Deduplicate results by ID
         LinkedHashSet<String> seenIds = new LinkedHashSet<>();
         List<Status> uniqueResults = new ArrayList<>();
@@ -855,19 +870,20 @@ public class FeedEngineImpl implements FeedEngine {
                 uniqueResults.add(s);
             }
         }
-        
+
         logWithTrace("More Like This search completed: " + uniqueResults.size() + " unique statuses");
-        
+
         // Cache results
         synchronized (moreLikeThisCache) {
             moreLikeThisCache.put(cacheKey, new CachedSearchResult(uniqueResults, System.currentTimeMillis()));
             // Cleanup old cache entries (keep cache size reasonable)
-            moreLikeThisCache.entrySet().removeIf(entry -> entry.getValue().isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS * 2));
+            moreLikeThisCache.entrySet()
+                    .removeIf(entry -> entry.getValue().isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS * 2));
         }
-        
+
         return uniqueResults;
     }
-    
+
     /**
      * Generates a cache key from hashtags and keywords for More Like This searches.
      */
@@ -1434,18 +1450,69 @@ public class FeedEngineImpl implements FeedEngine {
         // 4. Create relevance comparator and sort
         RelevanceComparator comparator = new RelevanceComparator(referenceVector, feedVectors, tfidfCalculator);
 
-        List<Status> sorted = new ArrayList<>(posts);
-        Collections.sort(sorted, comparator);
+        // Apply similarity filter (User request: 0.15 threshold with 0.10 floor +
+        // dynamic check)
+        final double HARD_FLOOR = 0.10;
+        final double TARGET_THRESHOLD = 0.15;
+
+        List<Status> filtered = new ArrayList<>();
+        int droppedCount = 0;
+
+        for (Status s : posts) {
+            if (s.id == null)
+                continue;
+
+            double similarity = comparator.getScore(s.id);
+            boolean keep = false;
+
+            if (similarity >= TARGET_THRESHOLD) {
+                keep = true;
+            } else if (similarity > HARD_FLOOR) {
+                // Dynamic Inclusion: Check for at least one strong shared keyword
+                TFIDFCalculator.SparseVector candidateVector = feedVectors.get(s.id);
+                if (candidateVector != null && hasSignificantSharedTerm(referenceVector, candidateVector)) {
+                    keep = true;
+                }
+            }
+
+            if (keep) {
+                filtered.add(s);
+            } else {
+                droppedCount++;
+            }
+        }
+
+        logWithTrace(String.format("Relevance Filter: kept %d, dropped %d (threshold=%.2f, floor=%.2f)",
+                filtered.size(), droppedCount, TARGET_THRESHOLD, HARD_FLOOR));
+
+        Collections.sort(filtered, comparator);
 
         // 5. Log top relevance results for debugging
-        for (int i = 0; i < Math.min(5, sorted.size()); i++) {
-            Status s = sorted.get(i);
+        for (int i = 0; i < Math.min(5, filtered.size()); i++) {
+            Status s = filtered.get(i);
             double score = comparator.getScore(s.id);
             logDebug(String.format("RELEVANCE_SORT rank=%d, similarity=%.3f, focus=%s, id=%s",
                     i + 1, score, focusKeywords, s.id));
         }
 
-        return sorted;
+        return filtered;
+    }
+
+    // Helper for Dynamic Inclusion - checks for strong shared keywords (ignoring
+    // fuzzy matches)
+    private boolean hasSignificantSharedTerm(TFIDFCalculator.SparseVector v1, TFIDFCalculator.SparseVector v2) {
+        for (String term : v1.vector.keySet()) {
+            // Ignore weak terms (synonyms/trigrams/low-weight keywords) for this check
+            // 0.8 filter assumes standard TF-IDF weighting where primary terms are > 1.0
+            Double weight = v1.vector.get(term);
+            if (weight == null || weight < 0.8)
+                continue;
+
+            if (v2.vector.containsKey(term)) {
+                return true; // Found a strong shared keyword
+            }
+        }
+        return false;
     }
 
     /**

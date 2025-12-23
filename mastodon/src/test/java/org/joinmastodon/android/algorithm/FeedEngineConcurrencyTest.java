@@ -88,7 +88,7 @@ public class FeedEngineConcurrencyTest {
         }
 
         @Override
-        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, String maxId, int count,
+        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, String maxId, int count,
                 FeedDecisionLogger logger, AtomicBoolean taskCancelled) throws InterruptedException {
             // Simulate some work
             Thread.sleep(100);

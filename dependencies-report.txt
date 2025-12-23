@@ -1,0 +1,78 @@
+Calculating task graph as no cached configuration is available for tasks: :mastodon:dependencies --configuration releaseRuntimeClasspath
+
+> Task :mastodon:dependencies
+
+------------------------------------------------------------
+Project ':mastodon'
+------------------------------------------------------------
+
+releaseRuntimeClasspath - Resolved configuration for runtime for variant: release
++--- androidx.annotation:annotation:1.6.0
+|    \--- androidx.annotation:annotation-jvm:1.6.0
+|         \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.0 -> 2.0.21
+|              \--- org.jetbrains:annotations:13.0
++--- com.squareup.okhttp3:okhttp:3.14.9
+|    \--- com.squareup.okio:okio:1.17.2
++--- me.grishka.litex:recyclerview:1.2.1.1
+|    +--- me.grishka.litex:collection:1.1.0
+|    |    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
+|    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
++--- me.grishka.litex:swiperefreshlayout:1.1.0.1
+|    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
++--- me.grishka.litex:browser:1.4.0
+|    +--- me.grishka.litex:collection:1.1.0 (*)
+|    +--- me.grishka.litex:concurrent:1.1.0
+|    |    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
+|    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
++--- me.grishka.litex:dynamicanimation:1.1.0-alpha03
+|    +--- me.grishka.litex:collection:1.1.0 (*)
+|    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
++--- me.grishka.litex:viewpager:1.0.0
+|    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
++--- me.grishka.litex:viewpager2:1.0.0
+|    +--- me.grishka.litex:collection:1.1.0 (*)
+|    +--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
+|    \--- me.grishka.litex:recyclerview:1.2.1 -> 1.2.1.1 (*)
++--- me.grishka.litex:palette:1.0.0
+|    +--- me.grishka.litex:collection:1.1.0 (*)
+|    \--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
++--- me.grishka.appkit:appkit:1.2.16
+|    +--- me.grishka.litex:recyclerview:1.2.1.1 (*)
+|    +--- me.grishka.litex:swiperefreshlayout:1.1.0 -> 1.1.0.1 (*)
+|    +--- me.grishka.litex:viewpager:1.0.0 (*)
+|    +--- me.grishka.litex:collection:1.1.0 (*)
+|    +--- androidx.annotation:annotation:1.3.0 -> 1.6.0 (*)
+|    \--- com.squareup.okhttp3:okhttp:3.14.9 (*)
++--- com.google.code.gson:gson:2.9.0 -> 2.10.1
++--- org.jsoup:jsoup:1.14.3
++--- com.squareup:otto:1.3.8
++--- de.psdev:async-otto:1.0.3
+|    \--- com.squareup:otto:1.3.5 -> 1.3.8
++--- org.parceler:parceler-api:1.1.12
++--- com.github.bottom-software-foundation:bottom-java:2.1.0
++--- org.unifiedpush.android:connector:3.0.7
+|    +--- org.jetbrains.kotlin:kotlin-stdlib:2.0.21 (*)
+|    \--- com.google.crypto.tink:tink:1.16.0
+|         +--- com.google.code.findbugs:jsr305:3.0.2
+|         +--- com.google.code.gson:gson:2.10.1
+|         +--- com.google.errorprone:error_prone_annotations:2.22.0
+|         \--- com.google.protobuf:protobuf-java:4.28.2
+\--- androidx.core:core-splashscreen:1.0.1
+     +--- androidx.annotation:annotation:1.2.0 -> 1.6.0 (*)
+     \--- org.jetbrains.kotlin:kotlin-stdlib:1.6.21 -> 2.0.21 (*)
+
+(*) - Indicates repeated occurrences of a transitive dependency subtree. Gradle expands transitive dependency subtrees only once per project; repeat occurrences only display the root of the subtree, followed by this annotation.
+
+A web-based, searchable dependency report is available by adding the --scan option.
+
+[Incubating] Problems report is available at: file:///home/mauriciobc/Documentos/Code/moshidon/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 1s
+1 actionable task: 1 executed
+Configuration cache entry stored.

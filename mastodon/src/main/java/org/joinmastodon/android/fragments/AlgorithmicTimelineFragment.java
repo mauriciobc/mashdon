@@ -313,15 +313,8 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             // D. Capped re-ranking: only re-sort the top RERANK_WINDOW_SIZE items
             // Items beyond this position remain "frozen" (invisible optimization)
             if (combinedList.size() > RERANK_WINDOW_SIZE) {
-                List<Status> rerankWindow = new ArrayList<>(combinedList.subList(0, RERANK_WINDOW_SIZE));
-                List<Status> frozenTail = combinedList.subList(RERANK_WINDOW_SIZE, combinedList.size());
-
-                // Apply algorithm only to the rerank window
-                applyAlgorithmWithCache(rerankWindow);
-
-                combinedList.clear();
-                combinedList.addAll(rerankWindow);
-                combinedList.addAll(frozenTail);
+                // Apply algorithm only to the rerank window (in-place sublist sort)
+                applyAlgorithmWithCache(combinedList.subList(0, RERANK_WINDOW_SIZE));
             } else {
                 applyAlgorithmWithCache(combinedList);
             }

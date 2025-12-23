@@ -105,6 +105,12 @@
 
 	<style name="Theme.Mastodon.AutoLightDark" parent="Theme.Mastodon.Light"/>
 
+	<style name="Theme.Mastodon.Splash" parent="Theme.SplashScreen">
+		<item name="windowSplashScreenAnimatedIcon">@drawable/logo</item>
+		<item name="windowSplashScreenBackground">?colorM3Surface</item>
+		<item name="postSplashScreenTheme">@style/Theme.Mastodon.AutoLightDark</item>
+	</style>
+
 	<style name="Theme.Mastodon.Toolbar" parent="android:ThemeOverlay.Material.ActionBar">
 		<item name="android:colorPrimary">?colorM3Background</item>
 		<item name="android:textColorPrimary">?colorM3OnSurface</item>

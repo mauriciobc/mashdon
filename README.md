@@ -87,7 +87,7 @@ All ` moshidon-night.apk ` nightly builds can be downloaded on the [Nightly Rele
 
 ## Building & Contributing
 
-As this app is using Java 17 features, you need JDK 17 or newer to build it. Other than that, everything is pretty standard. You can either import the project into Android Studio and build it from there, or run the following command in the project directory:
+As this app is using Java 21 features, you need JDK 21 or newer to build it. Other than that, everything is pretty standard. You can either import the project into Android Studio and build it from there, or run the following command in the project directory:
 
 ```
 ./gradlew assembleRelease
