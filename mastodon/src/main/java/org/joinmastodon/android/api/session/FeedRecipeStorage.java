@@ -5,6 +5,9 @@ import android.content.SharedPreferences;
 import android.util.Log;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
 import com.google.gson.reflect.TypeToken;
 
@@ -100,6 +103,7 @@ public class FeedRecipeStorage {
             return new ArrayList<>();
         }
 
+        // Try standard parsing first (fast path for valid JSON)
         try {
             List<FeedRecipe> list = gson.fromJson(json, new TypeToken<List<FeedRecipe>>(){}.getType());
             // Filter out nulls/corrupt data immediately upon read
@@ -114,9 +118,12 @@ public class FeedRecipeStorage {
             list.removeIf(r -> !isValid(r));
             return list;
         } catch (JsonSyntaxException e) {
-            Log.e(TAG, "Corrupt recipe JSON detected. Resetting to empty.", e);
-            return new ArrayList<>();
+            Log.w(TAG, "Standard JSON parse failed, attempting recovery for corrupted JSON", e);
+            // Fall through to recovery attempt
         }
+
+        // Recovery: Attempt to parse individual recipes from corrupted JSON
+        return recoverValidRecipes(json);
     }
 
     private void saveListInternal(List<FeedRecipe> recipes) {
@@ -142,6 +149,79 @@ public class FeedRecipeStorage {
         if (recipe.meta.name == null || recipe.meta.name.trim().isEmpty()) {
             recipe.meta.name = "Untitled Recipe";
         }
+    }
+
+    /**
+     * Attempts to recover valid recipes from corrupted JSON by parsing individual elements.
+     * Skips corrupted recipes but preserves valid ones to avoid complete data loss.
+     *
+     * @param json The potentially corrupted JSON string
+     * @return List of valid recipes that could be recovered
+     */
+    private List<FeedRecipe> recoverValidRecipes(String json) {
+        List<FeedRecipe> recovered = new ArrayList<>();
+
+        try {
+            // Parse JSON manually to extract individual elements
+            JsonElement root = JsonParser.parseString(json);
+            if (!root.isJsonArray()) {
+                Log.e(TAG, "JSON root is not an array, cannot recover recipes");
+                return new ArrayList<>();
+            }
+
+            JsonArray array = root.getAsJsonArray();
+            int totalRecipes = array.size();
+            int recoveredCount = 0;
+            int skippedCount = 0;
+
+            for (int i = 0; i < array.size(); i++) {
+                try {
+                    JsonElement element = array.get(i);
+                    if (element == null || element.isJsonNull()) {
+                        skippedCount++;
+                        continue;
+                    }
+
+                    FeedRecipe recipe = gson.fromJson(element, FeedRecipe.class);
+                    if (recipe != null && isValid(recipe)) {
+                        // Migrate legacy fields
+                        recipe.migrate();
+                        recovered.add(recipe);
+                        recoveredCount++;
+                    } else {
+                        skippedCount++;
+                        Log.d(TAG, "Skipping invalid recipe at index " + i + " (null or missing ID)");
+                    }
+                } catch (JsonSyntaxException e) {
+                    skippedCount++;
+                    Log.w(TAG, "Failed to parse recipe at index " + i + ", skipping", e);
+                    // Continue to next recipe
+                } catch (Exception e) {
+                    skippedCount++;
+                    Log.w(TAG, "Unexpected error parsing recipe at index " + i + ", skipping", e);
+                    // Continue to next recipe
+                }
+            }
+
+            if (recoveredCount < totalRecipes) {
+                Log.w(TAG, String.format("Recovered %d/%d recipes from corrupted JSON (skipped %d)",
+                        recoveredCount, totalRecipes, skippedCount));
+            }
+
+            // Save recovered recipes back to storage (overwrites corrupted JSON)
+            if (!recovered.isEmpty()) {
+                saveListInternal(recovered);
+                Log.i(TAG, "Saved " + recoveredCount + " recovered recipes back to storage");
+            } else {
+                Log.w(TAG, "No recipes could be recovered from corrupted JSON");
+            }
+
+        } catch (Exception e) {
+            Log.e(TAG, "Recovery failed completely, all recipes lost", e);
+            return new ArrayList<>();
+        }
+
+        return recovered;
     }
 }
 

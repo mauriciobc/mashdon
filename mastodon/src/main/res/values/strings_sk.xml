@@ -196,6 +196,7 @@
     <string name="sk_icon_balloon">Balloon</string>
     <string name="sk_icon_image">Image</string>
     <string name="sk_icon_bot">Bot</string>
+    <string name="sk_hot_post_badge">Hot post (high score)</string>
     <string name="sk_icon_language">Language</string>
     <string name="sk_icon_location">Location</string>
     <string name="sk_icon_megaphone">Megaphone</string>

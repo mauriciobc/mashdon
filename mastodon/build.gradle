@@ -1,10 +1,13 @@
 plugins {
+
 	id 'com.android.application'
+    // Trigger Gradle Sync
 }
 
 java {
+
 	toolchain {
-		languageVersion = JavaLanguageVersion.of(21)
+		languageVersion = JavaLanguageVersion.of(17)
 	}
 }
 

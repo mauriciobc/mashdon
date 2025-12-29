@@ -1,3 +1,4 @@
+
 package org.joinmastodon.android.fragments;
 
 import android.net.Uri;
@@ -15,17 +16,18 @@ import androidx.recyclerview.widget.RecyclerView;
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.algorithm.FeedEngine;
 import org.joinmastodon.android.algorithm.FeedEngineImpl;
+import org.joinmastodon.android.algorithm.FeedResult;
 import org.joinmastodon.android.api.session.FeedRecipeStorage;
 import org.joinmastodon.android.model.FeedRecipe;
 import org.joinmastodon.android.model.FilterContext;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.displayitems.MoreLikeThisHandler;
 
-import java.io.FileWriter;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -41,6 +43,19 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private String maxID;
     private List<String> activeFocusKeywords = new ArrayList<>();
     private String moreLikeThisSourceStatusId = null;
+    private Set<String> hotPostIds = new HashSet<>(); // Posts with score > P90 for 🔥 badge
+
+    /**
+     * Check if a status is hot (score > P90 threshold).
+     * Used by HeaderStatusDisplayItem to show 🔥 badge.
+     */
+    public boolean isStatusHot(Status status) {
+        if (status == null || hotPostIds.isEmpty()) {
+            return false;
+        }
+        Status contentStatus = status.reblog != null ? status.reblog : status;
+        return contentStatus.id != null && hotPostIds.contains(contentStatus.id);
+    }
 
     private View headerView;
     private LinearLayout focusKeywordsContainer;
@@ -90,6 +105,15 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             FeedEngineImpl engineImpl = new FeedEngineImpl(accountID);
             engine = engineImpl;
             engineImpl.initPreload();
+
+            // Restore active focus state from recipe
+            if (recipe.kitchen != null) {
+                if (recipe.kitchen.activeFocusKeywords != null) {
+                    activeFocusKeywords.clear();
+                    activeFocusKeywords.addAll(recipe.kitchen.activeFocusKeywords);
+                }
+                // No need to copy hashtags as they are stored in the recipe directly
+            }
         } catch (Exception e) {
             // Handle any unexpected errors during recipe loading
             if (getActivity() != null) {
@@ -140,11 +164,32 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
             @Override
             public void onComplete(List<Status> finalFeed) {
+                // Deprecated: use onCompleteWithResult instead
+                // This method is kept for backward compatibility but won't have hotPostIds
                 if (getActivity() == null)
                     return;
 
-                // Follow exact pattern from other timelines (FederatedTimelineFragment,
-                // LocalTimelineFragment, HashtagTimelineFragment):
+                boolean more = applyMaxID(finalFeed);
+                org.joinmastodon.android.api.session.AccountSessionManager.get(accountID)
+                        .filterStatuses(finalFeed, getFilterContext());
+                onDataLoaded(finalFeed, more);
+            }
+
+            @Override
+            public void onCompleteWithResult(FeedResult result) {
+                if (getActivity() == null)
+                    return;
+
+                // Store hot post IDs for badge display
+                if (result.hotPostIds != null) {
+                    hotPostIds = new HashSet<>(result.hotPostIds);
+                } else {
+                    hotPostIds.clear();
+                }
+
+                List<Status> finalFeed = result.items;
+
+                // Follow exact pattern from other timelines:
                 // 1. applyMaxID first (updates maxID and returns !empty)
                 boolean more = applyMaxID(finalFeed);
 
@@ -192,28 +237,58 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         if (headerView == null || focusKeywordsContainer == null || moreLikeThisHeader == null)
             return;
 
-        if (activeFocusKeywords.isEmpty()) {
+        boolean hasKeywords = !activeFocusKeywords.isEmpty();
+        boolean hasHashtags = recipe != null && recipe.kitchen != null
+                && recipe.kitchen.activeFocusHashtags != null
+                && !recipe.kitchen.activeFocusHashtags.isEmpty();
+
+        if (!hasKeywords && !hasHashtags) {
             moreLikeThisHeader.setVisibility(View.GONE);
+            // Ensure no height is taken when hidden
+            ViewGroup.LayoutParams lp = moreLikeThisHeader.getLayoutParams();
+            if (lp != null) {
+                lp.height = 0;
+                moreLikeThisHeader.setLayoutParams(lp);
+            }
         } else {
             moreLikeThisHeader.setVisibility(View.VISIBLE);
+            // Restore wrap_content height
+            ViewGroup.LayoutParams lp = moreLikeThisHeader.getLayoutParams();
+            if (lp != null) {
+                lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+                moreLikeThisHeader.setLayoutParams(lp);
+            }
+
             focusKeywordsContainer.removeAllViews();
 
+            // Add hashtags first (with # prefix)
+            if (hasHashtags) {
+                for (String hashtag : recipe.kitchen.activeFocusHashtags) {
+                    addKeywordChip("#" + hashtag);
+                }
+            }
+
+            // Add keywords
             for (String keyword : activeFocusKeywords) {
-                TextView chip = new TextView(getContext());
-                chip.setText(keyword);
-                chip.setBackgroundResource(R.drawable.bg_filter_chip);
-                chip.setPadding(V.dp(12), V.dp(6), V.dp(12), V.dp(6));
-                chip.setTextAppearance(R.style.m3_body_medium);
-
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-                params.setMarginEnd(V.dp(8));
-                chip.setLayoutParams(params);
-
-                focusKeywordsContainer.addView(chip);
+                addKeywordChip(keyword);
             }
         }
+    }
+
+    private void addKeywordChip(String text) {
+        TextView chip = new TextView(getContext());
+        chip.setText(text);
+        chip.setBackgroundResource(R.drawable.bg_filter_chip);
+        chip.setPadding(V.dp(12), V.dp(6), V.dp(12), V.dp(6));
+        chip.setTextAppearance(R.style.m3_body_medium);
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMarginEnd(V.dp(8));
+        chip.setLayoutParams(params);
+
+        focusKeywordsContainer.addView(chip);
     }
 
     @Override
@@ -284,17 +359,6 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         // Extract keywords using TF-IDF in background thread (CPU-bound operation)
         if (engine instanceof FeedEngineImpl feedEngineImpl) {
-            // #region agent log
-            try {
-                FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                fw.write(String.format(
-                        "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:285\",\"message\":\"FIX_BUG1: NOT clearing keywords before extraction (preserve state)\",\"data\":{\"hasKeywordsBefore\":%b,\"hasHashtagsBefore\":%b},\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"FIX1\"}\n",
-                        System.currentTimeMillis(), !activeFocusKeywords.isEmpty(),
-                        hashtags != null && !hashtags.isEmpty()));
-                fw.close();
-            } catch (IOException ignored) {
-            }
-            // #endregion
             // FIX BUG1: Don't clear keywords/hashtags until after successful save
             // This preserves state if activity is destroyed during extraction
 
@@ -306,31 +370,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                             contentStatus, currentFeed, 5);
 
                     // Post result back to UI thread
-                    // #region agent log
-                    try {
-                        FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log",
-                                true);
-                        fw.write(String.format(
-                                "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:296\",\"message\":\"BUG1_H1.1_H1.2: Checking activity before UI callback\",\"data\":{\"activityIsNull\":%b,\"keywordCount\":%d,\"hashtagCount\":%d},\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"H1.1,H1.2\"}\n",
-                                System.currentTimeMillis(), getActivity() == null, extractedKeywords.size(),
-                                hashtags.size()));
-                        fw.close();
-                    } catch (IOException ignored) {
-                    }
-                    // #endregion
                     if (getActivity() != null) {
                         getActivity().runOnUiThread(() -> {
-                            // #region agent log
-                            try {
-                                FileWriter fw = new FileWriter(
-                                        "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                                fw.write(String.format(
-                                        "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:298\",\"message\":\"BUG1_H1.2: UI callback executing\",\"data\":{\"activityIsNull\":%b},\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"H1.2\"}\n",
-                                        System.currentTimeMillis(), getActivity() == null));
-                                fw.close();
-                            } catch (IOException ignored) {
-                            }
-                            // #endregion
                             // FIX BUG1: Update local state and recipe together, then save atomically
                             activeFocusKeywords.clear();
                             activeFocusKeywords.addAll(extractedKeywords);
@@ -351,68 +392,18 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                                             + ")");
                             // This ensures state is persisted even if activity is destroyed during UI
                             // update
-                            // #region agent log
-                            try {
-                                FileWriter fw = new FileWriter(
-                                        "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                                fw.write(String.format(
-                                        "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:309\",\"message\":\"BUG1_H1.2: About to save recipe\",\"data\":{\"hasKeywords\":%b,\"hasHashtags\":%b,\"keywordCount\":%d,\"hashtagCount\":%d},\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"H1.2\"}\n",
-                                        System.currentTimeMillis(), !activeFocusKeywords.isEmpty(),
-                                        recipe.kitchen.activeFocusHashtags != null
-                                                && !recipe.kitchen.activeFocusHashtags.isEmpty(),
-                                        activeFocusKeywords.size(), hashtags.size()));
-                                fw.close();
-                            } catch (IOException ignored) {
-                            }
-                            // #endregion
                             try {
                                 FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
                                 storage.saveRecipe(recipe);
                                 android.util.Log.d("MoreLikeThis", "FIX_BUG1: Recipe saved successfully");
-                                // #region agent log
-                                try {
-                                    FileWriter fw = new FileWriter(
-                                            "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                                    fw.write(String.format(
-                                            "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:312\",\"message\":\"BUG1_H1.2: Recipe saved successfully\",\"data\":{},\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"H1.2\"}\n",
-                                            System.currentTimeMillis()));
-                                    fw.close();
-                                } catch (IOException ignored) {
-                                }
-                                // #endregion
                             } catch (Exception e) {
                                 android.util.Log.e("MoreLikeThis", "FIX_BUG1: Error saving recipe", e);
-                                // #region agent log
-                                try {
-                                    FileWriter fw = new FileWriter(
-                                            "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                                    fw.write(String.format(
-                                            "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:314\",\"message\":\"BUG1_H1.2: Recipe save failed\",\"data\":{\"error\":\"%s\"},\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"H1.2\"}\n",
-                                            System.currentTimeMillis(), e.getMessage()));
-                                    fw.close();
-                                } catch (IOException ignored) {
-                                }
-                                // #endregion
                             }
 
                             // Update UI and refresh feed
-                            // #region agent log
                             boolean hasData = !activeFocusKeywords.isEmpty()
                                     || (recipe.kitchen.activeFocusHashtags != null
                                             && !recipe.kitchen.activeFocusHashtags.isEmpty());
-                            try {
-                                FileWriter fw = new FileWriter(
-                                        "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                                fw.write(String.format(
-                                        "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:370\",\"message\":\"FIX_BUG2: Checking if refresh needed (success path)\",\"data\":{\"hasKeywords\":%b,\"hasHashtags\":%b,\"hasData\":%b,\"willRefresh\":%b},\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"FIX2\"}\n",
-                                        System.currentTimeMillis(), !activeFocusKeywords.isEmpty(),
-                                        recipe.kitchen.activeFocusHashtags != null
-                                                && !recipe.kitchen.activeFocusHashtags.isEmpty(),
-                                        hasData, hasData));
-                                fw.close();
-                            } catch (IOException ignored) {
-                            }
-                            // #endregion
                             updateHeader();
                             // FIX BUG2: Only refresh if we have data (keywords or hashtags)
                             // This makes success path consistent with error path
@@ -423,17 +414,6 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                             }
                         });
                     } else {
-                        // #region agent log
-                        try {
-                            FileWriter fw = new FileWriter(
-                                    "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                            fw.write(String.format(
-                                    "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:320\",\"message\":\"BUG1_H1.1: Activity is null, callback will not execute\",\"data\":{\"keywordCount\":%d,\"hashtagCount\":%d},\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"H1.1\"}\n",
-                                    System.currentTimeMillis(), extractedKeywords.size(), hashtags.size()));
-                            fw.close();
-                        } catch (IOException ignored) {
-                        }
-                        // #endregion
                     }
                 } catch (Exception e) {
                     android.util.Log.e("MoreLikeThis", "Error extracting keywords via TF-IDF", e);
@@ -456,18 +436,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                             }
 
                             updateHeader();
-                            // #region agent log
                             boolean hasData = !hashtags.isEmpty();
-                            try {
-                                FileWriter fw = new FileWriter(
-                                        "/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true);
-                                fw.write(String.format(
-                                        "{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:390\",\"message\":\"FIX_BUG2: Checking if refresh needed (error path)\",\"data\":{\"hasHashtags\":%b,\"hashtagCount\":%d,\"willRefresh\":%b},\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"FIX2\"}\n",
-                                        System.currentTimeMillis(), !hashtags.isEmpty(), hashtags.size(), hasData));
-                                fw.close();
-                            } catch (IOException ignored) {
-                            }
-                            // #endregion
                             // FIX BUG2: Already consistent - only refresh if we have data
                             android.util.Log.d("MoreLikeThis", "FIX_BUG2: Error path - hasHashtags="
                                     + !hashtags.isEmpty() + ", willRefresh=" + hasData);

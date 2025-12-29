@@ -9,6 +9,7 @@ import androidx.annotation.WorkerThread;
 import org.joinmastodon.android.MastodonApp;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.api.MastodonAPIRequest;
+import org.joinmastodon.android.api.MastodonErrorResponse;
 import org.joinmastodon.android.api.requests.search.GetSearchResults;
 import org.joinmastodon.android.api.requests.timelines.GetHashtagTimeline;
 import org.joinmastodon.android.api.requests.timelines.GetHomeTimeline;
@@ -30,11 +31,14 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -69,6 +73,7 @@ public class FeedEngineImpl implements FeedEngine {
     // Use single-threaded executor since we enforce mutual exclusion anyway
     // This prevents thread proliferation and is more resource-efficient
     private final ExecutorService executor;
+    private final ScheduledExecutorService scheduledExecutor;
     private final AtomicReference<Future<?>> currentTask = new AtomicReference<>();
     private final AtomicReference<Future<TrendAnalyzer.ServerTrendContext>> currentTrendTask = new AtomicReference<>();
 
@@ -79,19 +84,27 @@ public class FeedEngineImpl implements FeedEngine {
     private volatile long cachedServerTrendsTimestamp = 0;
 
     /**
+     * Pre-compiled regex patterns for keyword blocklist filtering.
+     * Compiled once per processFeed call to avoid recompilation in hot loop.
+     */
+    private volatile List<Pattern> keywordBlocklistPatterns = Collections.emptyList();
+
+    /**
+     * Cache for IDF index to avoid recalculation when corpus hasn't changed.
+     * Key: hash of corpus IDs, Value: cached IDF map
+     */
+    private final Map<String, Map<String, Double>> idfIndexCache = new HashMap<>();
+    private final Map<String, Set<String>> corpusIdCache = new HashMap<>();
+    private static final int MAX_IDF_CACHE_SIZE = 10; // Limit cache size
+
+    /**
      * Cache for "More Like This" search results to prevent rate limiting.
      * Key: combination of hashtags/keywords used for search
      * Value: cached search results with timestamp
      */
-    private static class CachedSearchResult {
-        final List<Status> results;
-        final long timestamp;
-
-        CachedSearchResult(List<Status> results, long timestamp) {
-            this.results = results;
-            this.timestamp = timestamp;
-        }
-
+    private record CachedSearchResult(
+            List<Status> results,
+            long timestamp) {
         boolean isExpired(long ttlMs) {
             return (System.currentTimeMillis() - timestamp) > ttlMs;
         }
@@ -116,6 +129,12 @@ public class FeedEngineImpl implements FeedEngine {
                     t.setDaemon(true);
                     return t;
                 });
+        // Scheduled executor for retry logic (replaces raw thread creation)
+        this.scheduledExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "FeedEngine-Scheduler-" + accountID.hashCode());
+            t.setDaemon(true);
+            return t;
+        });
         // Trigger background loading of resources (singletons will only load once)
         if (MastodonApp.context != null) {
             sentimentAnalyzer.loadFromResources(MastodonApp.context);
@@ -237,6 +256,13 @@ public class FeedEngineImpl implements FeedEngine {
                 if (shouldCancel(taskCancelled))
                     return;
 
+                // Pre-compile keyword blocklist patterns to avoid recompilation in hot loop
+                if (recipe.diet != null && recipe.diet.keywordBlocklist != null) {
+                    compileKeywordPatterns(recipe.diet.keywordBlocklist);
+                } else {
+                    keywordBlocklistPatterns = Collections.emptyList();
+                }
+
                 // STAGE 1: PANTRY
                 logger.startPantry();
                 logWithTrace("Starting PANTRY stage");
@@ -262,11 +288,32 @@ public class FeedEngineImpl implements FeedEngine {
                 logWithTrace("Starting DIET stage");
                 logger.setDietInputCount(pantry.size());
                 List<Status> diet = applyDiet(pantry, recipe.diet, logger);
+                String fallbackReason = null; // Track fallback activation
+
+                // Apply fallback if diet result is empty (relax filters progressively)
+                if (!pantry.isEmpty() && diet.isEmpty() && recipe.diet != null) {
+                    logWithTrace("Diet filters removed all posts, attempting fallback");
+                    List<Status> fallbackResult = applyFallbackIfEmpty(pantry, recipe.diet, logger);
+                    if (!fallbackResult.isEmpty()) {
+                        diet = fallbackResult;
+                        fallbackReason = "keyword_blocklist_relaxed";
+                        logger.logFallback("diet_empty_fallback: " + fallbackReason);
+                        Log.i(TAG, String.format("Diet fallback activated (%s): recovered %d posts",
+                                fallbackReason, diet.size()));
+                    }
+                }
 
                 // Apply Network Reach Filter
                 if (recipe.pantry.networkReach != null && recipe.pantry.networkReach.enabled) {
                     logWithTrace("Applying Network Reach Filter");
+                    List<Status> beforeNetworkReach = new ArrayList<>(diet);
                     diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach, logger);
+                    // If Network Reach filter also emptied the result, fallback reason stays the
+                    // same
+                    if (!beforeNetworkReach.isEmpty() && diet.isEmpty() && fallbackReason == null) {
+                        fallbackReason = "network_reach_filter_too_restrictive";
+                        logger.logFallback("diet_empty_fallback: " + fallbackReason);
+                    }
                 }
                 logger.setDietOutputCount(diet.size());
                 logger.endDiet();
@@ -297,6 +344,7 @@ public class FeedEngineImpl implements FeedEngine {
                 KitchenResult kitchenResult = applyKitchen(diet, recipe.kitchen, logger, trendContext);
                 List<Status> kitchen = kitchenResult.items;
                 Map<String, Double> scoreMap = kitchenResult.scoreMap;
+                Set<String> hotPostIds = kitchenResult.hotPostIds;
                 logger.setKitchenOutputCount(kitchen.size());
                 logger.updateKitchenRanks(kitchen);
 
@@ -319,9 +367,12 @@ public class FeedEngineImpl implements FeedEngine {
                 final String finalNextPageMaxID = nextPageMaxID;
                 final boolean finalHasMore = hasMoreItems;
                 final Map<String, Double> finalScoreMap = scoreMap;
+                final String finalFallbackReason = fallbackReason; // Capture fallback reason from diet stage
+                final Set<String> finalHotPostIds = hotPostIds; // Capture hot post IDs
 
                 // Use the new onCompleteWithResult for proper pagination support
-                FeedResult result = new FeedResult(finalKitchen, finalNextPageMaxID, finalHasMore, finalScoreMap);
+                FeedResult result = new FeedResult(finalKitchen, finalNextPageMaxID, finalHasMore, finalScoreMap,
+                        finalFallbackReason != null, finalFallbackReason, finalHotPostIds);
                 postToUi(() -> callback.onCompleteWithResult(result));
 
             } catch (InterruptedException e) {
@@ -390,6 +441,7 @@ public class FeedEngineImpl implements FeedEngine {
     public void shutdown() {
         cancel();
         executor.shutdownNow();
+        scheduledExecutor.shutdownNow();
     }
 
     @Override
@@ -606,42 +658,69 @@ public class FeedEngineImpl implements FeedEngine {
 
     private MastodonAPIRequest<?> fetchScope(FeedRecipe.PantryConfig config, String maxId, int count,
             List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut) {
+        return fetchScopeWithRetry(config, maxId, count, result, latch, isTimedOut, 0);
+    }
+
+    private MastodonAPIRequest<?> fetchScopeWithRetry(FeedRecipe.PantryConfig config, String maxId, int count,
+            List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut, int retryAttempt) {
+        final int MAX_RETRIES = 2;
+        final long[] BACKOFF_MS = { 500, 1000 }; // 500ms, 1000ms
+
         Callback<List<Status>> cb = new Callback<>() {
             @Override
             public void onSuccess(List<Status> items) {
                 if (!isTimedOut.get() && items != null)
                     result.addAll(items);
+                if (retryAttempt > 0) {
+                    Log.i(TAG, "fetchScope succeeded after " + retryAttempt + " retries");
+                }
                 latch.countDown();
             }
 
             @Override
             public void onError(ErrorResponse error) {
-                Log.w(TAG, "Error fetching scope: " + error);
-                latch.countDown();
+                if (shouldRetry(error, retryAttempt, MAX_RETRIES)) {
+                    Log.w(TAG, "Error fetching scope (attempt " + (retryAttempt + 1) + "/" + (MAX_RETRIES + 1)
+                            + "): " + error + ". Retrying...");
+
+                    // Schedule retry with exponential backoff using ScheduledExecutorService
+                    scheduledExecutor.schedule(() -> {
+                        if (!isTimedOut.get()) {
+                            try {
+                                fetchScopeWithRetry(config, maxId, count, result, latch, isTimedOut,
+                                        retryAttempt + 1);
+                            } catch (Exception e) {
+                                Log.e(TAG, "Error in retry", e);
+                                latch.countDown();
+                            }
+                        } else {
+                            latch.countDown();
+                        }
+                    }, BACKOFF_MS[retryAttempt], TimeUnit.MILLISECONDS);
+                } else {
+                    Log.w(TAG, "Error fetching scope (non-retryable or max retries reached): " + error);
+                    latch.countDown();
+                }
             }
         };
 
-        MastodonAPIRequest<?> req = null;
-
-        switch (config.scope) {
-            case "home":
-                req = new GetHomeTimeline(maxId, null, count, null, null).setCallback(cb);
-                break;
-            case "local":
-                req = new GetPublicTimeline(true, false, maxId, null, count, null, null).setCallback(cb);
-                break;
-            case "federated":
-                req = new GetPublicTimeline(false, false, maxId, null, count, null, null).setCallback(cb);
-                break;
-            case "list":
-                if (config.listId != null)
-                    req = new GetListTimeline(config.listId, maxId, null, count, null, null).setCallback(cb);
-                else
+        MastodonAPIRequest<?> req = switch (config.scope) {
+            case "home" -> new GetHomeTimeline(maxId, null, count, null, null).setCallback(cb);
+            case "local" -> new GetPublicTimeline(true, false, maxId, null, count, null, null).setCallback(cb);
+            case "federated" -> new GetPublicTimeline(false, false, maxId, null, count, null, null).setCallback(cb);
+            case "list" -> {
+                if (config.listId != null) {
+                    yield new GetListTimeline(config.listId, maxId, null, count, null, null).setCallback(cb);
+                } else {
                     latch.countDown();
-                break;
-            default:
+                    yield null;
+                }
+            }
+            default -> {
                 latch.countDown();
-        }
+                yield null;
+            }
+        };
 
         if (req != null) {
             req.exec(accountID);
@@ -656,6 +735,14 @@ public class FeedEngineImpl implements FeedEngine {
 
     private MastodonAPIRequest<?> fetchHashtag(String tag, String maxId, int count, List<Status> result,
             CountDownLatch latch, AtomicBoolean isTimedOut) {
+        return fetchHashtagWithRetry(tag, maxId, count, result, latch, isTimedOut, 0);
+    }
+
+    private MastodonAPIRequest<?> fetchHashtagWithRetry(String tag, String maxId, int count, List<Status> result,
+            CountDownLatch latch, AtomicBoolean isTimedOut, int retryAttempt) {
+        final int MAX_RETRIES = 2;
+        final long[] BACKOFF_MS = { 500, 1000 }; // 500ms, 1000ms
+
         // Normalizar hashtag removendo '#' antes de buscar na API
         String normalizedTag = FeedChefUtils.normalizeHashtag(tag);
         if (normalizedTag == null || normalizedTag.isEmpty()) {
@@ -670,13 +757,38 @@ public class FeedEngineImpl implements FeedEngine {
                     public void onSuccess(List<Status> items) {
                         if (!isTimedOut.get() && items != null)
                             result.addAll(items);
+                        if (retryAttempt > 0) {
+                            Log.i(TAG, "fetchHashtag (" + normalizedTag + ") succeeded after " + retryAttempt
+                                    + " retries");
+                        }
                         latch.countDown();
                     }
 
                     @Override
                     public void onError(ErrorResponse error) {
-                        Log.w(TAG, "Error fetching hashtag " + normalizedTag + ": " + error);
-                        latch.countDown();
+                        if (shouldRetry(error, retryAttempt, MAX_RETRIES)) {
+                            Log.w(TAG, "Error fetching hashtag " + normalizedTag + " (attempt " + (retryAttempt + 1)
+                                    + "/" + (MAX_RETRIES + 1) + "): " + error + ". Retrying...");
+
+                            // Schedule retry with exponential backoff using ScheduledExecutorService
+                            scheduledExecutor.schedule(() -> {
+                                if (!isTimedOut.get()) {
+                                    try {
+                                        fetchHashtagWithRetry(tag, maxId, count, result, latch, isTimedOut,
+                                                retryAttempt + 1);
+                                    } catch (Exception e) {
+                                        Log.e(TAG, "Error in hashtag retry", e);
+                                        latch.countDown();
+                                    }
+                                } else {
+                                    latch.countDown();
+                                }
+                            }, BACKOFF_MS[retryAttempt], TimeUnit.MILLISECONDS);
+                        } else {
+                            Log.w(TAG, "Error fetching hashtag " + normalizedTag
+                                    + " (non-retryable or max retries reached): " + error);
+                            latch.countDown();
+                        }
                     }
                 });
 
@@ -939,22 +1051,14 @@ public class FeedEngineImpl implements FeedEngine {
         Map<String, Object> passedChecks = new HashMap<>();
 
         // 1. Keyword Blocklist (Word Boundary Matching)
-        if (config.keywordBlocklist != null && !config.keywordBlocklist.isEmpty()) {
+        // Use pre-compiled patterns to avoid recompilation in hot loop
+        if (!keywordBlocklistPatterns.isEmpty()) {
             String content = contentStatus.content != null ? contentStatus.content.toLowerCase() : "";
             String spoiler = contentStatus.spoilerText != null ? contentStatus.spoilerText.toLowerCase() : "";
 
-            for (String word : config.keywordBlocklist) {
-                String w = word.toLowerCase().trim();
-                if (w.isEmpty())
-                    continue;
-
-                // Escape regex special chars and add word boundaries
-                // This prevents "ass" from matching "class", "grass", etc.
-                String pattern = "\\b" + java.util.regex.Pattern.quote(w) + "\\b";
-                java.util.regex.Pattern regex = java.util.regex.Pattern.compile(pattern);
-
-                if (regex.matcher(content).find() || regex.matcher(spoiler).find()) {
-                    logger.logDietDecision(status, "FILTERED", "keyword_blocklist", "matched: '" + word + "'");
+            for (Pattern pattern : keywordBlocklistPatterns) {
+                if (pattern.matcher(content).find() || pattern.matcher(spoiler).find()) {
+                    logger.logDietDecision(status, "FILTERED", "keyword_blocklist", "matched pattern");
                     return false;
                 }
             }
@@ -1019,6 +1123,113 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         logger.logDietPassed(status, passedChecks);
+        return true;
+    }
+
+    /**
+     * Applies fallback strategy when diet filters remove all posts.
+     * Progressively relaxes filters to recover posts:
+     * 1. Remove keyword blocklist only
+     * 2. Keep hard filters but remove blocklist
+     *
+     * @param inputPosts Original posts before filtering
+     * @param config     Diet configuration
+     * @param logger     Decision logger
+     * @return Posts after applying relaxed filters, or empty list if no recovery
+     *         possible
+     */
+    private List<Status> applyFallbackIfEmpty(List<Status> inputPosts, FeedRecipe.DietConfig config,
+            FeedDecisionLogger logger) {
+        if (inputPosts == null || inputPosts.isEmpty() || config == null) {
+            return new ArrayList<>();
+        }
+
+        // Fallback 1: Remove keyword blocklist only, keep all hard filters
+        if (config.keywordBlocklist != null && !config.keywordBlocklist.isEmpty()) {
+            List<Status> fallback1 = new ArrayList<>();
+            for (Status status : inputPosts) {
+                // Create a temporary config without keyword blocklist
+                if (passDietWithoutKeywordBlocklist(status, config, logger)) {
+                    fallback1.add(status);
+                }
+            }
+
+            if (!fallback1.isEmpty()) {
+                Log.i(TAG, String.format("Diet fallback: Removed keyword blocklist, recovered %d/%d posts",
+                        fallback1.size(), inputPosts.size()));
+                return fallback1;
+            }
+        }
+
+        // Fallback 2: Remove all filters (only keep network reach if enabled - that's
+        // handled separately)
+        // This is the last resort - return all posts
+        Log.w(TAG, "Diet fallback: All filters removed, returning all " + inputPosts.size() + " posts");
+        return new ArrayList<>(inputPosts);
+    }
+
+    /**
+     * Checks if a status passes diet filters excluding keyword blocklist.
+     * Used for fallback when blocklist is too restrictive.
+     */
+    private boolean passDietWithoutKeywordBlocklist(Status status, FeedRecipe.DietConfig config,
+            FeedDecisionLogger logger) {
+        Status contentStatus = status.reblog != null ? status.reblog : status;
+
+        if (config == null)
+            return true;
+
+        Map<String, Object> passedChecks = new HashMap<>();
+
+        // Skip keyword blocklist check (this is the fallback)
+
+        if (config.hardFilters == null) {
+            logger.logDietPassed(status, passedChecks);
+            return true;
+        }
+
+        // Apply all hard filters (same as passDiet)
+        // 2. Must Have Media
+        if (config.hardFilters.mustHaveMedia) {
+            if (contentStatus.mediaAttachments == null || contentStatus.mediaAttachments.isEmpty()) {
+                return false;
+            }
+        }
+
+        // 3. Alt Text Gate
+        if (config.hardFilters.mustHaveAltText) {
+            if (contentStatus.mediaAttachments != null && !contentStatus.mediaAttachments.isEmpty()) {
+                for (org.joinmastodon.android.model.Attachment att : contentStatus.mediaAttachments) {
+                    if (att.description == null || att.description.trim().isEmpty()) {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        // 4. Sensitive Media
+        if (config.hardFilters.noSensitiveMedia) {
+            if (contentStatus.sensitive) {
+                return false;
+            }
+        }
+
+        // 5. Min Content Length
+        if (config.hardFilters.minContentLength > 0) {
+            String text = contentStatus.getStrippedText();
+            if (text == null || text.length() < config.hardFilters.minContentLength) {
+                return false;
+            }
+        }
+
+        // 6. Positive Only Filter
+        if (config.hardFilters.positiveOnly) {
+            double sentiment = sentimentAnalyzer.analyzeSentiment(contentStatus);
+            if (sentiment < 0.0) {
+                return false;
+            }
+        }
+
         return true;
     }
 
@@ -1162,12 +1373,20 @@ public class FeedEngineImpl implements FeedEngine {
             scored.add(new StatusWithScore(s, score));
         }
 
+        // Calculate P90 threshold before filtering for hot badge (always calculate,
+        // even if heat filter is disabled)
+        double p90Threshold = calculatePercentile(scored, 90);
+
         // 2. Apply Percentile Threshold (Heat Filter)
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("heat".equals(mod.type) && mod.percentileThreshold != null) {
+                    // Save original list for potential fallback
+                    List<StatusWithScore> originalScored = new ArrayList<>(scored);
+
+                    int originalPercentile = mod.percentileThreshold;
                     int beforeCount = scored.size();
-                    double threshold = calculatePercentile(scored, mod.percentileThreshold);
+                    double threshold = calculatePercentile(scored, originalPercentile);
 
                     // Use <= for threshold comparison to properly filter posts AT the threshold
                     // This ensures that with P50, approximately 50% of posts are filtered
@@ -1183,7 +1402,7 @@ public class FeedEngineImpl implements FeedEngine {
                         // threshold
                         Log.w(TAG, String.format(
                                 "KITCHEN heat: P%d threshold=%.2f would filter ALL posts, falling back to < comparison",
-                                mod.percentileThreshold, threshold));
+                                originalPercentile, threshold));
                         scored.removeIf(sws -> sws.score < finalThreshold);
                     } else {
                         scored.removeIf(sws -> sws.score <= finalThreshold);
@@ -1193,12 +1412,49 @@ public class FeedEngineImpl implements FeedEngine {
                     int filteredCount = beforeCount - afterCount;
                     double filterRate = beforeCount > 0 ? (filteredCount * 100.0 / beforeCount) : 0;
 
-                    Log.i(TAG, String.format(
-                            "KITCHEN heat: P%d threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
-                            mod.percentileThreshold, threshold, beforeCount, afterCount, filteredCount, filterRate));
+                    // Fallback: If Fire (P90) resulted in < 5 posts, try Hot (P75)
+                    if (originalPercentile == 90 && afterCount < 5 && beforeCount >= 5) {
+                        Log.i(TAG, String.format(
+                                "KITCHEN heat: Fire (P90) returned only %d posts, falling back to Hot (P75)",
+                                afterCount));
 
-                    if (logger != null) {
-                        logger.logHeatFilter(mod.percentileThreshold, threshold, beforeCount, afterCount);
+                        // Restore original list
+                        scored.clear();
+                        scored.addAll(originalScored);
+
+                        // Re-apply with P75
+                        threshold = calculatePercentile(scored, 75);
+                        final double p75Threshold = threshold;
+
+                        // Apply P75 filter
+                        wouldFilter = scored.stream().filter(sws -> sws.score <= p75Threshold).count();
+                        if (wouldFilter >= scored.size() && scored.size() > 0) {
+                            scored.removeIf(sws -> sws.score < p75Threshold);
+                        } else {
+                            scored.removeIf(sws -> sws.score <= p75Threshold);
+                        }
+
+                        int fallbackAfterCount = scored.size();
+                        int fallbackFilteredCount = beforeCount - fallbackAfterCount;
+                        double fallbackFilterRate = beforeCount > 0 ? (fallbackFilteredCount * 100.0 / beforeCount) : 0;
+
+                        Log.i(TAG, String.format(
+                                "KITCHEN heat: Fallback P75 threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
+                                threshold, beforeCount, fallbackAfterCount, fallbackFilteredCount, fallbackFilterRate));
+
+                        if (logger != null) {
+                            logger.logFallback("heat_fire_to_hot: Fell back from P90 (" + afterCount
+                                    + " posts) to P75 (" + fallbackAfterCount + " posts)");
+                            logger.logHeatFilter(75, threshold, beforeCount, fallbackAfterCount);
+                        }
+                    } else {
+                        Log.i(TAG, String.format(
+                                "KITCHEN heat: P%d threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
+                                originalPercentile, threshold, beforeCount, afterCount, filteredCount, filterRate));
+
+                        if (logger != null) {
+                            logger.logHeatFilter(originalPercentile, threshold, beforeCount, afterCount);
+                        }
                     }
                 }
             }
@@ -1210,11 +1466,20 @@ public class FeedEngineImpl implements FeedEngine {
             currentList.add(sws.status);
         }
 
+        // Build score map for clustering limitation
+        Map<String, Double> scoreMapForClustering = new HashMap<>();
+        for (StatusWithScore sws : scored) {
+            Status content = sws.status.reblog != null ? sws.status.reblog : sws.status;
+            if (content.id != null) {
+                scoreMapForClustering.put(content.id, sws.score);
+            }
+        }
+
         // NEW: Apply Clustering and Diversity
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("similarity_cluster".equals(mod.type)) {
-                    currentList = applySimilarityClustering(currentList, mod);
+                    currentList = applySimilarityClustering(currentList, mod, scoreMapForClustering);
                 } else if ("diversity".equals(mod.type)) {
                     currentList = applyDiversity(currentList, mod, logger);
                 }
@@ -1223,11 +1488,20 @@ public class FeedEngineImpl implements FeedEngine {
 
         // 3. Sort - Check for active focus keywords first (More Like This)
         // Always build scoreMap for cross-page scoring, regardless of sort mode
+        // Also mark posts as hot (score > P90 threshold)
         Map<String, Double> scoreMap = new HashMap<>();
+        Set<String> hotPostIds = new HashSet<>(); // Posts with score > P90
+
+        // Mark posts as hot based on P90 threshold (calculated before filtering)
+        final double finalP90Threshold = p90Threshold; // Capture for lambda
         for (StatusWithScore sws : scored) {
             Status content = sws.status.reblog != null ? sws.status.reblog : sws.status;
             if (content.id != null) {
                 scoreMap.put(content.id, sws.score);
+                // Mark as hot if score > P90 threshold
+                if (finalP90Threshold > 0 && sws.score > finalP90Threshold) {
+                    hotPostIds.add(content.id);
+                }
             }
         }
 
@@ -1252,7 +1526,7 @@ public class FeedEngineImpl implements FeedEngine {
                     finalTrendScores, finalServerContext, finalTrendingMod, null)));
         }
 
-        return new KitchenResult(finalList, scoreMap);
+        return new KitchenResult(finalList, scoreMap, hotPostIds);
     }
 
     public static Comparator<Status> createChronologicalComparator() {
@@ -1296,21 +1570,45 @@ public class FeedEngineImpl implements FeedEngine {
         return scores;
     }
 
-    private List<Status> applySimilarityClustering(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod) {
+    private List<Status> applySimilarityClustering(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod,
+            Map<String, Double> scoreMap) {
         // Optimization: Don't cluster if too few posts (need critical mass)
         if (posts.size() < 10)
             return posts;
 
-        logWithTrace("Starting Similarity Clustering on " + posts.size() + " posts");
+        // Performance optimization: Limit posts to top 50 by score to avoid O(N²)
+        // explosion
+        // For 100 posts, similarity matrix would be 10,000 calculations. Limiting to 50
+        // reduces to 2,500.
+        final int MAX_POSTS_FOR_CLUSTERING = 50;
+        List<Status> postsToCluster = posts;
+        if (posts.size() > MAX_POSTS_FOR_CLUSTERING) {
+            // Sort by score (highest first) and take top N
+            postsToCluster = posts.stream()
+                    .sorted((s1, s2) -> {
+                        Status c1 = s1.reblog != null ? s1.reblog : s1;
+                        Status c2 = s2.reblog != null ? s2.reblog : s2;
+                        Double score1 = scoreMap.getOrDefault(c1.id, 0.0);
+                        Double score2 = scoreMap.getOrDefault(c2.id, 0.0);
+                        return Double.compare(score2, score1); // Descending order
+                    })
+                    .limit(MAX_POSTS_FOR_CLUSTERING)
+                    .collect(java.util.stream.Collectors.toList());
+            Log.i(TAG, String.format(
+                    "Clustering: Limited from %d to top %d posts by score to improve performance",
+                    posts.size(), postsToCluster.size()));
+        }
+
+        logWithTrace("Starting Similarity Clustering on " + postsToCluster.size() + " posts");
 
         PostSimilarityCalculator simCalc = new PostSimilarityCalculator();
-        simCalc.prepare(posts);
+        simCalc.prepare(postsToCluster);
 
         KMeansClustering clustering = new KMeansClustering();
         // Optimization: Limit max clusters to 5 to avoid O(N*K) explosion
-        int k = Math.min(5, Math.max(1, posts.size() / 10));
+        int k = Math.min(5, Math.max(1, postsToCluster.size() / 10));
 
-        List<PostCluster> clusters = clustering.cluster(posts, k, simCalc);
+        List<PostCluster> clusters = clustering.cluster(postsToCluster, k, simCalc);
 
         ClusterSelector selector = new ClusterSelector();
         int maxPerCluster = mod.maxPerCluster != null ? mod.maxPerCluster : 1;
@@ -1430,10 +1728,33 @@ public class FeedEngineImpl implements FeedEngine {
         logWithTrace("Applying Relevance Sort with keywords: " + focusKeywords +
                 (focusWeights != null ? " weights: " + focusWeights : " (equal weights)"));
 
-        // 1. Build TF-IDF index from current feed
+        // 1. Build TF-IDF index from current feed (with caching)
         TFIDFCalculator tfidfCalculator = new TFIDFCalculator(synonymDatabase);
         tfidfCalculator.setFuzzyMatchingEnabled(enableFuzzy);
-        tfidfCalculator.buildIDFIndex(posts);
+
+        String corpusHash = getCorpusHash(posts);
+        Set<String> currentIds = extractPostIds(posts);
+        Map<String, Double> cachedIdf = idfIndexCache.get(corpusHash);
+
+        // Check if cache is valid (same corpus)
+        if (cachedIdf != null && corpusIdCache.containsKey(corpusHash)) {
+            Set<String> cachedIds = corpusIdCache.get(corpusHash);
+            if (cachedIds.equals(currentIds)) {
+                // Cache hit: use cached IDF map
+                tfidfCalculator.setIdfMap(cachedIdf);
+                logWithTrace("Using cached IDF index for corpus hash: " + corpusHash);
+            } else {
+                // Cache miss: corpus changed, rebuild and cache
+                tfidfCalculator.buildIDFIndex(posts);
+                Map<String, Double> newIdf = tfidfCalculator.getIdfMap();
+                updateIdfCache(corpusHash, newIdf, currentIds);
+            }
+        } else {
+            // Cache miss: first time seeing this corpus, build and cache
+            tfidfCalculator.buildIDFIndex(posts);
+            Map<String, Double> newIdf = tfidfCalculator.getIdfMap();
+            updateIdfCache(corpusHash, newIdf, currentIds);
+        }
 
         // 2. Recreate reference vector from saved keywords (with weights if available)
         TFIDFCalculator.SparseVector referenceVector = FeedChefUtils.createReferenceVectorFromKeywords(focusKeywords,
@@ -1813,6 +2134,96 @@ public class FeedEngineImpl implements FeedEngine {
         return scores.get(Math.max(0, index));
     }
 
+    /**
+     * Pre-compile regex patterns for keyword blocklist to avoid recompilation
+     * in the hot loop (passDiet method).
+     * This method compiles all patterns once and stores them in a thread-safe list.
+     *
+     * @param keywords List of keywords to compile patterns for (can be null or
+     *                 empty)
+     */
+    private void compileKeywordPatterns(List<String> keywords) {
+        if (keywords == null || keywords.isEmpty()) {
+            keywordBlocklistPatterns = Collections.emptyList();
+            return;
+        }
+
+        List<Pattern> patterns = new ArrayList<>(keywords.size());
+        for (String word : keywords) {
+            String w = word.toLowerCase().trim();
+            if (w.isEmpty()) {
+                continue;
+            }
+
+            // Escape regex special chars and add word boundaries
+            // This prevents "ass" from matching "class", "grass", etc.
+            String patternStr = "\\b" + Pattern.quote(w) + "\\b";
+            patterns.add(Pattern.compile(patternStr, Pattern.CASE_INSENSITIVE));
+        }
+        keywordBlocklistPatterns = Collections.unmodifiableList(patterns);
+
+        Log.d(TAG, "Compiled " + patterns.size() + " keyword blocklist patterns");
+    }
+
+    /**
+     * Generates a cache key for IDF index based on corpus IDs.
+     * Uses size + first few IDs for performance (full hash would be too slow).
+     *
+     * @param posts List of posts in the corpus
+     * @return Cache key string
+     */
+    private String getCorpusHash(List<Status> posts) {
+        if (posts == null || posts.isEmpty()) {
+            return "empty";
+        }
+
+        Set<String> ids = new HashSet<>();
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                ids.add(content.id);
+            }
+        }
+
+        // Use size + first 10 sorted IDs for cache key (balance between uniqueness and
+        // performance)
+        return String.valueOf(ids.size()) + "_" + ids.stream()
+                .sorted()
+                .limit(10)
+                .collect(java.util.stream.Collectors.joining("_"));
+    }
+
+    /**
+     * Extracts all IDs from a list of posts.
+     */
+    private Set<String> extractPostIds(List<Status> posts) {
+        Set<String> ids = new HashSet<>();
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                ids.add(content.id);
+            }
+        }
+        return ids;
+    }
+
+    /**
+     * Updates the IDF cache with LRU eviction when cache size exceeds limit.
+     */
+    private void updateIdfCache(String corpusHash, Map<String, Double> idfMap, Set<String> postIds) {
+        synchronized (idfIndexCache) {
+            // Simple LRU: if cache is full, remove oldest (first) entry
+            if (idfIndexCache.size() >= MAX_IDF_CACHE_SIZE && !idfIndexCache.containsKey(corpusHash)) {
+                String firstKey = idfIndexCache.keySet().iterator().next();
+                idfIndexCache.remove(firstKey);
+                corpusIdCache.remove(firstKey);
+            }
+
+            idfIndexCache.put(corpusHash, new HashMap<>(idfMap)); // Defensive copy
+            corpusIdCache.put(corpusHash, new HashSet<>(postIds)); // Defensive copy
+        }
+    }
+
     private static class StatusWithScore {
         Status status;
         double score;
@@ -1830,10 +2241,45 @@ public class FeedEngineImpl implements FeedEngine {
     private static class KitchenResult {
         final List<Status> items;
         final Map<String, Double> scoreMap;
+        final Set<String> hotPostIds;
 
         KitchenResult(List<Status> items, Map<String, Double> scoreMap) {
+            this(items, scoreMap, Collections.emptySet());
+        }
+
+        KitchenResult(List<Status> items, Map<String, Double> scoreMap, Set<String> hotPostIds) {
             this.items = items;
             this.scoreMap = scoreMap;
+            this.hotPostIds = hotPostIds != null ? hotPostIds : Collections.emptySet();
         }
+    }
+
+    /**
+     * Determines if an error should trigger a retry.
+     * 
+     * @param error        The error response
+     * @param retryAttempt Current retry attempt (0-based)
+     * @param maxRetries   Maximum number of retries
+     * @return true if request should be retried, false otherwise
+     */
+    private boolean shouldRetry(ErrorResponse error, int retryAttempt, int maxRetries) {
+        if (retryAttempt >= maxRetries) {
+            return false; // Max retries reached
+        }
+
+        if (error instanceof MastodonErrorResponse) {
+            MastodonErrorResponse mError = (MastodonErrorResponse) error;
+            int httpStatus = mError.httpStatus;
+            // Retry on 5xx server errors, 429 (rate limit), or 0 (network error)
+            if (httpStatus >= 500 || httpStatus == 429 || httpStatus == 0) {
+                return true;
+            }
+            // Also retry if underlying exception is IOException (network errors)
+            if (mError.underlyingException != null && mError.underlyingException instanceof java.io.IOException) {
+                return true;
+            }
+        }
+
+        return false;
     }
 }

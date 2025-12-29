@@ -32,6 +32,7 @@ import org.joinmastodon.android.api.requests.statuses.GetStatusSourceText;
 import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.fragments.BaseStatusListFragment;
+import org.joinmastodon.android.fragments.FeedChefTimelineFragment;
 import org.joinmastodon.android.fragments.ComposeFragment;
 import org.joinmastodon.android.fragments.ListsFragment;
 import org.joinmastodon.android.fragments.NotificationsListFragment;
@@ -146,7 +147,7 @@ public class HeaderStatusDisplayItem extends StatusDisplayItem {
 
 	public static class Holder extends StatusDisplayItem.Holder<HeaderStatusDisplayItem>
 			implements ImageLoaderViewHolder {
-		private final TextView name, time, username, extraText;
+		private final TextView name, time, username, extraText, hotBadge;
 		private final View collapseBtn, timeUsernameSeparator;
 		private final ImageView avatar, more, visibility, deleteNotification, unreadIndicator, markAsRead,
 				collapseBtnIcon, botIcon;
@@ -165,6 +166,7 @@ public class HeaderStatusDisplayItem extends StatusDisplayItem {
 			time = findViewById(R.id.time);
 			username = findViewById(R.id.username);
 			botIcon = findViewById(R.id.bot_icon);
+			hotBadge = findViewById(R.id.hot_badge);
 			timeUsernameSeparator = findViewById(R.id.separator);
 			avatar = findViewById(R.id.avatar);
 			more = findViewById(R.id.more);
@@ -370,6 +372,14 @@ public class HeaderStatusDisplayItem extends StatusDisplayItem {
 
 			botIcon.setVisibility(item.user.bot ? View.VISIBLE : View.GONE);
 			botIcon.setColorFilter(username.getCurrentTextColor());
+
+			// Show hot badge if status is hot (score > P90) - only for FeedChefTimelineFragment
+			if (item.parentFragment instanceof FeedChefTimelineFragment feedChefFragment) {
+				boolean isHot = feedChefFragment.isStatusHot(item.status);
+				hotBadge.setVisibility(isHot ? View.VISIBLE : View.GONE);
+			} else {
+				hotBadge.setVisibility(View.GONE);
+			}
 
 			deleteNotification.setVisibility(
 					GlobalUserPreferences.enableDeleteNotifications && item.notification != null && !item.inset

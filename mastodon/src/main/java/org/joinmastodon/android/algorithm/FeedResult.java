@@ -39,14 +39,45 @@ public class FeedResult {
      */
     public final Map<String, Double> scoreMap;
     
+    /**
+     * Whether fallback mode was activated due to empty feed.
+     * True if filters were relaxed to recover posts from an empty result.
+     */
+    public final boolean fallbackActivated;
+    
+    /**
+     * Reason why fallback was activated (e.g., "keyword_blocklist_relaxed").
+     * Null if fallback was not activated.
+     */
+    public final String fallbackReason;
+    
+    /**
+     * Set of status IDs that have score > P90 threshold (hot posts).
+     * Used to display 🔥 badge in UI.
+     */
+    public final java.util.Set<String> hotPostIds;
+    
     public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore) {
-        this(items, nextPageMaxID, hasMore, Collections.emptyMap());
+        this(items, nextPageMaxID, hasMore, Collections.emptyMap(), false, null, Collections.emptySet());
     }
     
     public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap) {
+        this(items, nextPageMaxID, hasMore, scoreMap, false, null, Collections.emptySet());
+    }
+    
+    public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap,
+                     boolean fallbackActivated, String fallbackReason) {
+        this(items, nextPageMaxID, hasMore, scoreMap, fallbackActivated, fallbackReason, Collections.emptySet());
+    }
+    
+    public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap,
+                     boolean fallbackActivated, String fallbackReason, java.util.Set<String> hotPostIds) {
         this.items = items;
         this.nextPageMaxID = nextPageMaxID;
         this.hasMore = hasMore;
         this.scoreMap = scoreMap != null ? scoreMap : Collections.emptyMap();
+        this.fallbackActivated = fallbackActivated;
+        this.fallbackReason = fallbackReason;
+        this.hotPostIds = hotPostIds != null ? hotPostIds : Collections.emptySet();
     }
 }
