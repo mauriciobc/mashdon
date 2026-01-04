@@ -152,6 +152,19 @@ public class FeedRecipe extends BaseModel {
         @SerializedName("active_focus_hashtags")
         public List<String> activeFocusHashtags;
 
+        /**
+         * The ID of the source post that triggered the "More Like This" focus.
+         * Used for:
+         * 1. Re-ranking search results by similarity to the source post
+         * 2. UI highlighting of the source post
+         * 3. Analytics tracking (which posts led to "More Like This" usage)
+         * 
+         * This field is transient-ish: it's saved to allow re-ranking on refresh,
+         * but is cleared when the user clears the focus.
+         */
+        @SerializedName("active_focus_source_status_id")
+        public String activeFocusSourceStatusId;
+
         public static class Modifier {
             @SerializedName("type")
             public String type; // 'freshness', 'connection', 'heat'

@@ -1,0 +1,73 @@
+✅ Encontradas 88 entradas para receita '3ef2f651-3869-4eeb-8c22-08220484e823'
+
+================================================================================
+RELATÓRIO: Receita '3ef2f651-3869-4eeb-8c22-08220484e823'
+================================================================================
+
+📊 Estatísticas Gerais:
+  Total de entradas: 88
+  Sessões únicas: 44
+  Posts únicos: 43
+
+📝 Tipos de Eventos:
+  displayed: 44
+  ordered: 44
+
+🔄 Sessões:
+
+  Sessão: 0201e72a...
+    ordered: 10 posts em 2026-01-04 16:18:49
+    displayed: 10 posts em 2026-01-04 16:18:49
+
+  Sessão: 06c5ef60...
+    ordered: 3 posts em 2026-01-04 15:32:27
+    displayed: 3 posts em 2026-01-04 15:32:27
+
+  Sessão: 0c42e7fb...
+    ordered: 2 posts em 2026-01-04 15:32:23
+    displayed: 2 posts em 2026-01-04 15:32:23
+
+  Sessão: 0e256c6b...
+    ordered: 6 posts em 2026-01-04 16:18:36
+    displayed: 6 posts em 2026-01-04 16:18:36
+
+  Sessão: 19ce7717...
+    ordered: 3 posts em 2026-01-04 15:32:25
+    displayed: 3 posts em 2026-01-04 15:32:25
+
+  Sessão: 1a651aac...
+    ordered: 9 posts em 2026-01-04 16:18:46
+    displayed: 9 posts em 2026-01-04 16:18:46
+
+  Sessão: 1f7630d9...
+    ordered: 17 posts em 2026-01-04 16:19:03
+    displayed: 17 posts em 2026-01-04 16:19:03
+
+  Sessão: 27ca85d7...
+    ordered: 4 posts em 2026-01-04 16:18:33
+    displayed: 4 posts em 2026-01-04 16:18:33
+
+  Sessão: 2a4d4897...
+    ordered: 15 posts em 2026-01-04 16:18:56
+    displayed: 15 posts em 2026-01-04 16:18:56
+
+  Sessão: 2db0b409...
+    ordered: 18 posts em 2026-01-04 16:19:04
+    displayed: 18 posts em 2026-01-04 16:19:04
+
+  ... e mais 34 sessões
+
+📈 Posts mais frequentes (top 10):
+  115838228613542917...: aparece 74x, posição média 7.9, score médio 4.043
+  115838316106029269...: aparece 68x, posição média 0.8, score médio 4.570
+  115838335619687097...: aparece 68x, posição média 3.3, score médio 3.487
+  115838334300584924...: aparece 68x, posição média 4.3, score médio 3.487
+  115838198541864706...: aparece 66x, posição média 0.0, score médio 6.795
+  115838292861850690...: aparece 66x, posição média 6.0, score médio 3.081
+  115838171992233279...: aparece 58x, posição média 2.5, score médio 4.634
+  115838115794967029...: aparece 46x, posição média 6.0, score médio 3.245
+  115838076984073265...: aparece 38x, posição média 8.6, score médio 2.552
+  115837988746599926...: aparece 30x, posição média 14.6, score médio 0.486
+
+💾 Dados completos exportados para: recipe_data_3ef2f651-3869-4eeb-8c22-08220484e823.json
+================================================================================

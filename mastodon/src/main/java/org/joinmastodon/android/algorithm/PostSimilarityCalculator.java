@@ -1,5 +1,8 @@
 package org.joinmastodon.android.algorithm;
 
+import android.util.Log;
+
+import org.joinmastodon.android.BuildConfig;
 import org.joinmastodon.android.model.Hashtag;
 import org.joinmastodon.android.model.Status;
 
@@ -7,10 +10,26 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 public class PostSimilarityCalculator {
+    private static final String TAG = "FeedChef_Sim";
+    
+    /**
+     * Minimum similarity score to log in DEBUG mode.
+     * Scores below this threshold are not logged to avoid log spam.
+     */
+    private static final double LOG_THRESHOLD = 0.1;
+    
+    /**
+     * Shared similarity score cache across all calculator instances.
+     * This improves performance when the same pair of posts is compared
+     * multiple times (e.g., during scroll, re-ranking, clustering).
+     */
+    private static final SimilarityCache similarityCache = new SimilarityCache();
+    
     private final TFIDFCalculator tfidfCalculator;
     
     // Cache for vectors so we don't recalculate them 250,000 times
@@ -68,15 +87,46 @@ public class PostSimilarityCalculator {
             return 1.0;
         }
 
+        // Check cache first (significant speedup for repeated comparisons)
+        Double cached = similarityCache.get(post1.id, post2.id);
+        if (cached != null) {
+            return cached;
+        }
+
         double textSim = textSimilarity(post1.id, post2.id);
-        
-        // If text similarity is 0 and they have no tags, don't bother with the rest
-        // (Micro-optimization, maybe not necessary but nice)
-        
         double hashtagSim = hashtagSimilarity(post1.id, post2.id);
         double authorSim = authorSimilarity(post1, post2);
 
-        return (hashtagSim * WEIGHT_HASHTAG) + (textSim * WEIGHT_TEXT) + (authorSim * WEIGHT_AUTHOR);
+        // Calculate weighted components for the final score
+        double weightedHashtag = hashtagSim * WEIGHT_HASHTAG;
+        double weightedText = textSim * WEIGHT_TEXT;
+        double weightedAuthor = authorSim * WEIGHT_AUTHOR;
+        double finalScore = weightedHashtag + weightedText + weightedAuthor;
+
+        // Cache the result for future lookups
+        similarityCache.put(post1.id, post2.id, finalScore);
+
+        // X-Ray Telemetry: Log detailed similarity breakdown in DEBUG mode
+        // Only log matches above threshold to avoid spamming the log
+        if (BuildConfig.DEBUG && finalScore > LOG_THRESHOLD) {
+            Log.d(TAG, String.format(Locale.US,
+                "MATCH [%s] vs [%s] | Total: %.3f | Tags(%.2f): %.3f | Text(%.2f): %.3f | Auth: %.1f",
+                truncateId(post1.id), truncateId(post2.id), finalScore,
+                hashtagSim, weightedHashtag,
+                textSim, weightedText,
+                authorSim
+            ));
+        }
+
+        return finalScore;
+    }
+    
+    /**
+     * Truncates a post ID to the last 8 characters for readable logs.
+     */
+    private static String truncateId(String id) {
+        if (id == null) return "null";
+        return id.length() > 8 ? "..." + id.substring(id.length() - 8) : id;
     }
 
     private double textSimilarity(String id1, String id2) {
@@ -139,5 +189,21 @@ public class PostSimilarityCalculator {
      */
     public TFIDFCalculator.SparseVector getVectorFromCache(String statusId) {
         return vectorCache.get(statusId);
+    }
+    
+    /**
+     * Clears the global similarity cache.
+     * Call this when switching accounts or when cache invalidation is needed.
+     */
+    public static void clearSimilarityCache() {
+        similarityCache.clear();
+    }
+    
+    /**
+     * Returns telemetry statistics for the similarity cache.
+     * Useful for debugging and performance monitoring.
+     */
+    public static String getSimilarityCacheStats() {
+        return similarityCache.getStats();
     }
 }

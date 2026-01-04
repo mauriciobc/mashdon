@@ -17,6 +17,7 @@ import org.joinmastodon.android.api.requests.trends.GetTrendingStatuses;
 import org.joinmastodon.android.model.Hashtag;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.displayitems.StatusDisplayItem;
+import org.joinmastodon.android.utils.TimelineOrderLogger;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -233,15 +234,41 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             return;
         }
 
+        // Generate session ID to group ordered+displayed events
+        final String sessionId = TimelineOrderLogger.generateSessionId();
+
         // Offload sorting to background thread
         backgroundExecutor.execute(() -> {
             List<Status> sortedData = new ArrayList<>(data);
             applyAlgorithmWithCache(sortedData);
 
+            // Build score map for logging
+            Map<String, Double> scoreMapForLogging = buildScoreMapFromCache(sortedData);
+
+            // Log ordering event (after algorithm applied)
+            TimelineOrderLogger.logTimelineOrder(
+                    accountID,
+                    TimelineOrderLogger.TIMELINE_ALGORITHMIC,
+                    null, // no recipe for algorithmic timeline
+                    sortedData,
+                    scoreMapForLogging,
+                    TimelineOrderLogger.EVENT_ORDERED,
+                    sessionId);
+
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (!isAdded())
                     return;
                 super.onDataLoaded(sortedData, hasMore);
+
+                // Log display event (after data loaded to UI)
+                TimelineOrderLogger.logTimelineOrder(
+                        accountID,
+                        TimelineOrderLogger.TIMELINE_ALGORITHMIC,
+                        null,
+                        sortedData,
+                        scoreMapForLogging,
+                        TimelineOrderLogger.EVENT_DISPLAYED,
+                        sessionId);
             });
         });
     }
@@ -251,6 +278,9 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         // 1. Quick sanity check
         if (newItems == null || newItems.isEmpty())
             return;
+
+        // Generate session ID to group ordered+displayed events
+        final String sessionId = TimelineOrderLogger.generateSessionId();
 
         // Capture state on Main Thread for thread safety
         // Accessing this.data or viewport stats inside the executor is unsafe as they
@@ -319,6 +349,19 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 applyAlgorithmWithCache(combinedList);
             }
 
+            // Build score map for logging
+            Map<String, Double> scoreMapForLogging = buildScoreMapFromCache(combinedList);
+
+            // Log ordering event (after algorithm applied)
+            TimelineOrderLogger.logTimelineOrder(
+                    accountID,
+                    TimelineOrderLogger.TIMELINE_ALGORITHMIC,
+                    null,
+                    combinedList,
+                    scoreMapForLogging,
+                    TimelineOrderLogger.EVENT_ORDERED,
+                    sessionId);
+
             // E. Calculate Diff (Crucial for performance)
             // Note: capturing displayItems here is slightly racy if it changes validly on
             // main thread,
@@ -337,6 +380,10 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             DiffUtil.DiffResult diffResult = DiffUtil
                     .calculateDiff(new DisplayItemDiffCallback(oldDisplayItems, newDisplayItems));
 
+            // Capture final list for logging in UI thread
+            final List<Status> finalCombinedList = combinedList;
+            final Map<String, Double> finalScoreMap = scoreMapForLogging;
+
             // F. Update UI
             new Handler(Looper.getMainLooper()).post(() -> {
                 // Check if fragment is still alive
@@ -344,7 +391,7 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                     return;
 
                 this.data.clear();
-                this.data.addAll(combinedList);
+                this.data.addAll(finalCombinedList);
 
                 this.displayItems.clear();
                 this.displayItems.addAll(newDisplayItems);
@@ -352,12 +399,42 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 // Dispatch granular updates
                 diffResult.dispatchUpdatesTo(adapter);
 
+                // Log display event (after UI updated)
+                TimelineOrderLogger.logTimelineOrder(
+                        accountID,
+                        TimelineOrderLogger.TIMELINE_ALGORITHMIC,
+                        null,
+                        finalCombinedList,
+                        finalScoreMap,
+                        TimelineOrderLogger.EVENT_DISPLAYED,
+                        sessionId);
+
                 // Trigger smart button if needed (parent handles the actual UI)
                 if (shouldShowButton && parent != null) {
                     parent.showNewPostsButton();
                 }
             });
         });
+    }
+
+    /**
+     * Builds a score map from the score cache for logging purposes.
+     * Thread-safe access to scoreCache.
+     */
+    private Map<String, Double> buildScoreMapFromCache(List<Status> posts) {
+        Map<String, Double> scoreMap = new java.util.HashMap<>();
+        synchronized (scoreCache) {
+            for (Status s : posts) {
+                Status content = s.reblog != null ? s.reblog : s;
+                if (content.id != null) {
+                    Double score = scoreCache.get(content.id);
+                    if (score != null) {
+                        scoreMap.put(content.id, score);
+                    }
+                }
+            }
+        }
+        return scoreMap;
     }
 
     /**

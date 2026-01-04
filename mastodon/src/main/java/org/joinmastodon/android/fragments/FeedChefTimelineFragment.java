@@ -14,19 +14,27 @@ import android.widget.Toast;
 
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.joinmastodon.android.MastodonApp;
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.algorithm.FeedEngine;
 import org.joinmastodon.android.algorithm.FeedEngineImpl;
 import org.joinmastodon.android.algorithm.FeedResult;
+import org.joinmastodon.android.algorithm.MoreLikeThisAnalytics;
 import org.joinmastodon.android.api.session.FeedRecipeStorage;
 import org.joinmastodon.android.model.FeedRecipe;
 import org.joinmastodon.android.model.FilterContext;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.displayitems.MoreLikeThisHandler;
+import org.joinmastodon.android.utils.TimelineOrderLogger;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -48,6 +56,18 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private List<String> activeFocusKeywords = new ArrayList<>();
     private String moreLikeThisSourceStatusId = null;
     private Set<String> hotPostIds = new HashSet<>(); // Posts with score > P90 for 🔥 badge
+    
+    /**
+     * Cache persistente de IDs de posts já mostrados ao usuário.
+     * Este cache persiste entre refreshs para evitar que os mesmos posts apareçam repetidamente.
+     * Limita-se aos últimos 200 posts para evitar consumo excessivo de memória.
+     * Uses LinkedHashSet to preserve insertion order for proper LRU eviction.
+     */
+    private Set<String> allSeenPostIds = new LinkedHashSet<>();
+    private static final int MAX_SEEN_POSTS_CACHE = 200;
+    
+    /** Analytics tracker for "More Like This" feature sessions */
+    private final MoreLikeThisAnalytics mltAnalytics = new MoreLikeThisAnalytics();
     private Map<String, Double> accumulatedScores = new java.util.HashMap<>();
 
     /**
@@ -157,6 +177,16 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         // Get maxID for pagination using base class method (returns null if refreshing)
         String paginationMaxID = getMaxID();
+        // #region agent log
+        try {
+            if (MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"C\",\"location\":\"FeedChefTimelineFragment.java:169\",\"message\":\"doLoadData calling processFeed\",\"data\":{\"paginationMaxID\":\"" + (paginationMaxID != null ? paginationMaxID : "null") + "\",\"isRefresh\":\"" + (paginationMaxID == null) + "\",\"count\":\"" + count + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
 
         // Use default count if not specified
         int requestCount = (count > 0) ? count : 20;
@@ -190,7 +220,20 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                 if (getActivity() == null)
                     return;
 
+                // Generate session ID to group ordered+displayed events
+                final String sessionId = TimelineOrderLogger.generateSessionId();
+
                 String paginationMaxID = getMaxID();
+                // #region agent log
+                try {
+                    if (MastodonApp.context != null) {
+                        java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
+                        try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A,C,D\",\"location\":\"FeedChefTimelineFragment.java:206\",\"message\":\"onCompleteWithResult entry\",\"data\":{\"paginationMaxID\":\"" + (paginationMaxID != null ? paginationMaxID : "null") + "\",\"isRefresh\":\"" + (paginationMaxID == null) + "\",\"resultItemsSize\":\"" + (result.items != null ? result.items.size() : 0) + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                        }
+                    }
+                } catch (java.io.IOException ignored) {}
+                // #endregion
 
                 // 1. Manage Score Accumulation
                 // If this is a refresh (paginationMaxID is null), clear previous scores
@@ -215,17 +258,108 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                 // 3. Merge & Deduplicate
                 List<Status> mergedFeed = new ArrayList<>();
 
+                // #region agent log
+                // Debug: Log state before merge
+                List<Status> existingData = getData();
+                int existingDataSize = existingData.size();
+                Set<String> existingDataIds = new HashSet<>();
+                Set<String> existingDataDupIds = new HashSet<>();
+                for (Status s : existingData) {
+                    if (!existingDataIds.add(s.id)) {
+                        existingDataDupIds.add(s.id);
+                    }
+                }
+                android.util.Log.d("FeedChefTimeline", "onCompleteWithResult: paginationMaxID=" + (paginationMaxID != null ? paginationMaxID : "null") + 
+                    ", existingDataSize=" + existingDataSize + ", result.items.size=" + (result.items != null ? result.items.size() : 0));
+                // #endregion
+
                 // If paginating, start with existing data
+                // CRITICAL: Deduplicate getData() by content ID to prevent duplicates from previous calls
                 if (paginationMaxID != null) {
-                    mergedFeed.addAll(getData());
+                    // Use existingData already declared above in log section
+                    // Deduplicate existing data by content ID before adding to mergedFeed
+                    Set<String> seenContentIds = new HashSet<>();
+                    List<Status> deduplicatedExisting = new ArrayList<>();
+                    for (Status s : existingData) {
+                        String contentId = s.reblog != null ? s.reblog.id : s.id;
+                        if (seenContentIds.add(contentId)) {
+                            deduplicatedExisting.add(s);
+                        }
+                    }
+                    mergedFeed.addAll(deduplicatedExisting);
+                    android.util.Log.d("FeedChefTimeline", "After adding getData(): existing=" + existingData.size() + 
+                        ", deduplicated=" + deduplicatedExisting.size() + ", mergedFeed.size=" + mergedFeed.size());
+                } else {
+                    android.util.Log.d("FeedChefTimeline", "Refresh mode: mergedFeed starts empty, size=" + mergedFeed.size());
                 }
 
                 // Append new items
-                if (result.items != null) {
-                    // Deduplicate only the new items against existing data
+                if (result.items != null && !result.items.isEmpty()) {
+                    // #region agent log
+                    // Debug: Log new items before deduplication
+                    int newItemsSizeBefore = result.items.size();
+                    // Check for duplicates in result.items itself
+                    Set<String> resultItemsContentIds = new HashSet<>();
+                    int duplicatesInResultItems = 0;
+                    for (Status s : result.items) {
+                        String contentId = s.reblog != null ? s.reblog.id : s.id;
+                        if (!resultItemsContentIds.add(contentId)) {
+                            duplicatesInResultItems++;
+                        }
+                    }
+                    android.util.Log.d("FeedChefTimeline", "result.items: size=" + result.items.size() + 
+                        ", uniqueContentIds=" + resultItemsContentIds.size() + 
+                        ", duplicatesInResultItems=" + duplicatesInResultItems);
+                    // #endregion
+                    
+                    // Deduplicate new items against existing data AND against themselves (by content ID)
                     List<Status> newItems = deduplicateFeed(result.items);
-                    mergedFeed.addAll(newItems);
+                    
+                    // Additional deduplication: Remove duplicates within newItems by content ID
+                    Set<String> seenContentIds = new HashSet<>();
+                    List<Status> finalNewItems = new ArrayList<>();
+                    for (Status s : newItems) {
+                        String contentId = s.reblog != null ? s.reblog.id : s.id;
+                        if (seenContentIds.add(contentId)) {
+                            finalNewItems.add(s);
+                        }
+                    }
+                    
+                    // #region agent log
+                    android.util.Log.d("FeedChefTimeline", "After deduplicateFeed: newItems=" + newItems.size() + 
+                        ", finalNewItems (content dedup)=" + finalNewItems.size() + 
+                        " (was " + newItemsSizeBefore + ")");
+                    // #endregion
+                    
+                    mergedFeed.addAll(finalNewItems);
+                    android.util.Log.d("FeedChefTimeline", "After adding finalNewItems: mergedFeed.size=" + mergedFeed.size());
+                } else {
+                    android.util.Log.d("FeedChefTimeline", "result.items is null or empty, mergedFeed.size=" + mergedFeed.size());
                 }
+
+                // #region agent log
+                // Debug: Log mergedFeed before sort and check for duplicates
+                int mergedFeedSizeBeforeSort = mergedFeed.size();
+                Set<String> mergedFeedIdsBeforeSort = new HashSet<>();
+                Set<String> mergedFeedDupIdsBeforeSort = new HashSet<>();
+                for (Status s : mergedFeed) {
+                    if (!mergedFeedIdsBeforeSort.add(s.id)) {
+                        mergedFeedDupIdsBeforeSort.add(s.id);
+                    }
+                }
+                try {
+                    if (MastodonApp.context != null) {
+                        File logFile = new File(MastodonApp.context.getFilesDir(), "feed_chef_dedup_debug.log");
+                        String logEntry = String.format("{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:230\",\"message\":\"Before sort - mergedFeed\",\"data\":{\"mergedFeedSize\":%d,\"mergedFeedDuplicates\":%d,\"duplicateIds\":%s},\"sessionId\":\"debug-session\",\"runId\":\"pre-sort\",\"hypothesisId\":\"A,B\"}\n", 
+                            System.currentTimeMillis(), mergedFeedSizeBeforeSort, mergedFeedDupIdsBeforeSort.size(), mergedFeedDupIdsBeforeSort.toString());
+                        FileOutputStream fos = new FileOutputStream(logFile, true);
+                        fos.write(logEntry.getBytes(StandardCharsets.UTF_8));
+                        fos.close();
+                    }
+                } catch (IOException e) {
+                    android.util.Log.e("FeedChefTimeline", "Error writing debug log", e);
+                }
+                // #endregion
 
                 // 4. Global Sort by Score then ID (Deterministic Fallback)
                 Collections.sort(mergedFeed, (s1, s2) -> {
@@ -241,21 +375,196 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                     return s2.id.compareTo(s1.id);
                 });
 
+                // #region agent log
+                // Debug: Log mergedFeed after sort and check for duplicates
+                int mergedFeedSizeAfterSort = mergedFeed.size();
+                Set<String> mergedFeedIdsAfterSort = new HashSet<>();
+                Set<String> mergedFeedDupIdsAfterSort = new HashSet<>();
+                for (Status s : mergedFeed) {
+                    if (!mergedFeedIdsAfterSort.add(s.id)) {
+                        mergedFeedDupIdsAfterSort.add(s.id);
+                    }
+                }
+                try {
+                    if (MastodonApp.context != null) {
+                        File logFile = new File(MastodonApp.context.getFilesDir(), "feed_chef_dedup_debug.log");
+                        String logEntry = String.format("{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:243\",\"message\":\"After sort - mergedFeed\",\"data\":{\"mergedFeedSize\":%d,\"mergedFeedDuplicates\":%d,\"duplicateIds\":%s},\"sessionId\":\"debug-session\",\"runId\":\"post-sort\",\"hypothesisId\":\"A,B\"}\n", 
+                            System.currentTimeMillis(), mergedFeedSizeAfterSort, mergedFeedDupIdsAfterSort.size(), mergedFeedDupIdsAfterSort.toString());
+                        FileOutputStream fos = new FileOutputStream(logFile, true);
+                        fos.write(logEntry.getBytes(StandardCharsets.UTF_8));
+                        fos.close();
+                    }
+                } catch (IOException e) {
+                    android.util.Log.e("FeedChefTimeline", "Error writing debug log", e);
+                }
+                // #endregion
+
+                // Log ordering event (after sorting)
+                TimelineOrderLogger.logTimelineOrder(
+                        accountID,
+                        TimelineOrderLogger.TIMELINE_FEED_CHEF,
+                        recipeId,
+                        mergedFeed,
+                        accumulatedScores,
+                        TimelineOrderLogger.EVENT_ORDERED,
+                        sessionId);
+
+                // 4.5. Final Deduplication: Remove any duplicates from mergedFeed before passing to UI
+                // This is critical because getData() may already contain duplicates from previous operations
+                // IMPORTANT: Deduplicate by CONTENT ID (reblog.id if exists) to prevent showing
+                // the same content twice (original post + boost of same post)
+                Set<String> seenContentIds = new HashSet<>();
+                List<Status> finalDeduplicatedFeed = new ArrayList<>();
+                int duplicateContentCount = 0;
+                java.util.Map<String, Integer> contentIdCounts = new java.util.HashMap<>();
+                
+                for (Status s : mergedFeed) {
+                    // Determine the unique content ID (use reblog ID if it exists)
+                    String uniqueContentId = s.reblog != null ? s.reblog.id : s.id;
+                    contentIdCounts.put(uniqueContentId, contentIdCounts.getOrDefault(uniqueContentId, 0) + 1);
+                    
+                    // Check if we've already added this CONTENT (not just this status ID)
+                    if (seenContentIds.add(uniqueContentId)) {
+                        finalDeduplicatedFeed.add(s);
+                    } else {
+                        duplicateContentCount++;
+                    }
+                }
+                
+                // #region agent log
+                // Debug: Log duplicates found in final deduplication
+                android.util.Log.d("FeedChefTimeline", "Final deduplication: mergedFeed=" + mergedFeed.size() + 
+                    ", finalDeduplicatedFeed=" + finalDeduplicatedFeed.size() + 
+                    ", duplicateContentCount=" + duplicateContentCount);
+                // Log first few content IDs to identify duplicates
+                if (!mergedFeed.isEmpty()) {
+                    StringBuilder firstIds = new StringBuilder();
+                    for (int i = 0; i < Math.min(5, mergedFeed.size()); i++) {
+                        Status s = mergedFeed.get(i);
+                        String contentId = s.reblog != null ? s.reblog.id : s.id;
+                        firstIds.append("[").append(i).append("]=").append(contentId).append("(")
+                            .append(contentIdCounts.getOrDefault(contentId, 0)).append("x) ");
+                    }
+                    android.util.Log.d("FeedChefTimeline", "First 5 content IDs in mergedFeed: " + firstIds.toString());
+                }
+                // #endregion
+
+                // #region agent log
+                // Debug: Log final deduplicated feed
+                if (finalDeduplicatedFeed.size() < mergedFeed.size()) {
+                    int removedCount = mergedFeed.size() - finalDeduplicatedFeed.size();
+                    try {
+                        if (MastodonApp.context != null) {
+                            File logFile = new File(MastodonApp.context.getFilesDir(), "feed_chef_dedup_debug.log");
+                            String logEntry = String.format("{\"timestamp\":%d,\"location\":\"FeedChefTimelineFragment.java:347\",\"message\":\"Final deduplication removed duplicates\",\"data\":{\"mergedFeedSize\":%d,\"finalFeedSize\":%d,\"removedCount\":%d},\"sessionId\":\"debug-session\",\"runId\":\"final-dedup\",\"hypothesisId\":\"A\"}\n", 
+                                System.currentTimeMillis(), mergedFeed.size(), finalDeduplicatedFeed.size(), removedCount);
+                            FileOutputStream fos = new FileOutputStream(logFile, true);
+                            fos.write(logEntry.getBytes(StandardCharsets.UTF_8));
+                            fos.close();
+                        }
+                    } catch (IOException e) {
+                        android.util.Log.e("FeedChefTimeline", "Error writing debug log", e);
+                    }
+                }
+                // #endregion
+
                 // 5. Update next page cursor (Crucial: Use the API's returned cursor, not the
                 // sorted list's tail)
                 FeedChefTimelineFragment.super.maxID = result.nextPageMaxID;
 
                 // 6. Update UI
-                // If we are paginating (loading more), we need to replace the data because we
-                // re-sorted everything.
-                // We clear 'data' so onDataLoaded thinks we are appending to empty (effectively
-                // replacing).
-                if (paginationMaxID != null) {
-                    getData().clear();
-                }
+                // NOTE: We re-sort the entire list (old + new) when paginating, so we need to
+                // replace the entire dataset. However, clearing getData() before onDataLoaded()
+                // causes scroll position issues. Instead, we pass the full sorted list and let
+                // the parent handle it. Since we're doing algorithmic sorting, we treat this
+                // as a full refresh of the visible dataset.
+                // The parent StatusListFragment will handle the adapter update correctly.
 
+                // Update persistent cache BEFORE onDataLoaded (which may clear getData() in refreshs)
+                // This ensures posts won't appear again in future refreshs
+                int cacheSizeBefore = allSeenPostIds.size();
+                int newIdsAdded = 0;
+                for (Status s : finalDeduplicatedFeed) {
+                    if (allSeenPostIds.add(s.id)) {
+                        newIdsAdded++;
+                    }
+                    if (s.reblog != null) {
+                        if (allSeenPostIds.add(s.reblog.id)) {
+                            newIdsAdded++;
+                        }
+                    }
+                }
+                
                 boolean hasMore = result.hasMore;
-                onDataLoaded(mergedFeed, hasMore);
+                
+                // #region agent log
+                // Debug: Log what we're about to pass to onDataLoaded
+                android.util.Log.d("FeedChefTimeline", "Calling onDataLoaded: finalDeduplicatedFeed.size=" + finalDeduplicatedFeed.size() + 
+                    ", hasMore=" + hasMore + ", getData().size before=" + getData().size());
+                // Log first 4 content IDs to verify they're unique
+                if (finalDeduplicatedFeed.size() >= 4) {
+                    StringBuilder first4Ids = new StringBuilder();
+                    for (int i = 0; i < 4; i++) {
+                        Status s = finalDeduplicatedFeed.get(i);
+                        String contentId = s.reblog != null ? s.reblog.id : s.id;
+                        first4Ids.append("[").append(i).append("]=").append(contentId).append(" ");
+                    }
+                    android.util.Log.d("FeedChefTimeline", "First 4 content IDs in finalDeduplicatedFeed: " + first4Ids.toString());
+                }
+                // #endregion
+                
+                onDataLoaded(finalDeduplicatedFeed, hasMore);
+                
+                // #region agent log
+                // Debug: Log what getData() contains after onDataLoaded
+                android.util.Log.d("FeedChefTimeline", "After onDataLoaded: getData().size=" + getData().size());
+                if (getData().size() >= 4) {
+                    StringBuilder first4IdsAfter = new StringBuilder();
+                    Set<String> seenContentIdsAfter = new HashSet<>();
+                    int duplicatesAfter = 0;
+                    for (int i = 0; i < Math.min(4, getData().size()); i++) {
+                        Status s = getData().get(i);
+                        String contentId = s.reblog != null ? s.reblog.id : s.id;
+                        if (!seenContentIdsAfter.add(contentId)) {
+                            duplicatesAfter++;
+                        }
+                        first4IdsAfter.append("[").append(i).append("]=").append(contentId).append(" ");
+                    }
+                    android.util.Log.d("FeedChefTimeline", "First 4 content IDs in getData() after onDataLoaded: " + first4IdsAfter.toString() + 
+                        ", duplicates in first 4=" + duplicatesAfter);
+                }
+                // #endregion
+                
+                // Limit cache size to prevent memory issues
+                // Use iterator to remove oldest entries (head of LinkedHashSet) to maintain LRU behavior
+                if (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE) {
+                    java.util.Iterator<String> it = allSeenPostIds.iterator();
+                    while (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE && it.hasNext()) {
+                        it.next();
+                        it.remove(); // Removes the oldest inserted elements (Head of LinkedHashSet)
+                    }
+                }
+                
+                // #region agent log
+                try {
+                    if (MastodonApp.context != null) {
+                        java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
+                        try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:430\",\"message\":\"Cache updated\",\"data\":{\"cacheSizeBefore\":\"" + cacheSizeBefore + "\",\"cacheSizeAfter\":\"" + allSeenPostIds.size() + "\",\"newIdsAdded\":\"" + newIdsAdded + "\",\"finalDeduplicatedFeedSize\":\"" + finalDeduplicatedFeed.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                        }
+                    }
+                } catch (java.io.IOException ignored) {}
+                // #endregion
+
+                // Log display event (after data loaded to UI)
+                TimelineOrderLogger.logTimelineOrder(
+                        accountID,
+                        TimelineOrderLogger.TIMELINE_FEED_CHEF,
+                        recipeId,
+                        finalDeduplicatedFeed,
+                        accumulatedScores,
+                        TimelineOrderLogger.EVENT_DISPLAYED,
+                        sessionId);
             }
 
             @Override
@@ -396,6 +705,9 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         // Store the source status ID
         moreLikeThisSourceStatusId = status.id;
+        
+        // Start analytics session for tracking user interactions
+        mltAnalytics.startSession(status.id);
 
         // Extract hashtags from status.tags (priority 1 - works on all instances)
         List<String> hashtagsList = new ArrayList<>();
@@ -445,10 +757,11 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                             activeFocusKeywords.clear();
                             activeFocusKeywords.addAll(extractedKeywords);
 
-                            // Save hashtags (priority) and keywords to recipe
+                            // Save hashtags (priority), keywords, and source status ID to recipe
                             recipe.kitchen.activeFocusHashtags = hashtags.isEmpty() ? null : new ArrayList<>(hashtags);
                             recipe.kitchen.activeFocusKeywords = activeFocusKeywords.isEmpty() ? null
                                     : new ArrayList<>(activeFocusKeywords);
+                            recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
 
                             android.util.Log.d("MoreLikeThis", "Extracted keywords via TF-IDF: " + activeFocusKeywords);
                             android.util.Log.d("MoreLikeThis", "Extracted hashtags: " + hashtags);
@@ -495,6 +808,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                                 activeFocusKeywords.clear();
                                 recipe.kitchen.activeFocusHashtags = new ArrayList<>(hashtags);
                                 recipe.kitchen.activeFocusKeywords = null;
+                                recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
 
                                 try {
                                     FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
@@ -522,6 +836,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             activeFocusKeywords.clear();
             recipe.kitchen.activeFocusHashtags = hashtags.isEmpty() ? null : new ArrayList<>(hashtags);
             recipe.kitchen.activeFocusKeywords = null;
+            recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
 
             try {
                 FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
@@ -539,6 +854,9 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
     @Override
     public void onClearMoreLikeThis() {
+        // End analytics session and log metrics before clearing state
+        mltAnalytics.logSessionEnd();
+        
         activeFocusKeywords.clear();
         moreLikeThisSourceStatusId = null;
 
@@ -546,7 +864,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         if (recipe != null && recipe.kitchen != null) {
             recipe.kitchen.activeFocusKeywords = null;
             recipe.kitchen.activeFocusHashtags = null;
-            android.util.Log.d("MoreLikeThis", "Cleared focus keywords and hashtags from recipe");
+            recipe.kitchen.activeFocusSourceStatusId = null;
+            android.util.Log.d("MoreLikeThis", "Cleared focus keywords, hashtags and source status ID from recipe");
 
             // Save recipe to persist the clear
             try {
@@ -583,30 +902,96 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             return incomingFeed != null ? incomingFeed : new ArrayList<>();
         }
 
-        // Build set of existing status IDs (including reblogged statuses)
+        // Build set of existing status IDs (including reblogged statuses) from current session
+        List<Status> existingData = getData();
         Set<String> existingIds = new HashSet<>();
-        for (Status s : getData()) {
+        // #region agent log
+        try {
+            if (MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:790\",\"message\":\"deduplicateFeed entry\",\"data\":{\"incomingFeedSize\":\"" + incomingFeed.size() + "\",\"existingDataSize\":\"" + existingData.size() + "\",\"allSeenPostIdsSize\":\"" + allSeenPostIds.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
+        for (Status s : existingData) {
             existingIds.add(s.id);
             if (s.reblog != null) {
                 existingIds.add(s.reblog.id);
             }
         }
+        
+        // Also check against persistent cache of all seen posts (across all refreshs)
+        // This is the key fix: even if getData() is empty in a refresh, we still filter
+        // against posts that were shown in previous refreshs
+        Set<String> allIdsToCheck = new HashSet<>(existingIds);
+        allIdsToCheck.addAll(allSeenPostIds);
+        // #region agent log
+        android.util.Log.d("FeedChefTimeline", "deduplicateFeed: existingIds=" + existingIds.size() + ", allSeenPostIds=" + allSeenPostIds.size() + ", allIdsToCheck=" + allIdsToCheck.size());
+        // #endregion
 
         // Filter out duplicates
         List<Status> deduplicated = new ArrayList<>();
+        int duplicatesFound = 0;
+        int duplicatesFromPersistentCache = 0;
         for (Status s : incomingFeed) {
             String contentId = s.reblog != null ? s.reblog.id : s.id;
-            // Check both the status ID and the content ID (for reblogs)
-            if (!existingIds.contains(s.id) && !existingIds.contains(contentId)) {
+            // Check against both current session data AND persistent cache
+            if (!allIdsToCheck.contains(s.id) && !allIdsToCheck.contains(contentId)) {
                 deduplicated.add(s);
+            } else {
+                duplicatesFound++;
+                // Track if duplicate was from persistent cache (not current session)
+                if (!existingIds.contains(s.id) && !existingIds.contains(contentId)) {
+                    duplicatesFromPersistentCache++;
+                }
             }
         }
 
+        // #region agent log
+        try {
+            if (MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:820\",\"message\":\"deduplicateFeed exit\",\"data\":{\"incomingFeedSize\":\"" + incomingFeed.size() + "\",\"deduplicatedSize\":\"" + deduplicated.size() + "\",\"duplicatesFound\":\"" + duplicatesFound + "\",\"duplicatesFromPersistentCache\":\"" + duplicatesFromPersistentCache + "\",\"existingIdsCount\":\"" + existingIds.size() + "\",\"allSeenPostIdsCount\":\"" + allSeenPostIds.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
+
         if (deduplicated.size() < incomingFeed.size()) {
             android.util.Log.d("FeedChefTimeline", "Deduplicated "
-                    + (incomingFeed.size() - deduplicated.size()) + " duplicate posts");
+                    + (incomingFeed.size() - deduplicated.size()) + " duplicate posts (including "
+                    + duplicatesFromPersistentCache + " from persistent cache)");
         }
 
         return deduplicated;
+    }
+    
+    /**
+     * Check if "More Like This" focus is currently active.
+     * Used by FooterStatusDisplayItem to track engagements.
+     */
+    public boolean isMoreLikeThisActive() {
+        return moreLikeThisSourceStatusId != null && mltAnalytics.isSessionActive();
+    }
+    
+    /**
+     * Get the analytics tracker for "More Like This" feature.
+     * Used by FooterStatusDisplayItem to track engagements.
+     */
+    public MoreLikeThisAnalytics getMoreLikeThisAnalytics() {
+        return mltAnalytics;
+    }
+    
+    /**
+     * Track that a post was displayed during an active "More Like This" session.
+     * Called by scroll listener or when binding status items.
+     */
+    public void trackMoreLikeThisImpression(String statusId) {
+        if (isMoreLikeThisActive() && statusId != null) {
+            mltAnalytics.trackImpression(statusId);
+        }
     }
 }

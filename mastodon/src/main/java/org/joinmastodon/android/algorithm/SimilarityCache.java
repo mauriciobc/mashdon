@@ -1,40 +1,182 @@
 package org.joinmastodon.android.algorithm;
 
-import android.util.LruCache;
+import android.util.Log;
 
+import org.joinmastodon.android.BuildConfig;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * LRU cache for post similarity scores with TTL expiration.
+ * 
+ * <p>Purpose:
+ * - Avoid recalculating similarity between the same pair of posts
+ * - Improve performance during scroll and refresh operations
+ * - Automatically expire old entries to prevent stale data
+ * 
+ * <p>Cache key format: "sourceId:candidateId" (order-independent)
+ * - We normalize key order so (a,b) and (b,a) share the same entry
+ * 
+ * <p>Performance characteristics:
+ * - O(1) lookup and insertion (backed by LinkedHashMap with access order)
+ * - Memory bounded: MAX_ENTRIES limit prevents OOM
+ * - TTL: Entries expire after 5 minutes of inactivity
+ */
 public class SimilarityCache {
-    private final LruCache<String, Double> cache;
-
-    public SimilarityCache(int maxSize) {
-        this.cache = new LruCache<>(maxSize);
-    }
-
-    public void put(String id1, String id2, double similarity) {
-        if (id1 == null || id2 == null) {
-            throw new IllegalArgumentException("id1 and id2 must not be null");
+    private static final String TAG = "FeedChef_Cache";
+    
+    /** Maximum number of cached similarity scores */
+    private static final int MAX_ENTRIES = 2000;
+    
+    /** Time-to-live for cached entries (5 minutes) */
+    private static final long TTL_MS = 5 * 60 * 1000;
+    
+    /** 
+     * LRU cache backed by LinkedHashMap with access-order.
+     * Using LinkedHashMap directly instead of android.util.LruCache
+     * for better testability (works in pure JUnit tests without Android framework).
+     */
+    private final Map<String, CachedSimilarity> cache;
+    
+    // Telemetry counters (only in debug builds)
+    private int cacheHits = 0;
+    private int cacheMisses = 0;
+    
+    /**
+     * Cached similarity score with timestamp for TTL.
+     */
+    public static class CachedSimilarity {
+        public final double score;
+        public final long timestamp;
+        
+        public CachedSimilarity(double score, long timestamp) {
+            this.score = score;
+            this.timestamp = timestamp;
         }
-        String key = generateKey(id1, id2);
-        cache.put(key, similarity);
-    }
-
-    public Double get(String id1, String id2) {
-        if (id1 == null || id2 == null) {
-            throw new IllegalArgumentException("id1 and id2 must not be null");
+        
+        /**
+         * Check if this entry has expired based on TTL.
+         * @return true if entry should be evicted
+         */
+        public boolean isExpired() {
+            return System.currentTimeMillis() - timestamp > TTL_MS;
         }
-        String key = generateKey(id1, id2);
-        return cache.get(key);
     }
     
-    public void clear() {
-        cache.evictAll();
+    public SimilarityCache() {
+        // LinkedHashMap with access-order and automatic eviction when size exceeds MAX_ENTRIES
+        this.cache = new LinkedHashMap<String, CachedSimilarity>(MAX_ENTRIES, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<String, CachedSimilarity> eldest) {
+                return size() > MAX_ENTRIES;
+            }
+        };
     }
-
-    private String generateKey(String id1, String id2) {
-        if (id1.compareTo(id2) < 0) {
-            return id1 + "|" + id2;
+    
+    /**
+     * Generate a normalized cache key for a pair of status IDs.
+     * Order-independent: (a,b) and (b,a) produce the same key.
+     */
+    private String makeKey(String sourceId, String candidateId) {
+        // Normalize key order for symmetric lookups
+        if (sourceId.compareTo(candidateId) <= 0) {
+            return sourceId + ":" + candidateId;
         } else {
-            return id2 + "|" + id1;
+            return candidateId + ":" + sourceId;
         }
     }
+    
+    /**
+     * Look up a cached similarity score.
+     * 
+     * @param sourceId ID of the source post
+     * @param candidateId ID of the candidate post
+     * @return Cached similarity score, or null if not found or expired
+     */
+    public Double get(String sourceId, String candidateId) {
+        String key = makeKey(sourceId, candidateId);
+        CachedSimilarity cached = cache.get(key);
+        
+        if (cached != null) {
+            if (cached.isExpired()) {
+                // Expired: remove and return null
+                cache.remove(key);
+                cacheMisses++;
+                return null;
+            }
+            cacheHits++;
+            logHitRatePeriodically();
+            return cached.score;
+        }
+        
+        cacheMisses++;
+        logHitRatePeriodically();
+        return null;
+    }
+    
+    /**
+     * Store a similarity score in the cache.
+     * 
+     * @param sourceId ID of the source post
+     * @param candidateId ID of the candidate post
+     * @param score Calculated similarity score (0.0 to 1.0)
+     */
+    public void put(String sourceId, String candidateId, double score) {
+        String key = makeKey(sourceId, candidateId);
+        cache.put(key, new CachedSimilarity(score, System.currentTimeMillis()));
+    }
+    
+    /**
+     * Clear all cached entries.
+     * Call this when switching accounts or after major feed changes.
+     */
+    public void clear() {
+        cache.clear();
+        cacheHits = 0;
+        cacheMisses = 0;
+    }
+    
+    /**
+     * Get current cache size.
+     */
+    public int size() {
+        return cache.size();
+    }
+    
+    /**
+     * Get cache hit rate (0.0 to 1.0).
+     */
+    public double getHitRate() {
+        int total = cacheHits + cacheMisses;
+        if (total == 0) return 0.0;
+        return (double) cacheHits / total;
+    }
+    
+    /**
+     * Log cache hit rate periodically (every 100 operations) for telemetry.
+     */
+    private void logHitRatePeriodically() {
+        if (BuildConfig.DEBUG) {
+            int total = cacheHits + cacheMisses;
+            if (total > 0 && total % 100 == 0) {
+                double hitRate = getHitRate();
+                Log.d(TAG, String.format(
+                    "Cache hit rate: %.1f%% (%d/%d), size: %d",
+                    hitRate * 100, cacheHits, total, cache.size()
+                ));
+            }
+        }
+    }
+    
+    /**
+     * Get telemetry stats as a formatted string.
+     */
+    public String getStats() {
+        int total = cacheHits + cacheMisses;
+        return String.format(
+            "SimilarityCache: size=%d, hits=%d, misses=%d, hitRate=%.1f%%",
+            cache.size(), cacheHits, cacheMisses, getHitRate() * 100
+        );
+    }
 }
-

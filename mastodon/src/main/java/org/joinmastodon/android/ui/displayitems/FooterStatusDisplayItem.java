@@ -31,6 +31,7 @@ import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.fragments.BaseStatusListFragment;
 import org.joinmastodon.android.fragments.ComposeFragment;
+import org.joinmastodon.android.fragments.FeedChefTimelineFragment;
 import org.joinmastodon.android.model.Instance;
 import org.joinmastodon.android.model.QuoteApproval;
 import org.joinmastodon.android.model.Status;
@@ -290,6 +291,10 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			if(item.status.preview) return;
 			applyInteraction(v, status -> {
 				UiUtils.opacityIn(v);
+				
+				// Track reply engagement for "More Like This" analytics
+				trackMoreLikeThisEngagement("reply");
+				
 				openComposeView(status, item.accountID);
 			});
 		}
@@ -328,6 +333,12 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 					return;
 				boost.setSelected(!status.reblogged);
 				vibrateForAction(boost, !status.reblogged);
+				
+				// Track engagement for "More Like This" analytics (only when boosting, not unboosting)
+				if (!status.reblogged) {
+					trackMoreLikeThisEngagement("reblog");
+				}
+				
 				AccountSessionManager.getInstance().getAccount(item.accountID).getStatusInteractionController().setReblogged(status, !status.reblogged, null, r->boostConsumer(v, r));
 			});
 		}
@@ -431,6 +442,12 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 					return;
 				favorite.setSelected(!status.favourited);
 				vibrateForAction(favorite, !status.favourited);
+				
+				// Track engagement for "More Like This" analytics (only when favoriting, not unfavoriting)
+				if (!status.favourited) {
+					trackMoreLikeThisEngagement("favorite");
+				}
+				
 				AccountSessionManager.getInstance().getAccount(item.accountID).getStatusInteractionController().setFavorited(status, !status.favourited, r->{
 					if (status.favourited && !GlobalUserPreferences.reduceMotion && !GlobalUserPreferences.likeIcon) {
 						v.startAnimation(spin);
@@ -629,6 +646,20 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			} else {
 				if (isPositive) vibrator.vibrate(75L);
 				else vibrator.vibrate(new long[]{0L, 75L, 75L, 75L}, -1);
+			}
+		}
+		
+		/**
+		 * Track engagement for "More Like This" analytics.
+		 * Called when user favorites, boosts, or replies to a post.
+		 * 
+		 * @param engagementType The type of engagement ("favorite", "reblog", "reply")
+		 */
+		private void trackMoreLikeThisEngagement(String engagementType) {
+			if (item.parentFragment instanceof FeedChefTimelineFragment fcf) {
+				if (fcf.isMoreLikeThisActive()) {
+					fcf.getMoreLikeThisAnalytics().trackEngagement(item.status.id, engagementType);
+				}
 			}
 		}
 	}

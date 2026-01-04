@@ -12,7 +12,7 @@ import logging
 from typing import Union, List, NamedTuple
 
 # Package name para builds de debug
-PACKAGE_NAME = "org.joinmastodon.android.moshinda.debug"
+PACKAGE_NAME = "org.joinmastodon.android.moshidon.debug"
 # Caminho remoto onde os logs são salvos
 REMOTE_LOG_DIR = f"/data/data/{PACKAGE_NAME}/files/feed_chef_logs/"
 # Caminho local para salvar os logs

@@ -15,6 +15,7 @@ import org.joinmastodon.android.api.requests.timelines.GetHashtagTimeline;
 import org.joinmastodon.android.api.requests.timelines.GetHomeTimeline;
 import org.joinmastodon.android.api.requests.timelines.GetListTimeline;
 import org.joinmastodon.android.api.requests.timelines.GetPublicTimeline;
+import org.joinmastodon.android.api.requests.statuses.GetStatusByID;
 import org.joinmastodon.android.api.requests.trends.GetTrendingHashtags;
 import org.joinmastodon.android.api.requests.trends.GetTrendingStatuses;
 import org.joinmastodon.android.model.FeedRecipe;
@@ -302,6 +303,16 @@ public class FeedEngineImpl implements FeedEngine {
 
     @Override
     public void processFeed(FeedRecipe recipe, String maxId, int count, FeedEngineCallback callback) {
+        // #region agent log
+        try {
+            if (org.joinmastodon.android.MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"C\",\"location\":\"FeedEngineImpl.java:305\",\"message\":\"processFeed entry\",\"data\":{\"maxId\":\"" + (maxId != null ? maxId : "null") + "\",\"count\":\"" + count + "\",\"isRefresh\":\"" + (maxId == null) + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
         logWithTrace("processFeed start for recipe: " + recipe.id);
 
         // Cancel any existing task to prevent "multiple connections" and resource
@@ -551,6 +562,16 @@ public class FeedEngineImpl implements FeedEngine {
     protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
             String maxId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled)
             throws InterruptedException {
+        // #region agent log
+        try {
+            if (org.joinmastodon.android.MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"C\",\"location\":\"FeedEngineImpl.java:552\",\"message\":\"fetchPantry entry\",\"data\":{\"maxId\":\"" + (maxId != null ? maxId : "null") + "\",\"count\":\"" + count + "\",\"isRefresh\":\"" + (maxId == null) + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
         // Use thread-safe lists for concurrent access
         List<Status> scopeResults = new CopyOnWriteArrayList<>();
         List<Status> hashtagResults = new CopyOnWriteArrayList<>();
@@ -596,11 +617,36 @@ public class FeedEngineImpl implements FeedEngine {
                     : Collections.emptyList();
             List<String> keywords = (kitchenConfig.activeFocusKeywords != null) ? kitchenConfig.activeFocusKeywords
                     : Collections.emptyList();
+            // #region agent log
+            try {
+                if (org.joinmastodon.android.MastodonApp.context != null) {
+                    java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                    try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                        fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:595\",\"message\":\"More Like This check\",\"data\":{\"maxId\":\"" + (maxId != null ? maxId : "null") + "\",\"hasHashtags\":\"" + !hashtags.isEmpty() + "\",\"hasKeywords\":\"" + !keywords.isEmpty() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                    }
+                }
+            } catch (java.io.IOException ignored) {}
+            // #endregion
             if (!hashtags.isEmpty() || !keywords.isEmpty()) {
                 try {
+                    // Try to find source post for re-ranking
+                    // We'll search for it in the results after they're collected
+                    Status sourcePost = null;
+                    String sourceStatusId = kitchenConfig.activeFocusSourceStatusId;
+                    
                     // Fetch More Like This search (with graceful fallback - errors don't break
                     // feed)
-                    List<Status> moreLikeThis = fetchMoreLikeThisSearch(kitchenConfig, logger, taskCancelled);
+                    List<Status> moreLikeThis = fetchMoreLikeThisSearch(kitchenConfig, logger, taskCancelled, sourcePost);
+                    // #region agent log
+                    try {
+                        if (org.joinmastodon.android.MastodonApp.context != null) {
+                            java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                            try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                                fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:609\",\"message\":\"More Like This search completed\",\"data\":{\"resultSize\":\"" + moreLikeThis.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                            }
+                        }
+                    } catch (java.io.IOException ignored) {}
+                    // #endregion
                     moreLikeThisResults.addAll(moreLikeThis);
                     logWithTrace("More Like This search returned " + moreLikeThis.size() + " statuses");
                 } catch (InterruptedException e) {
@@ -883,11 +929,22 @@ public class FeedEngineImpl implements FeedEngine {
      *                      activeFocusHashtags
      * @param logger        Optional logger for decision tracking
      * @param taskCancelled Cancellation signal
+     * @param sourcePost    Optional source post for re-ranking results by similarity
      * @return List of related statuses (may be empty if search fails or no focus
      *         active)
      */
     private List<Status> fetchMoreLikeThisSearch(FeedRecipe.KitchenConfig config, FeedDecisionLogger logger,
-            AtomicBoolean taskCancelled) throws InterruptedException {
+            AtomicBoolean taskCancelled, Status sourcePost) throws InterruptedException {
+        // #region agent log
+        try {
+            if (org.joinmastodon.android.MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B,E\",\"location\":\"FeedEngineImpl.java:896\",\"message\":\"fetchMoreLikeThisSearch entry\",\"data\":{\"hasMaxIdParam\":\"false\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
         // Check if "More Like This" is active
         List<String> hashtags = (config.activeFocusHashtags != null) ? config.activeFocusHashtags
                 : Collections.emptyList();
@@ -899,15 +956,64 @@ public class FeedEngineImpl implements FeedEngine {
             return Collections.emptyList();
         }
 
+        // Resolve source post for re-ranking (if we have ID but no post object)
+        Status resolvedSourcePost = sourcePost;
+        String sourceStatusId = config.activeFocusSourceStatusId;
+        if (resolvedSourcePost == null && sourceStatusId != null && !sourceStatusId.isEmpty()) {
+            // Try to fetch source post synchronously for re-ranking
+            try {
+                CountDownLatch sourcePostLatch = new CountDownLatch(1);
+                final Status[] fetchedPost = new Status[1];
+                
+                new GetStatusByID(sourceStatusId)
+                    .setCallback(new Callback<Status>() {
+                        @Override
+                        public void onSuccess(Status result) {
+                            fetchedPost[0] = result;
+                            sourcePostLatch.countDown();
+                        }
+                        @Override
+                        public void onError(ErrorResponse error) {
+                            logWarning("Failed to fetch source post for re-ranking: " + error);
+                            sourcePostLatch.countDown();
+                        }
+                    })
+                    .exec(accountID);
+                
+                // Wait up to 5 seconds for source post
+                if (sourcePostLatch.await(5, TimeUnit.SECONDS)) {
+                    resolvedSourcePost = fetchedPost[0];
+                    if (resolvedSourcePost != null) {
+                        logWithTrace("Fetched source post for re-ranking: " + sourceStatusId);
+                    }
+                }
+            } catch (Exception e) {
+                logWarning("Error fetching source post for re-ranking: " + e.getMessage());
+                // Continue without re-ranking
+            }
+        }
+
         // Generate cache key from hashtags and keywords
         String cacheKey = generateSearchCacheKey(hashtags, keywords);
 
         // Check cache first (prevent rate limiting from repeated pull-to-refresh)
         synchronized (moreLikeThisCache) {
             CachedSearchResult cached = moreLikeThisCache.get(cacheKey);
-            if (cached != null && !cached.isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS)) {
+            long cacheAge = cached != null ? (System.currentTimeMillis() - cached.timestamp) : -1;
+            boolean isExpired = cached != null ? cached.isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS) : true;
+            // #region agent log
+            try {
+                if (org.joinmastodon.android.MastodonApp.context != null) {
+                    java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                    try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                        fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"E\",\"location\":\"FeedEngineImpl.java:950\",\"message\":\"More Like This cache check\",\"data\":{\"hasCache\":\"" + (cached != null) + "\",\"cacheAge\":\"" + cacheAge + "\",\"isExpired\":\"" + isExpired + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                    }
+                }
+            } catch (java.io.IOException ignored) {}
+            // #endregion
+            if (cached != null && !isExpired) {
                 logWithTrace("Using cached More Like This search results (age: " +
-                        (System.currentTimeMillis() - cached.timestamp) + "ms)");
+                        cacheAge + "ms)");
                 return new ArrayList<>(cached.results); // Return copy to avoid modification
             }
         }
@@ -972,15 +1078,20 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         // PRIORITY 2: Search by keyword (only if no hashtags, simple query, no boolean
-        // operators)
+        // operators) with defensive validation
         if (keywordSearchCount > 0 && !keywords.isEmpty()) {
-            // Use only the top keyword (simple query, works on instances without
-            // ElasticSearch)
-            String topKeyword = keywords.get(0);
-            // Simple query: just the keyword (no OR, AND, or other boolean operators)
-            String query = topKeyword;
-
-            MastodonAPIRequest<?> req = new GetSearchResults(query, GetSearchResults.Type.STATUSES, false, null, 0, 0)
+            // Use buildSafeSearchQuery for defensive query building
+            // This returns null if no valid keyword can be used (too short or stop-word)
+            String query = buildSafeSearchQuery(Collections.emptyList(), keywords);
+            
+            // Skip keyword search if no valid query could be built
+            if (query == null) {
+                logWithTrace("Skipping keyword search: buildSafeSearchQuery returned null");
+                searchLatch.countDown(); // Still count down to avoid hanging
+            } else {
+                String topKeyword = query; // For logging purposes
+                
+                MastodonAPIRequest<?> req = new GetSearchResults(query, GetSearchResults.Type.STATUSES, false, null, 0, 0)
                     .limit(20) // Conservative limit
                     .setCallback(new Callback<SearchResults>() {
                         @Override
@@ -1012,8 +1123,9 @@ public class FeedEngineImpl implements FeedEngine {
                         }
                     });
 
-            activeRequests.add(req);
-            req.exec(accountID);
+                activeRequests.add(req);
+                req.exec(accountID);
+            }
         }
 
         // Wait for searches to complete (with timeout)
@@ -1055,6 +1167,47 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         logWithTrace("More Like This search completed: " + uniqueResults.size() + " unique statuses");
+        // #region agent log
+        try {
+            if (org.joinmastodon.android.MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(org.joinmastodon.android.MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    java.util.List<String> resultIds = new java.util.ArrayList<>();
+                    for (Status s : uniqueResults) {
+                        if (resultIds.size() < 5) resultIds.add(s.id);
+                    }
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:1134\",\"message\":\"More Like This search results\",\"data\":{\"uniqueResultsSize\":\"" + uniqueResults.size() + "\",\"first5Ids\":\"" + resultIds.toString() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        // #endregion
+
+        // HYBRID RE-RANKING: Sort results by semantic similarity to source post
+        // This improves relevance beyond simple hashtag/keyword matching
+        if (resolvedSourcePost != null && !uniqueResults.isEmpty()) {
+            try {
+                PostSimilarityCalculator calc = new PostSimilarityCalculator();
+                
+                // Build corpus: search results + source post (for TF-IDF context)
+                List<Status> corpus = new ArrayList<>(uniqueResults);
+                corpus.add(resolvedSourcePost);
+                calc.prepare(corpus);
+                
+                // Sort by similarity (descending)
+                // Capture for lambda (must be effectively final)
+                final Status finalSourcePost = resolvedSourcePost;
+                uniqueResults.sort((a, b) -> {
+                    double simA = calc.calculateSimilarity(finalSourcePost, a);
+                    double simB = calc.calculateSimilarity(finalSourcePost, b);
+                    return Double.compare(simB, simA);
+                });
+                
+                logWithTrace("Re-ranked " + uniqueResults.size() + " results by similarity to source post");
+            } catch (Exception e) {
+                // Graceful fallback: if re-ranking fails, return unsorted results
+                logWarning("Re-ranking failed, returning unsorted results: " + e.getMessage());
+            }
+        }
 
         // Cache results
         synchronized (moreLikeThisCache) {
@@ -1082,6 +1235,83 @@ public class FeedEngineImpl implements FeedEngine {
         }
         return key.toString();
     }
+
+    /**
+     * Builds a safe search query from hashtags and keywords with defensive logic.
+     * This prevents searching for generic/short terms that would return irrelevant results.
+     * 
+     * <p>Priority order:
+     * <ol>
+     *   <li>First valid hashtag (Mastodon search focuses better on single tags)</li>
+     *   <li>Top keyword if long enough (avoids stop-words and short generic terms)</li>
+     *   <li>null if no valid query can be built (caller should abort search)</li>
+     * </ol>
+     * 
+     * @param hashtags List of hashtags from the focus post
+     * @param keywords List of extracted keywords from the focus post
+     * @return A safe search query string, or null if no valid query can be built
+     */
+    private String buildSafeSearchQuery(List<String> hashtags, List<String> keywords) {
+        // PRIORITY 1: Hashtags (work on all instances, most reliable)
+        if (hashtags != null && !hashtags.isEmpty()) {
+            String firstTag = hashtags.get(0);
+            if (firstTag != null && !firstTag.isBlank()) {
+                // Return with # prefix for hashtag search
+                return firstTag.startsWith("#") ? firstTag : "#" + firstTag;
+            }
+        }
+        
+        // PRIORITY 2: Top keyword if it's strong enough (long enough to be meaningful)
+        if (keywords != null && !keywords.isEmpty()) {
+            String topKeyword = keywords.get(0);
+            // Protection: Only use keywords longer than 4 chars to avoid
+            // stop-words and short generic terms (the, is, for, etc.)
+            if (topKeyword != null && topKeyword.length() > 4) {
+                logWithTrace("buildSafeSearchQuery: Using keyword fallback '" + topKeyword + "'");
+                return topKeyword;
+            } else if (topKeyword != null) {
+                logWithTrace("buildSafeSearchQuery: Rejecting short keyword '" + topKeyword + 
+                             "' (length=" + topKeyword.length() + " <= 4)");
+            }
+        }
+        
+        // ABORT: Don't search for generic lixo
+        logWithTrace("buildSafeSearchQuery: No valid query could be built, aborting search");
+        return null;
+    }
+    
+    /**
+     * Validates a keyword for use in search.
+     * Rejects common stop-words and overly generic terms.
+     */
+    private boolean isValidSearchKeyword(String keyword) {
+        if (keyword == null || keyword.isBlank()) return false;
+        
+        // Length check: must be longer than 4 characters
+        if (keyword.length() <= 4) return false;
+        
+        // Common stop-words that might escape the text processor
+        // (lowercase comparison)
+        String lowerKeyword = keyword.toLowerCase();
+        return !SEARCH_STOPWORDS.contains(lowerKeyword);
+    }
+    
+    /**
+     * Common stop-words that should not be used as search queries.
+     * These are words that are too generic to produce meaningful results.
+     */
+    private static final Set<String> SEARCH_STOPWORDS = Set.of(
+        "about", "after", "again", "being", "could", "every", 
+        "first", "found", "going", "great", "having", "just", 
+        "know", "like", "look", "make", "more", "much", 
+        "need", "only", "other", "over", "people", "really",
+        "right", "same", "some", "such", "take", "than",
+        "that", "their", "them", "then", "there", "these",
+        "they", "thing", "think", "this", "those", "time",
+        "very", "want", "well", "were", "what", "when",
+        "where", "which", "while", "will", "with", "would",
+        "your"
+    );
 
     private List<Status> applyDiet(List<Status> input, FeedRecipe.DietConfig config, FeedDecisionLogger logger) {
         List<Status> result = new ArrayList<>();
