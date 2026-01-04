@@ -1,0 +1,500 @@
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/media_volume) in: 3
+01-04 12:54:30.650 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Starting background worker for: content://com.android.settings.slices/action/media_volume
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/call_volume) in: 2
+01-04 12:54:30.650 D/SliceBackgroundWorker( 1125): create instance: class com.android.settings.media.MediaOutputIndicatorWorker
+01-04 12:54:30.650 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.650 D/VolumeSliceHelper( 1125): Registering uri for broadcast relay: content://com.android.settings.slices/action/notification_volume
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/notification_volume) in: 0
+01-04 12:54:30.650 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.650 D/SliceBuilder( 1125): Creating slice for: com.android.settings.notification.CallVolumePreferenceController
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/separate_ring_volume) in: 2
+01-04 12:54:30.650 D/VolumeSliceHelper( 1125): Registering uri for broadcast relay: content://com.android.settings.slices/action/alarm_volume
+01-04 12:54:30.650 W/SliceData( 1125): Highlight menu key res is empty: com.android.settings.deviceinfo.firmwareversion.FirmwareVersionDetailPreferenceController
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/media_volume) in: 5
+01-04 12:54:30.650 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.650 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/alarm_volume) in: 0
+01-04 12:54:30.651 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.651 W/SliceData( 1125): Highlight menu key res is empty: com.android.settings.deviceinfo.hardwareinfo.DeviceModelPreferenceController
+01-04 12:54:30.651 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.651 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/os_firmware_version) in: 1
+01-04 12:54:30.652 D/SliceBroadcastRelay( 1125): Registering Uri for broadcast relay: content://com.android.settings.slices/action/mobile_data
+01-04 12:54:30.652 D/SettingsSliceProvider( 1125): Built slice (content://com.android.settings.slices/action/hardware_info_device_model) in: 1
+01-04 12:54:30.652 W/BroadcastLoopers(  657): Found previously unknown looper Thread[SliceManagerService,5,main]
+01-04 12:54:30.652 D/SettingsSliceProvider( 1125): Starting background worker for: content://com.android.settings.slices/action/mobile_data
+01-04 12:54:30.652 D/SliceBackgroundWorker( 1125): create instance: class com.android.settings.network.telephony.MobileDataSlice$MobileDataWorker
+01-04 12:54:30.653 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.653 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.653 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.653 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.653 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.653 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): Could not create slicedata for uri: content://com.android.settings.slices/intent/wifi_calling
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): java.lang.IllegalStateException: Invalid Slices key from path: wifi_calling
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SlicesDatabaseAccessor.getIndexedSliceData(SlicesDatabaseAccessor.java:133)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SlicesDatabaseAccessor.getSliceDataFromUri(SlicesDatabaseAccessor.java:76)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.loadSlice(SettingsSliceProvider.java:426)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.lambda$loadSliceInBackground$5(SettingsSliceProvider.java:457)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.$r8$lambda$F6THPPOOlgUQrkUG5e2ThbF-zrY(SettingsSliceProvider.java:0)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider$$ExternalSyntheticLambda4.run(R8$$SyntheticClass:0)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:524)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.TrustedListenableFutureTask$TrustedFutureInterruptibleTask.runInterruptibly(TrustedListenableFutureTask.java:131)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.InterruptibleTask.run(InterruptibleTask.java:76)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.TrustedListenableFutureTask.run(TrustedListenableFutureTask.java:82)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+01-04 12:54:30.653 D/SettingsSliceProvider( 1125): 	at java.lang.Thread.run(Thread.java:1119)
+01-04 12:54:30.653 D/SliceBroadcastRelay( 1125): Registering Uri for broadcast relay: content://android.settings.slices/action/bluetooth
+01-04 12:54:30.654 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): Could not create slicedata for uri: content://android.settings.slices/action/airplane_mode
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): java.lang.IllegalStateException: Invalid Slices key from path: airplane_mode
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SlicesDatabaseAccessor.getIndexedSliceData(SlicesDatabaseAccessor.java:133)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SlicesDatabaseAccessor.getSliceDataFromUri(SlicesDatabaseAccessor.java:76)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.loadSlice(SettingsSliceProvider.java:426)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.lambda$loadSliceInBackground$5(SettingsSliceProvider.java:457)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.$r8$lambda$F6THPPOOlgUQrkUG5e2ThbF-zrY(SettingsSliceProvider.java:0)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider$$ExternalSyntheticLambda4.run(R8$$SyntheticClass:0)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:524)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.TrustedListenableFutureTask$TrustedFutureInterruptibleTask.runInterruptibly(TrustedListenableFutureTask.java:131)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.InterruptibleTask.run(InterruptibleTask.java:76)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.TrustedListenableFutureTask.run(TrustedListenableFutureTask.java:82)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): 	at java.lang.Thread.run(Thread.java:1119)
+01-04 12:54:30.654 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.654 D/SettingsSliceProvider( 1125): Built slice (content://android.settings.slices/action/battery_saver) in: 1
+01-04 12:54:30.654 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.655 D/BackgroundInstallControlService(  657): Package event received: 0
+01-04 12:54:30.655 D/SettingsSliceProvider( 1125): Starting background worker for: content://android.settings.slices/action/wifi
+01-04 12:54:30.655 D/SliceBackgroundWorker( 1125): create instance: class com.android.settings.wifi.slice.WifiScanWorker
+01-04 12:54:30.660 I/Icing   ( 1457): Removing corpus key com.google.android.settings.intelligence-internal.3p:Thing for package com.google.android.settings.intelligence
+01-04 12:54:30.661 D/WsuServiceClient( 1125): Binding to com.google.android.apps.carrier.carrierwifi
+01-04 12:54:30.662 D/WsuServiceClient( 1125): the specified wsu service is not installed.
+01-04 12:54:30.662 I/WifiManager( 1125): WifiStateChangedListenerProxy: onWifiStateChanged
+01-04 12:54:30.662 I/WifiPickerTracker( 1125): Scanning started
+01-04 12:54:30.663 D/CompatChangeReporter( 3107): Compat change id reported: 279646685; UID 10145; state: ENABLED
+01-04 12:54:30.663 E/WifiScanner( 1125): listener does not exist
+01-04 12:54:30.663 I/native  ( 1457): I0000 00:00:1767542070.663726    1518 flash-index.cc:1533] Flash index sort hb 3 prefix-hits 7 -> 7 at 1.456ms
+01-04 12:54:30.664 D/CompatChangeReporter(  657): Compat change id reported: 349487600; UID 1000; state: ENABLED
+01-04 12:54:30.665 D/ConnectivityService(  657): requestNetwork for uid/pid:1000/1125 activeRequest: null callbackRequest: 146 [NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 1000 RequestorUid: 1000 RequestorPkg: com.android.settings UnderlyingNetworks: Null] ]] callback flags: 1 order: 2147483647 isUidTracked: false declaredMethods: AVAIL|LOST|NC
+01-04 12:54:30.665 D/SliceBuilder( 1125): Creating slice for: com.android.settings.notification.SeparateRingVolumePreferenceController
+01-04 12:54:30.666 D/ConnectivityService(  657): NetReassign [no changes] [c 0] [a 1] [i 0]
+01-04 12:54:30.667 D/ConnectivityService(  657): NetReassign [147 : null → 101] [c 0] [a 0] [i 1]
+01-04 12:54:30.667 D/WifiNetworkFactory(  657): got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 1000 RequestorUid: 1000 RequestorPkg: com.android.settings UnderlyingNetworks: Null] ]
+01-04 12:54:30.667 D/UntrustedWifiNetworkFactory(  657): got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 1000 RequestorUid: 1000 RequestorPkg: com.android.settings UnderlyingNetworks: Null] ]
+01-04 12:54:30.667 D/OemPaidWifiNetworkFactory(  657): got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 1000 RequestorUid: 1000 RequestorPkg: com.android.settings UnderlyingNetworks: Null] ]
+01-04 12:54:30.667 D/MultiInternetWifiNetworkFactory(  657): got request NetworkRequest [ REQUEST id=147, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 1000 RequestorUid: 1000 RequestorPkg: com.android.settings UnderlyingNetworks: Null] ]
+01-04 12:54:30.667 D/SliceBuilder( 1125): Creating slice for: com.android.settings.notification.NotificationVolumePreferenceController
+01-04 12:54:30.668 W/ScanResultUtil(  657): Empty or null ScanResult list
+01-04 12:54:30.668 W/WifiService(  657): Attempt to retrieve WifiConfiguration with invalid scanResult List
+01-04 12:54:30.669 W/HWUI    ( 3107): Image decoding logging dropped!
+01-04 12:54:30.669 W/ScanResultUtil(  657): Empty or null ScanResult list
+01-04 12:54:30.669 W/WifiService(  657): Attempt to retrieve WifiConfiguration with invalid scanResult List
+01-04 12:54:30.669 W/ScanResultUtil(  657): Empty or null ScanResult list
+01-04 12:54:30.669 E/WifiService(  657): Attempt to retrieve passpoint with invalid scanResult List
+01-04 12:54:30.669 W/ScanResultUtil(  657): Empty or null ScanResult list
+01-04 12:54:30.669 W/WifiService(  657): Attempt to retrieve OsuProviders with invalid scanResult List
+01-04 12:54:30.669 D/SliceBuilder( 1125): Creating slice for: com.android.settings.notification.AlarmVolumePreferenceController
+01-04 12:54:30.671 D/VolumeSliceHelper( 1125): Unregistering uri broadcast relay: content://com.android.settings.slices/action/call_volume
+01-04 12:54:30.671 D/SliceBuilder( 1125): Creating slice for: com.android.settings.deviceinfo.firmwareversion.FirmwareVersionDetailPreferenceController
+01-04 12:54:30.672 D/VolumeSliceHelper( 1125): Unregistering uri broadcast relay: content://com.android.settings.slices/action/separate_ring_volume
+01-04 12:54:30.673 D/VolumeSliceHelper( 1125): Unregistering uri broadcast relay: content://com.android.settings.slices/action/notification_volume
+01-04 12:54:30.673 D/VolumeSliceHelper( 1125): Unregistering uri broadcast relay: content://com.android.settings.slices/action/alarm_volume
+01-04 12:54:30.673 D/SliceBuilder( 1125): Creating slice for: com.android.settings.deviceinfo.hardwareinfo.DeviceModelPreferenceController
+01-04 12:54:30.675 D/SubscriptionRepository( 1125): getSelectableSubscriptionInfoList: [[SubscriptionInfo: id=1 iccId=898603186[****] simSlotIndex=0 portIndex=0 isEmbedded=false carrierId=1 displayName=T-Mobile carrierName=T-Mobile isOpportunistic=false groupUuid=null groupOwner= isGroupDisabled=false displayNameSource=CARRIER iconTint=-16749196 number=[****] dataRoaming=0 mcc=310 mnc=260 ehplmns=[] hplmns=[] cardString=898603186[****] cardId=0 nativeAccessRules=null carrierConfigAccessRules=[cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.rsuapp access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.echolocate access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.services.nameid access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.pr.mytmobile access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.vvm.application access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.rsuapp access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.echolocate access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.services.nameid access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.pr.mytmobile access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.vvm.application access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.rsuapp access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.echolocate access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.services.nameid access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.pr.mytmobile access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.vvm.application access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.rsuapp access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.echolocate access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.services.nameid access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.pr.mytmobile access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.vvm.application access: 0] countryIso=us profileClass=-1 mType=LOCAL_SIM areUiccApplicationsEnabled=true usageSetting=DEFAULT isOnlyNonTerrestrialNetwork=false serviceCapabilities=[1, 2, 3] transferStatus=0 isSatelliteESOSSupported=false]]
+01-04 12:54:30.676 D/SubscriptionRepository( 1125): getSelectableSubscriptionInfoList: [[SubscriptionInfo: id=1 iccId=898603186[****] simSlotIndex=0 portIndex=0 isEmbedded=false carrierId=1 displayName=T-Mobile carrierName=T-Mobile isOpportunistic=false groupUuid=null groupOwner= isGroupDisabled=false displayNameSource=CARRIER iconTint=-16749196 number=[****] dataRoaming=0 mcc=310 mnc=260 ehplmns=[] hplmns=[] cardString=898603186[****] cardId=0 nativeAccessRules=null carrierConfigAccessRules=[cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.rsuapp access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.echolocate access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.services.nameid access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.pr.mytmobile access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.vvm.application access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.rsuapp access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.echolocate access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.services.nameid access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.pr.mytmobile access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.vvm.application access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.rsuapp access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.echolocate access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.services.nameid access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.pr.mytmobile access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.vvm.application access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.rsuapp access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.echolocate access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.services.nameid access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.pr.mytmobile access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.vvm.application access: 0] countryIso=us profileClass=-1 mType=LOCAL_SIM areUiccApplicationsEnabled=true usageSetting=DEFAULT isOnlyNonTerrestrialNetwork=false serviceCapabilities=[1, 2, 3] transferStatus=0 isSatelliteESOSSupported=false]]
+01-04 12:54:30.677 D/SubscriptionRepository( 1125): getSelectableSubscriptionInfoList: [[SubscriptionInfo: id=1 iccId=898603186[****] simSlotIndex=0 portIndex=0 isEmbedded=false carrierId=1 displayName=T-Mobile carrierName=T-Mobile isOpportunistic=false groupUuid=null groupOwner= isGroupDisabled=false displayNameSource=CARRIER iconTint=-16749196 number=[****] dataRoaming=0 mcc=310 mnc=260 ehplmns=[] hplmns=[] cardString=898603186[****] cardId=0 nativeAccessRules=null carrierConfigAccessRules=[cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.rsuapp access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.echolocate access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.services.nameid access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.pr.mytmobile access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.vvm.application access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.rsuapp access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.echolocate access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.services.nameid access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.pr.mytmobile access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.vvm.application access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.rsuapp access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.echolocate access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.services.nameid access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.pr.mytmobile access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.vvm.application access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.rsuapp access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.echolocate access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.services.nameid access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.pr.mytmobile access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.vvm.application access: 0] countryIso=us profileClass=-1 mType=LOCAL_SIM areUiccApplicationsEnabled=true usageSetting=DEFAULT isOnlyNonTerrestrialNetwork=false serviceCapabilities=[1, 2, 3] transferStatus=0 isSatelliteESOSSupported=false]]
+01-04 12:54:30.678 D/SubscriptionUtil( 1125): remove cached display name : 1
+01-04 12:54:30.678 D/SubscriptionRepository( 1125): getSelectableSubscriptionInfoList: [[SubscriptionInfo: id=1 iccId=898603186[****] simSlotIndex=0 portIndex=0 isEmbedded=false carrierId=1 displayName=T-Mobile carrierName=T-Mobile isOpportunistic=false groupUuid=null groupOwner= isGroupDisabled=false displayNameSource=CARRIER iconTint=-16749196 number=[****] dataRoaming=0 mcc=310 mnc=260 ehplmns=[] hplmns=[] cardString=898603186[****] cardId=0 nativeAccessRules=null carrierConfigAccessRules=[cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.rsuapp access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.echolocate access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.services.nameid access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.pr.mytmobile access: 0, cert: 92B5F8117FBD9BD5738FF168A4FA12CBE284BE834EDE1A7BB44DD8455BA15920 pkg: com.tmobile.vvm.application access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.rsuapp access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.echolocate access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.services.nameid access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.pr.mytmobile access: 0, cert: 3D1A4BEF6EE7AF7D34D120E7B1AAC0DD245585DE6237CF100F68333AFACFF562 pkg: com.tmobile.vvm.application access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.rsuapp access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.echolocate access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.services.nameid access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.pr.mytmobile access: 0, cert: 6892793FC413019D2DF609DFED7AF622D0F2D8FCF96EFA7E3FB87EEA34E10B93 pkg: com.tmobile.vvm.application access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.rsuapp access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.echolocate access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.services.nameid access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.pr.mytmobile access: 0, cert: 7B68FD9D4E7610C9CB35FC0C6CC06EA04C6906E3DFA9F48F9A05460AF36BFFFC pkg: com.tmobile.vvm.application access: 0] countryIso=us profileClass=-1 mType=LOCAL_SIM areUiccApplicationsEnabled=true usageSetting=DEFAULT isOnlyNonTerrestrialNetwork=false serviceCapabilities=[1, 2, 3] transferStatus=0 isSatelliteESOSSupported=false]]
+01-04 12:54:30.678 D/SubscriptionUtil( 1125): remove cached display name : 1
+01-04 12:54:30.682 D/SliceBroadcastRelay( 1125): Unregistering uri broadcast relay: content://com.android.settings.slices/action/mobile_data
+01-04 12:54:30.683 D/SettingsSliceProvider( 1125): Stopping background worker for: content://com.android.settings.slices/action/mobile_data
+01-04 12:54:30.684 D/SatelliteController( 1004): iisInCarrierRoamingNbIotNtn: satellite is disabled
+01-04 12:54:30.684 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:30.735 D/WifiCallingSliceHelper( 1125): Wifi calling is either not provisioned or not enabled by Platform
+01-04 12:54:30.737 D/SlicesIndexer( 1125): Slices already indexed - returning.
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): Could not create slicedata for uri: content://android.settings.slices/action/airplane_mode
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): java.lang.IllegalStateException: Invalid Slices key from path: airplane_mode
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SlicesDatabaseAccessor.getIndexedSliceData(SlicesDatabaseAccessor.java:133)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SlicesDatabaseAccessor.getSliceDataFromUri(SlicesDatabaseAccessor.java:76)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.loadSlice(SettingsSliceProvider.java:426)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.lambda$loadSliceInBackground$5(SettingsSliceProvider.java:457)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider.$r8$lambda$F6THPPOOlgUQrkUG5e2ThbF-zrY(SettingsSliceProvider.java:0)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.android.settings.slices.SettingsSliceProvider$$ExternalSyntheticLambda4.run(R8$$SyntheticClass:0)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:524)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.TrustedListenableFutureTask$TrustedFutureInterruptibleTask.runInterruptibly(TrustedListenableFutureTask.java:131)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.InterruptibleTask.run(InterruptibleTask.java:76)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at com.google.common.util.concurrent.TrustedListenableFutureTask.run(TrustedListenableFutureTask.java:82)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1156)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:651)
+01-04 12:54:30.737 D/SettingsSliceProvider( 1125): 	at java.lang.Thread.run(Thread.java:1119)
+01-04 12:54:30.737 D/SliceBuilder( 1125): Creating slice for: com.android.settings.fuelgauge.batterysaver.BatterySaverButtonPreferenceController
+01-04 12:54:30.739 W/SatelliteRepository( 1125): SatelliteManager is null
+01-04 12:54:30.740 D/SliceBroadcastRelay( 1125): Unregistering uri broadcast relay: content://android.settings.slices/action/bluetooth
+01-04 12:54:30.741 D/WifiSlice( 1125): calling uid name : com.google.android.settings.intelligence
+01-04 12:54:30.745 W/SatelliteRepository( 1125): SatelliteManager is null
+01-04 12:54:30.745 W/SatelliteRepository( 1125): SatelliteManager is null
+01-04 12:54:30.749 D/SettingsSliceProvider( 1125): Stopping background worker for: content://android.settings.slices/action/wifi
+01-04 12:54:30.750 I/WifiPickerTracker( 1125): Scanning stopped
+01-04 12:54:31.459 D/WifiNl80211Manager(  657): Scan result ready event
+01-04 12:54:31.459 D/WifiNative(  657): Scan result ready event
+01-04 12:54:31.460 I/WifiScanner( 1125): onFullResults
+01-04 12:54:31.460 I/WifiScanner( 1235): onFullResults
+01-04 12:54:31.461 I/HalDevMgr(  657): bestIfaceCreationProposal is null, requestIface=STA, existingIface=[name=wlan0 type=STA]
+01-04 12:54:31.718 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:31.718 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:31.718 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={10134} in 0ms
+01-04 12:54:31.718 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:31.718 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:31.718 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={20134} in 1ms
+01-04 12:54:32.349 D/ActivityManager(  657): freezing 1317 com.google.android.permissioncontroller
+01-04 12:54:32.350 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:32.350 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:32.350 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={10201} in 0ms
+01-04 12:54:33.903 D/OomAdjuster(  657): Not killing cached processes
+01-04 12:54:35.339 D/WifiNl80211Manager(  657): Scan result ready event
+01-04 12:54:35.339 D/WifiNative(  657): Scan result ready event
+01-04 12:54:35.339 I/WifiScanner( 1235): onFullResults
+01-04 12:54:35.340 I/HalDevMgr(  657): bestIfaceCreationProposal is null, requestIface=STA, existingIface=[name=wlan0 type=STA]
+01-04 12:54:35.657 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:35.657 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:35.658 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={10145} in 1ms
+01-04 12:54:35.658 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:35.658 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:35.658 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={20145} in 0ms
+01-04 12:54:36.733 D/ActivityManager(  657): freezing 1920 com.google.android.as.oss
+01-04 12:54:36.734 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:36.734 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:36.734 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={10134} in 1ms
+01-04 12:54:38.470 W/dumpsys ( 3877): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: package
+01-04 12:54:38.489 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/base.odex) is kOatUpToDate with filter 'speed-profile' executable 'false'
+01-04 12:54:38.490 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_AdsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.491 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_CronetDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.492 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteLoader_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.493 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesA_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.495 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesC_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.496 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_GoogleCertificates_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.497 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MapsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.498 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MeasurementDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.499 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_maps_core_dynamite_ondemand.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:38.499 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk has no usable artifacts
+01-04 12:54:38.499 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.apk has no usable artifacts
+01-04 12:54:38.499 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.500 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.apk has no usable artifacts
+01-04 12:54:38.500 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/3E7B8642D2C3A70E57BF17BBA509AC6EF658CD43/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:38.501 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.502 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/D79C73E3527CA8719560C2139D56893A97034F26/the.apk has no usable artifacts
+01-04 12:54:38.503 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000019/dl-PlayCloudSearch.optional_254730100000.apk has no usable artifacts
+01-04 12:54:38.503 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.504 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001b/dl-Appsearch.optional_254730100800.apk has no usable artifacts
+01-04 12:54:38.504 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.505 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000009/dl-Appsearch.optional_250834100800.apk has no usable artifacts
+01-04 12:54:38.506 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4DCF3F307A061D741B334F1FAD293DAA50A67468/the.apk has no usable artifacts
+01-04 12:54:38.507 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001d/dl-MlkitBarcodeUi.optional_254730100800.apk has no usable artifacts
+01-04 12:54:38.508 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/04F6ED04BE9680552BDAB237D58588E1686BFC89/the.apk has no usable artifacts
+01-04 12:54:38.509 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000c/dl-MlkitOcrCommon.optional_250834100800.apk has no usable artifacts
+01-04 12:54:38.510 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/5AC9373FDFDAAD124F293DA08D126973E019582A/the.apk has no usable artifacts
+01-04 12:54:38.510 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000018/dl-VisionOcr.optional_254730100000.apk has no usable artifacts
+01-04 12:54:38.511 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.512 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/4C804C498047991068B7703A3662CB65242D8D66/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:38.513 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000008/dl-VisionOcr.optional_250834100000.apk has no usable artifacts
+01-04 12:54:38.513 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000013/dl-TfliteDynamiteDynamite.integ_243930802100800.apk has no usable artifacts
+01-04 12:54:38.514 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.515 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000a/dl-TfliteDynamiteDynamite.integ_243930801100800.apk has no usable artifacts
+01-04 12:54:38.516 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001a/dl-MlkitOcrCommon.optional_254730100800.apk has no usable artifacts
+01-04 12:54:38.516 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.517 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/9F0553103A93E6B9A9293C06FF57F54D16588402/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:38.518 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/15D933DA74A5E14CBAC1F1D9A7E06645AFA4B38C/the.apk has no usable artifacts
+01-04 12:54:38.519 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000b/dl-MlkitBarcodeUi.optional_250834100800.apk has no usable artifacts
+01-04 12:54:38.519 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.519 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~0tVrtz9KFYB5MjAqIwcd-g==/com.android.vending-xF4YC0qesGP2fQTsc7sN8Q==/base.apk, fd=-1
+01-04 12:54:38.520 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:38.607 D/ActivityManager(  657): freezing 1607 com.google.android.googlequicksearchbox:search
+01-04 12:54:40.657 D/ActivityManager(  657): freezing 3107 com.google.android.settings.intelligence
+01-04 12:54:40.658 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+01-04 12:54:40.658 D/InetDiagMessage(  657): Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+01-04 12:54:40.658 D/InetDiagMessage(  657): Destroyed live tcp sockets for uids={10145} in 0ms
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.669 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.684 D/SatelliteController( 1004): iisInCarrierRoamingNbIotNtn: satellite is disabled
+01-04 12:54:40.685 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:40.754 D/ActivityManager(  657): freezing 1457 com.google.android.gms
+01-04 12:54:40.957 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:41.135 I/keystore2(  249): system/security/keystore2/watchdog/src/lib.rs:377 - Watchdog thread idle -> terminating. Have a great day.
+01-04 12:54:48.494 W/dumpsys ( 3880): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: package
+01-04 12:54:48.515 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/base.odex) is kOatUpToDate with filter 'speed-profile' executable 'false'
+01-04 12:54:48.517 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_AdsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.518 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_CronetDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.519 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteLoader_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.520 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesA_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.521 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesC_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.522 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_GoogleCertificates_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.524 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MapsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.525 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MeasurementDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.526 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_maps_core_dynamite_ondemand.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:48.526 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk has no usable artifacts
+01-04 12:54:48.526 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.apk has no usable artifacts
+01-04 12:54:48.526 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.527 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.apk has no usable artifacts
+01-04 12:54:48.528 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/3E7B8642D2C3A70E57BF17BBA509AC6EF658CD43/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:48.528 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.529 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/D79C73E3527CA8719560C2139D56893A97034F26/the.apk has no usable artifacts
+01-04 12:54:48.530 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000019/dl-PlayCloudSearch.optional_254730100000.apk has no usable artifacts
+01-04 12:54:48.530 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.531 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001b/dl-Appsearch.optional_254730100800.apk has no usable artifacts
+01-04 12:54:48.532 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.533 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000009/dl-Appsearch.optional_250834100800.apk has no usable artifacts
+01-04 12:54:48.533 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4DCF3F307A061D741B334F1FAD293DAA50A67468/the.apk has no usable artifacts
+01-04 12:54:48.534 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001d/dl-MlkitBarcodeUi.optional_254730100800.apk has no usable artifacts
+01-04 12:54:48.535 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/04F6ED04BE9680552BDAB237D58588E1686BFC89/the.apk has no usable artifacts
+01-04 12:54:48.536 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000c/dl-MlkitOcrCommon.optional_250834100800.apk has no usable artifacts
+01-04 12:54:48.536 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/5AC9373FDFDAAD124F293DA08D126973E019582A/the.apk has no usable artifacts
+01-04 12:54:48.537 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000018/dl-VisionOcr.optional_254730100000.apk has no usable artifacts
+01-04 12:54:48.537 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.538 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/4C804C498047991068B7703A3662CB65242D8D66/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:48.539 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000008/dl-VisionOcr.optional_250834100000.apk has no usable artifacts
+01-04 12:54:48.540 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000013/dl-TfliteDynamiteDynamite.integ_243930802100800.apk has no usable artifacts
+01-04 12:54:48.540 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.541 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000a/dl-TfliteDynamiteDynamite.integ_243930801100800.apk has no usable artifacts
+01-04 12:54:48.542 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001a/dl-MlkitOcrCommon.optional_254730100800.apk has no usable artifacts
+01-04 12:54:48.542 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.543 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/9F0553103A93E6B9A9293C06FF57F54D16588402/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:48.544 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/15D933DA74A5E14CBAC1F1D9A7E06645AFA4B38C/the.apk has no usable artifacts
+01-04 12:54:48.545 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000b/dl-MlkitBarcodeUi.optional_250834100800.apk has no usable artifacts
+01-04 12:54:48.545 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:48.545 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~0tVrtz9KFYB5MjAqIwcd-g==/com.android.vending-xF4YC0qesGP2fQTsc7sN8Q==/base.apk, fd=-1
+01-04 12:54:48.545 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:50.684 D/SatelliteController( 1004): iisInCarrierRoamingNbIotNtn: satellite is disabled
+01-04 12:54:50.685 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:54:58.470 W/dumpsys ( 3883): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: package
+01-04 12:54:58.489 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/base.odex) is kOatUpToDate with filter 'speed-profile' executable 'false'
+01-04 12:54:58.490 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_AdsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.491 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_CronetDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.492 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteLoader_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.494 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesA_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.495 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesC_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.496 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_GoogleCertificates_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.497 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MapsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.498 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MeasurementDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.499 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_maps_core_dynamite_ondemand.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:54:58.499 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk has no usable artifacts
+01-04 12:54:58.499 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.apk has no usable artifacts
+01-04 12:54:58.499 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.500 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.apk has no usable artifacts
+01-04 12:54:58.501 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/3E7B8642D2C3A70E57BF17BBA509AC6EF658CD43/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:58.501 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.502 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/D79C73E3527CA8719560C2139D56893A97034F26/the.apk has no usable artifacts
+01-04 12:54:58.502 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000019/dl-PlayCloudSearch.optional_254730100000.apk has no usable artifacts
+01-04 12:54:58.503 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.503 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001b/dl-Appsearch.optional_254730100800.apk has no usable artifacts
+01-04 12:54:58.504 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.505 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000009/dl-Appsearch.optional_250834100800.apk has no usable artifacts
+01-04 12:54:58.506 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4DCF3F307A061D741B334F1FAD293DAA50A67468/the.apk has no usable artifacts
+01-04 12:54:58.506 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001d/dl-MlkitBarcodeUi.optional_254730100800.apk has no usable artifacts
+01-04 12:54:58.507 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/04F6ED04BE9680552BDAB237D58588E1686BFC89/the.apk has no usable artifacts
+01-04 12:54:58.508 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000c/dl-MlkitOcrCommon.optional_250834100800.apk has no usable artifacts
+01-04 12:54:58.509 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/5AC9373FDFDAAD124F293DA08D126973E019582A/the.apk has no usable artifacts
+01-04 12:54:58.509 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000018/dl-VisionOcr.optional_254730100000.apk has no usable artifacts
+01-04 12:54:58.510 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.511 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/4C804C498047991068B7703A3662CB65242D8D66/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:58.512 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000008/dl-VisionOcr.optional_250834100000.apk has no usable artifacts
+01-04 12:54:58.512 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000013/dl-TfliteDynamiteDynamite.integ_243930802100800.apk has no usable artifacts
+01-04 12:54:58.513 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.514 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000a/dl-TfliteDynamiteDynamite.integ_243930801100800.apk has no usable artifacts
+01-04 12:54:58.514 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001a/dl-MlkitOcrCommon.optional_254730100800.apk has no usable artifacts
+01-04 12:54:58.515 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.516 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/9F0553103A93E6B9A9293C06FF57F54D16588402/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:54:58.516 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/15D933DA74A5E14CBAC1F1D9A7E06645AFA4B38C/the.apk has no usable artifacts
+01-04 12:54:58.517 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000b/dl-MlkitBarcodeUi.optional_250834100800.apk has no usable artifacts
+01-04 12:54:58.517 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:54:58.518 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~0tVrtz9KFYB5MjAqIwcd-g==/com.android.vending-xF4YC0qesGP2fQTsc7sN8Q==/base.apk, fd=-1
+01-04 12:54:58.518 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:00.684 D/SatelliteController( 1004): iisInCarrierRoamingNbIotNtn: satellite is disabled
+01-04 12:55:00.685 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:55:07.619 D/OomAdjuster(  657): Not killing cached processes
+01-04 12:55:07.647 D/ActivityManager(  657): sync unfroze 2177 com.google.android.apps.messaging for 6
+01-04 12:55:07.650 D/WM-DelayedWorkTracker( 2177): Scheduling work 6a5b1d22-11cb-4a84-beb9-6fba778197fc
+01-04 12:55:07.651 D/WM-GreedyScheduler( 2177): Starting tracking for 6a5b1d22-11cb-4a84-beb9-6fba778197fc
+01-04 12:55:07.652 D/WM-DelayedWorkTracker( 2177): Scheduling work c9a295df-4922-42ca-a1d1-f960bcd4e32d
+01-04 12:55:07.652 D/WM-GreedyScheduler( 2177): Starting tracking for c9a295df-4922-42ca-a1d1-f960bcd4e32d
+01-04 12:55:07.654 D/WM-ConstraintTracker( 2177): scm: initial state = false
+01-04 12:55:07.654 D/WM-BrdcstRcvrCnstrntTrc( 2177): scm: registering receiver
+01-04 12:55:07.655 W/ProcessStats(  657): Tracking association SourceState{127c689 system/1000 ImpBg #1658} whose proc state 6 is better than process ProcessState{6e8ec98 com.google.android.apps.messaging/10146 pkg=com.google.android.apps.messaging} proc state 15 (0 skipped)
+01-04 12:55:07.656 D/WM-ConstraintTracker( 2177): scx: initial state = NetworkState(isConnected=true, isValidated=true, isMetered=false, isNotRoaming=true)
+01-04 12:55:07.656 D/WM-SystemJobService( 2177): onStartJob for WorkGenerationalId(workSpecId=c9a295df-4922-42ca-a1d1-f960bcd4e32d, generation=25)
+01-04 12:55:07.656 D/WM-NetworkStateTracker( 2177): Registering network callback
+01-04 12:55:07.657 D/ConnectivityService(  657): requestNetwork for uid/pid:10146/2177 activeRequest: null callbackRequest: 149 [NetworkRequest [ TRACK_DEFAULT id=150, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED Uid: 10146 RequestorUid: 10146 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ], NetworkRequest [ REQUEST id=151, [ Transports: SATELLITE Capabilities: INTERNET&TRUSTED&NOT_VCN_MANAGED Uid: 10146 RequestorUid: 10146 RequestorPkg: com.google.android.apps.messaging UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false declaredMethods: AVAIL|LOST|NC
+01-04 12:55:07.658 D/ConnectivityService(  657): NetReassign [150 : null → 101] [c 1] [a 0] [i 0]
+01-04 12:55:07.659 D/WM-NetworkStateTracker( 2177): Network capabilities changed: [ Transports: WIFI Capabilities: NOT_METERED&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED&NOT_BANDWIDTH_CONSTRAINED LinkUpBandwidth>=12000Kbps LinkDnBandwidth>=30000Kbps TransportInfo: <SSID: <unknown ssid>, BSSID: 02:00:00:00:00:00, MAC: 02:00:00:00:00:00, IP: /10.0.2.16, Security type: 0, Supplicant state: COMPLETED, Wi-Fi standard: legacy, RSSI: -50, Link speed: 1Mbps, Tx Link speed: 1Mbps, Max Supported Tx Link speed: 11Mbps, Rx Link speed: 2Mbps, Max Supported Rx Link speed: 11Mbps, Frequency: 2447MHz, Net ID: -1, Metered hint: false, score: 60, isUsable: true, CarrierMerged: false, SubscriptionId: -1, IsPrimary: -1, Trusted: true, Restricted: false, Ephemeral: false, OEM paid: false, OEM private: false, OSU AP: false, FQDN: <none>, Provider friendly name: <none>, Requesting package name: <none><none>MLO Information: , Is TID-To-Link negotiation supported by the AP: false, AP MLD Address: <none>, AP MLO Link Id: <none>, AP MLO Affiliated links: <none>, Vendor Data: <none>> SignalStrength: -50 UnderlyingNetworks: Null]
+01-04 12:55:07.659 I/NetworkScheduler.Stats( 1235): (REDACTED) Task %s/%s started execution. cause:%s exec_start_elapsed_seconds: %s
+01-04 12:55:07.660 I/TapAndPay( 1235): deviceSupportsHce has detected emulator [CONTEXT service_id=79 ]
+01-04 12:55:07.660 I/.gms.persistent( 1235): AssetManager2(0x77e34acd63d8) locale list changing from [] to [en-US]
+01-04 12:55:07.660 I/TapAndPay( 1235): NfcAdapter is null while obtaining CardEmulation instance. [CONTEXT service_id=79 ]
+01-04 12:55:07.663 D/WM-Processor( 2177): rye: processing WorkGenerationalId(workSpecId=c9a295df-4922-42ca-a1d1-f960bcd4e32d, generation=25)
+01-04 12:55:07.663 D/WM-GreedyScheduler( 2177): Constraints not met: Cancelling work ID WorkGenerationalId(workSpecId=6a5b1d22-11cb-4a84-beb9-6fba778197fc, generation=25)
+01-04 12:55:07.663 D/MddListenableWorkerFactory( 2177): createWorker for class: com.google.apps.tiktok.contrib.work.TikTokListenableWorker
+01-04 12:55:07.664 D/WM-WorkerWrapper( 2177): Starting work for com.google.apps.tiktok.contrib.work.TikTokListenableWorker
+01-04 12:55:07.664 D/WM-GreedyScheduler( 2177): Constraints met: Scheduling work ID WorkGenerationalId(workSpecId=c9a295df-4922-42ca-a1d1-f960bcd4e32d, generation=25)
+01-04 12:55:07.665 I/NetworkScheduler.Stats( 1235): (REDACTED) Task %s/%s finished executing. cause:%s result: %s elapsed_millis: %s uptime_millis: %s exec_start_elapsed_seconds: %s
+01-04 12:55:07.665 D/WM-Processor( 2177): Work WorkGenerationalId(workSpecId=c9a295df-4922-42ca-a1d1-f960bcd4e32d, generation=25) is already enqueued for processing
+01-04 12:55:07.666 I/DefaultProcessValidator( 2177): Validating WorkManager process
+01-04 12:55:07.668 I/DefaultProcessValidator( 2177): Processes: NONE, true, com.google.android.apps.messaging, com.google.android.apps.messaging
+01-04 12:55:07.699 I/BugleRestore( 2177): Returning restoreAnytimeCompatibleRestoreWorkflowSteps [CONTEXT ratelimit_period="10 SECONDS" ]
+01-04 12:55:07.709 I/SyncManagerImpl( 2177): #sync(). Running Synclets and scheduling next sync.
+01-04 12:55:07.716 I/SyncManagerImpl( 2177): Running synclets: [TachygramPullMessagesSynclet]
+01-04 12:55:07.718 I/SyncManagerImpl( 2177): Starting synclet: TachygramPullMessagesSynclet
+01-04 12:55:07.718 I/TachygramPullMessagesSy( 2177): Skipping scheduled pull. No Tachygram endpoints found
+01-04 12:55:07.719 I/ForwardSyncCache( 2177): reclaimMemory: Clearing caches
+01-04 12:55:07.719 I/SyncManagerImpl( 2177): #sync() complete
+01-04 12:55:07.719 I/SyncManagerImpl( 2177): Completed sync. Scheduling next wakeup
+01-04 12:55:07.719 I/SyncWorkManagerPeriodic( 2177): Scheduling next periodic WorkManager workers
+01-04 12:55:07.719 I/WM-WorkerWrapper( 2177): Worker result SUCCESS for Work [ id=c9a295df-4922-42ca-a1d1-f960bcd4e32d, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker,com.google.apps.tiktok.sync.impl.workmanager.SyncPeriodicWorker,TikTokWorker#com.google.apps.tiktok.sync.impl.workmanager.SyncPeriodicWorker } ]
+01-04 12:55:07.720 D/WM-Processor( 2177): rye c9a295df-4922-42ca-a1d1-f960bcd4e32d executed; reschedule = false
+01-04 12:55:07.720 D/WM-GreedyScheduler( 2177): Stopping tracking for WorkGenerationalId(workSpecId=c9a295df-4922-42ca-a1d1-f960bcd4e32d, generation=25)
+01-04 12:55:07.721 D/WM-SystemJobService( 2177): c9a295df-4922-42ca-a1d1-f960bcd4e32d executed on JobScheduler
+01-04 12:55:07.723 D/WM-GreedyScheduler( 2177): Cancelling work ID 02ec3e50-0bda-4f62-91a0-c64c0a7022fb
+01-04 12:55:07.725 D/WM-SystemJobScheduler( 2177): Scheduling work ID 02ec3e50-0bda-4f62-91a0-c64c0a7022fbJob ID 1404
+01-04 12:55:07.725 W/Bugle   ( 2177): TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+01-04 12:55:07.726 D/WM-SystemJobScheduler( 2177): Scheduling work ID c9a295df-4922-42ca-a1d1-f960bcd4e32dJob ID 1382
+01-04 12:55:07.726 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: dad65b67-4636-42aa-b904-188f70d86d4b}. Requires device idle.
+01-04 12:55:07.726 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: b5b3611d-17d4-44b0-a50c-e26fe4aff7cd}. Requires device idle.
+01-04 12:55:07.726 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 2e11fe68-3048-4d40-a884-d1707fd6b04f}. Requires device idle.
+01-04 12:55:07.726 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 290a33e7-e264-483d-8c7f-7112b75b09fc}. Requires device idle.
+01-04 12:55:07.726 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 1667ee3b-87dd-4b3b-85f5-1b810864a662}. Requires ContentUri triggers.
+01-04 12:55:07.726 D/WM-GreedyScheduler( 2177): Starting tracking for 6a5b1d22-11cb-4a84-beb9-6fba778197fc
+01-04 12:55:07.727 D/WM-GreedyScheduler( 2177): Cancelling work ID c9a295df-4922-42ca-a1d1-f960bcd4e32d
+01-04 12:55:07.729 D/WM-SystemJobScheduler( 2177): Scheduling work ID c9a295df-4922-42ca-a1d1-f960bcd4e32dJob ID 1405
+01-04 12:55:07.729 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: dad65b67-4636-42aa-b904-188f70d86d4b}. Requires device idle.
+01-04 12:55:07.729 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: b5b3611d-17d4-44b0-a50c-e26fe4aff7cd}. Requires device idle.
+01-04 12:55:07.729 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 2e11fe68-3048-4d40-a884-d1707fd6b04f}. Requires device idle.
+01-04 12:55:07.729 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 290a33e7-e264-483d-8c7f-7112b75b09fc}. Requires device idle.
+01-04 12:55:07.729 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 1667ee3b-87dd-4b3b-85f5-1b810864a662}. Requires ContentUri triggers.
+01-04 12:55:07.729 D/WM-GreedyScheduler( 2177): Starting tracking for 6a5b1d22-11cb-4a84-beb9-6fba778197fc
+01-04 12:55:07.730 D/WM-GreedyScheduler( 2177): Cancelling work ID 501ae794-f514-4a4c-8ab6-7ce9cc070d66
+01-04 12:55:07.731 I/ForwardSyncCache( 2177): reclaimMemory: Clearing caches
+01-04 12:55:07.731 W/Bugle   ( 2177): TextClassifierLibManagerImpl: Reclaiming memory at level: 40
+01-04 12:55:07.731 D/WM-SystemJobScheduler( 2177): Scheduling work ID 501ae794-f514-4a4c-8ab6-7ce9cc070d66Job ID 1406
+01-04 12:55:07.731 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: dad65b67-4636-42aa-b904-188f70d86d4b}. Requires device idle.
+01-04 12:55:07.731 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: b5b3611d-17d4-44b0-a50c-e26fe4aff7cd}. Requires device idle.
+01-04 12:55:07.731 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 2e11fe68-3048-4d40-a884-d1707fd6b04f}. Requires device idle.
+01-04 12:55:07.731 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 290a33e7-e264-483d-8c7f-7112b75b09fc}. Requires device idle.
+01-04 12:55:07.731 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 1667ee3b-87dd-4b3b-85f5-1b810864a662}. Requires ContentUri triggers.
+01-04 12:55:07.731 D/WM-GreedyScheduler( 2177): Starting tracking for 6a5b1d22-11cb-4a84-beb9-6fba778197fc
+01-04 12:55:07.732 D/WM-GreedyScheduler( 2177): Cancelling work ID 6a5b1d22-11cb-4a84-beb9-6fba778197fc
+01-04 12:55:07.733 D/WM-SystemJobScheduler( 2177): Scheduling work ID 6a5b1d22-11cb-4a84-beb9-6fba778197fcJob ID 1407
+01-04 12:55:07.733 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: dad65b67-4636-42aa-b904-188f70d86d4b}. Requires device idle.
+01-04 12:55:07.733 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: b5b3611d-17d4-44b0-a50c-e26fe4aff7cd}. Requires device idle.
+01-04 12:55:07.733 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 2e11fe68-3048-4d40-a884-d1707fd6b04f}. Requires device idle.
+01-04 12:55:07.733 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 290a33e7-e264-483d-8c7f-7112b75b09fc}. Requires device idle.
+01-04 12:55:07.733 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 1667ee3b-87dd-4b3b-85f5-1b810864a662}. Requires ContentUri triggers.
+01-04 12:55:07.734 D/WM-GreedyScheduler( 2177): Cancelling work ID c9a295df-4922-42ca-a1d1-f960bcd4e32d
+01-04 12:55:07.734 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: dad65b67-4636-42aa-b904-188f70d86d4b}. Requires device idle.
+01-04 12:55:07.734 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: b5b3611d-17d4-44b0-a50c-e26fe4aff7cd}. Requires device idle.
+01-04 12:55:07.734 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 2e11fe68-3048-4d40-a884-d1707fd6b04f}. Requires device idle.
+01-04 12:55:07.734 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 290a33e7-e264-483d-8c7f-7112b75b09fc}. Requires device idle.
+01-04 12:55:07.734 D/WM-GreedyScheduler( 2177): Ignoring {WorkSpec: 1667ee3b-87dd-4b3b-85f5-1b810864a662}. Requires ContentUri triggers.
+01-04 12:55:07.734 D/WM-NetworkStateTracker( 2177): Unregistering network callback
+01-04 12:55:07.739 I/SyncWorkManagerPeriodic( 2177): Successfully scheduled next periodic workers
+01-04 12:55:08.180 W/AppOps  (  657): Noting op not finished: uid 10147 pkg com.google.android.gms code 113 startTime of in progress event=1767542013542
+01-04 12:55:08.184 W/AppOps  (  657): Noting op not finished: uid 10147 pkg com.google.android.gms code 79 startTime of in progress event=1767542013542
+01-04 12:55:08.185 I/ActivityScheduler( 1235): nextTriggerTime: 363666, in 238100ms, detectorType: 39, FULL_TYPE alarmWindowMillis: 80000
+01-04 12:55:08.472 W/dumpsys ( 3896): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: package
+01-04 12:55:08.493 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/base.odex) is kOatUpToDate with filter 'speed-profile' executable 'false'
+01-04 12:55:08.494 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_AdsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.495 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_CronetDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.496 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteLoader_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.497 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesA_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.498 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesC_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.499 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_GoogleCertificates_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.500 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MapsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.501 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MeasurementDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.502 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_maps_core_dynamite_ondemand.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:08.502 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk has no usable artifacts
+01-04 12:55:08.503 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.apk has no usable artifacts
+01-04 12:55:08.503 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.503 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.apk has no usable artifacts
+01-04 12:55:08.504 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/3E7B8642D2C3A70E57BF17BBA509AC6EF658CD43/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:55:08.504 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.505 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/D79C73E3527CA8719560C2139D56893A97034F26/the.apk has no usable artifacts
+01-04 12:55:08.506 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000019/dl-PlayCloudSearch.optional_254730100000.apk has no usable artifacts
+01-04 12:55:08.506 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.507 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001b/dl-Appsearch.optional_254730100800.apk has no usable artifacts
+01-04 12:55:08.507 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.508 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000009/dl-Appsearch.optional_250834100800.apk has no usable artifacts
+01-04 12:55:08.509 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4DCF3F307A061D741B334F1FAD293DAA50A67468/the.apk has no usable artifacts
+01-04 12:55:08.510 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001d/dl-MlkitBarcodeUi.optional_254730100800.apk has no usable artifacts
+01-04 12:55:08.511 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/04F6ED04BE9680552BDAB237D58588E1686BFC89/the.apk has no usable artifacts
+01-04 12:55:08.512 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000c/dl-MlkitOcrCommon.optional_250834100800.apk has no usable artifacts
+01-04 12:55:08.512 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/5AC9373FDFDAAD124F293DA08D126973E019582A/the.apk has no usable artifacts
+01-04 12:55:08.513 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000018/dl-VisionOcr.optional_254730100000.apk has no usable artifacts
+01-04 12:55:08.513 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.514 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/4C804C498047991068B7703A3662CB65242D8D66/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:55:08.515 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000008/dl-VisionOcr.optional_250834100000.apk has no usable artifacts
+01-04 12:55:08.516 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000013/dl-TfliteDynamiteDynamite.integ_243930802100800.apk has no usable artifacts
+01-04 12:55:08.516 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.517 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000a/dl-TfliteDynamiteDynamite.integ_243930801100800.apk has no usable artifacts
+01-04 12:55:08.518 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001a/dl-MlkitOcrCommon.optional_254730100800.apk has no usable artifacts
+01-04 12:55:08.518 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.519 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/9F0553103A93E6B9A9293C06FF57F54D16588402/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:55:08.520 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/15D933DA74A5E14CBAC1F1D9A7E06645AFA4B38C/the.apk has no usable artifacts
+01-04 12:55:08.520 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000b/dl-MlkitBarcodeUi.optional_250834100800.apk has no usable artifacts
+01-04 12:55:08.520 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:08.521 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~0tVrtz9KFYB5MjAqIwcd-g==/com.android.vending-xF4YC0qesGP2fQTsc7sN8Q==/base.apk, fd=-1
+01-04 12:55:08.521 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:09.181 W/AppOps  (  657): Noting op not finished: uid 10147 pkg com.google.android.gms code 113 startTime of in progress event=1767542013542
+01-04 12:55:10.685 D/SatelliteController( 1004): iisInCarrierRoamingNbIotNtn: satellite is disabled
+01-04 12:55:15.192 D/OomAdjuster(  657): Not killing cached processes
+01-04 12:55:17.754 D/ActivityManager(  657): freezing 2177 com.google.android.apps.messaging
+01-04 12:55:18.489 W/dumpsys ( 3899): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: package
+01-04 12:55:18.509 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/base.odex) is kOatUpToDate with filter 'speed-profile' executable 'false'
+01-04 12:55:18.510 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_AdsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.512 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_CronetDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.513 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteLoader_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.514 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesA_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.515 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesC_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.516 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_GoogleCertificates_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.517 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MapsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.518 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MeasurementDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.519 I/artd    ( 3323): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_maps_core_dynamite_ondemand.odex) is kOatUpToDate with filter 'speed' executable 'false'
+01-04 12:55:18.520 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk has no usable artifacts
+01-04 12:55:18.520 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.apk has no usable artifacts
+01-04 12:55:18.520 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.520 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.apk has no usable artifacts
+01-04 12:55:18.521 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/3E7B8642D2C3A70E57BF17BBA509AC6EF658CD43/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:55:18.521 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.522 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/D79C73E3527CA8719560C2139D56893A97034F26/the.apk has no usable artifacts
+01-04 12:55:18.523 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000019/dl-PlayCloudSearch.optional_254730100000.apk has no usable artifacts
+01-04 12:55:18.523 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.524 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001b/dl-Appsearch.optional_254730100800.apk has no usable artifacts
+01-04 12:55:18.524 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.525 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000009/dl-Appsearch.optional_250834100800.apk has no usable artifacts
+01-04 12:55:18.526 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4DCF3F307A061D741B334F1FAD293DAA50A67468/the.apk has no usable artifacts
+01-04 12:55:18.527 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001d/dl-MlkitBarcodeUi.optional_254730100800.apk has no usable artifacts
+01-04 12:55:18.528 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/04F6ED04BE9680552BDAB237D58588E1686BFC89/the.apk has no usable artifacts
+01-04 12:55:18.529 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000c/dl-MlkitOcrCommon.optional_250834100800.apk has no usable artifacts
+01-04 12:55:18.529 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/5AC9373FDFDAAD124F293DA08D126973E019582A/the.apk has no usable artifacts
+01-04 12:55:18.530 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000018/dl-VisionOcr.optional_254730100000.apk has no usable artifacts
+01-04 12:55:18.530 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.531 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/4C804C498047991068B7703A3662CB65242D8D66/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:55:18.532 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000008/dl-VisionOcr.optional_250834100000.apk has no usable artifacts
+01-04 12:55:18.533 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000013/dl-TfliteDynamiteDynamite.integ_243930802100800.apk has no usable artifacts
+01-04 12:55:18.533 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.534 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000a/dl-TfliteDynamiteDynamite.integ_243930801100800.apk has no usable artifacts
+01-04 12:55:18.535 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001a/dl-MlkitOcrCommon.optional_254730100800.apk has no usable artifacts
+01-04 12:55:18.535 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.536 I/artd    ( 3323): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/9F0553103A93E6B9A9293C06FF57F54D16588402/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+01-04 12:55:18.537 I/artd    ( 3323): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/15D933DA74A5E14CBAC1F1D9A7E06645AFA4B38C/the.apk has no usable artifacts
+01-04 12:55:18.538 I/artd    ( 3323): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000b/dl-MlkitBarcodeUi.optional_250834100800.apk has no usable artifacts
+01-04 12:55:18.538 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:18.538 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~0tVrtz9KFYB5MjAqIwcd-g==/com.android.vending-xF4YC0qesGP2fQTsc7sN8Q==/base.apk, fd=-1
+01-04 12:55:18.538 W/artd    ( 3323): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+01-04 12:55:20.685 D/SatelliteController( 1004): iisInCarrierRoamingNbIotNtn: satellite is disabled
+01-04 12:55:20.685 W/IPCThreadState(  657): Sending oneway calls to frozen process.
+01-04 12:55:23.225 D/OomAdjuster(  657): Not killing cached processes

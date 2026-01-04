@@ -1,3 +1,4 @@
+
 package org.joinmastodon.android.ui.text;
 
 import android.content.Context;
@@ -134,6 +135,7 @@ public class HtmlParser{
 				if(node instanceof TextNode textNode){
 					ssb.append(textNode.text());
 				}else if(node instanceof Element el){
+					if (el.text().isEmpty()) return;
 					switch(el.nodeName()){
 						case "a" -> {
 							Object linkObject=null;

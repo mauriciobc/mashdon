@@ -362,6 +362,14 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     }
 
     @Override
+    protected String getMaxID() {
+        if (refreshing) {
+            return null;
+        }
+        return super.getMaxID();
+    }
+
+    @Override
     protected FilterContext getFilterContext() {
         return FilterContext.HOME;
     }

@@ -45,6 +45,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
+import java.io.FileWriter;
+import java.io.IOException;
 
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
@@ -54,8 +56,18 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Duration to cache server trends to prevent rate limiting.
+     * Based on Mastodon API rate limits: 300 requests/5min authenticated.
+     * fetchServerTrends makes 2 requests (hashtags + statuses), so 4-minute
+     * refresh interval uses ~30 requests/hour, well below the limit.
      */
     private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+    
+    /**
+     * Interval for background refresh of trending data.
+     * Refreshes slightly before cache expires to ensure fresh data is always available.
+     * Based on rate limiting: 300 requests/5min authenticated, fetchServerTrends uses 2 requests.
+     */
+    private static final long TREND_REFRESH_INTERVAL_MS = 4 * 60 * 1000; // 4 minutes
 
     /**
      * Duration to cache "More Like This" search results to prevent rate limiting
@@ -76,7 +88,11 @@ public class FeedEngineImpl implements FeedEngine {
     private final ExecutorService executor;
     private final ScheduledExecutorService scheduledExecutor;
     private final AtomicReference<Future<?>> currentTask = new AtomicReference<>();
-    private final AtomicReference<Future<TrendAnalyzer.ServerTrendContext>> currentTrendTask = new AtomicReference<>();
+    
+    /**
+     * Scheduled task for background refresh of trending data.
+     */
+    private volatile java.util.concurrent.ScheduledFuture<?> trendRefreshTask = null;
 
     /**
      * Cached server trends to reduce API calls.
@@ -171,6 +187,7 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Initializes preloading of network reach data in a background thread.
+     * Also starts background refresh of trending data to keep cache fresh.
      * This method is safe to call multiple times; preload will only run once.
      * Should be called after construction to prepare the network reach calculator.
      */
@@ -183,6 +200,59 @@ public class FeedEngineImpl implements FeedEngine {
                     Log.e(TAG, "Error preloading network reach data", e);
                 }
             });
+            // Start background refresh of trending data
+            startTrendRefresh();
+        }
+    }
+    
+    /**
+     * Starts periodic background refresh of trending data.
+     * Uses scheduledExecutor to refresh cache before it expires, ensuring fresh data
+     * is always available without blocking user requests.
+     * 
+     * Rate limiting considerations:
+     * - Authenticated: 300 requests/5min (600 requests/hour)
+     * - fetchServerTrends makes 2 requests (hashtags + statuses)
+     * - Refresh interval: 4 minutes
+     * - Usage: ~30 requests/hour, well below limit
+     */
+    private void startTrendRefresh() {
+        // Cancel existing task if any
+        if (trendRefreshTask != null) {
+            trendRefreshTask.cancel(false);
+        }
+        
+        // Schedule periodic refresh
+        trendRefreshTask = scheduledExecutor.scheduleWithFixedDelay(
+            this::refreshTrendsInBackground,
+            0, // Initial delay: start immediately
+            TREND_REFRESH_INTERVAL_MS,
+            TimeUnit.MILLISECONDS
+        );
+        
+        Log.d(TAG, "Started background trending data refresh (interval: " + 
+            (TREND_REFRESH_INTERVAL_MS / 1000) + "s)");
+    }
+    
+    /**
+     * Refreshes trending data in the background without blocking.
+     * fetchServerTrends() already updates the cache, so we just call it and log the result.
+     * Errors are logged but don't interrupt the refresh schedule.
+     */
+    private void refreshTrendsInBackground() {
+        try {
+            Log.d(TAG, "Background refresh of trending data started");
+            TrendAnalyzer.ServerTrendContext result = fetchServerTrends();
+            
+            // fetchServerTrends() already updates cachedServerTrends and cachedServerTrendsTimestamp
+            if (result != null) {
+                Log.d(TAG, "Background trending refresh completed: " + 
+                    result.trendingHashtags.size() + " tags, " + 
+                    result.trendingStatusIds.size() + " statuses");
+            }
+        } catch (Exception e) {
+            // Log error but don't interrupt refresh schedule
+            Log.w(TAG, "Error refreshing trending data in background", e);
         }
     }
 
@@ -255,12 +325,12 @@ public class FeedEngineImpl implements FeedEngine {
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // TRIGGER ASYNC TREND FETCH (if needed by Kitchen)
-                Future<TrendAnalyzer.ServerTrendContext> trendFuture = startServerTrendFetch(recipe.kitchen);
-                // Store trend future to allow cancellation if this main task is cancelled
-                currentTrendTask.set(trendFuture);
+                // Get trending data from cache (decoupled from timeline processing)
+                // Background refresh keeps cache updated, so we just use it directly
+                // This ensures timeline processing never blocks on trending API calls
+                TrendAnalyzer.ServerTrendContext trendContext = getCachedTrends(recipe.kitchen);
 
-                // Check for cancellation immediately after starting async work
+                // Check for cancellation
                 if (shouldCancel(taskCancelled))
                     return;
 
@@ -336,17 +406,8 @@ public class FeedEngineImpl implements FeedEngine {
                 logger.startKitchen();
                 logWithTrace("Starting KITCHEN stage");
 
-                // Resolve Trends
-                TrendAnalyzer.ServerTrendContext trendContext = TrendAnalyzer.ServerTrendContext.EMPTY;
-                if (trendFuture != null) {
-                    try {
-                        // We already waited during pantry/diet stages, so this should be instant or
-                        // fast
-                        trendContext = trendFuture.get(500, TimeUnit.MILLISECONDS);
-                    } catch (Exception e) {
-                        logWarning("Failed to get server trends: " + e);
-                    }
-                }
+                // Trending data is already retrieved from cache (decoupled, non-blocking)
+                // trendContext was set earlier from cache, never blocks on API calls
 
                 logger.setKitchenInputCount(diet.size());
                 KitchenResult kitchenResult = applyKitchen(diet, recipe.kitchen, logger, trendContext);
@@ -439,15 +500,17 @@ public class FeedEngineImpl implements FeedEngine {
         if (task != null) {
             task.cancel(true);
         }
-        Future<TrendAnalyzer.ServerTrendContext> trendTask = currentTrendTask.getAndSet(null);
-        if (trendTask != null) {
-            trendTask.cancel(true);
-        }
+        // Note: No need to cancel trending task - it's decoupled and uses cache only
     }
 
     @Override
     public void shutdown() {
         cancel();
+        // Cancel background refresh task
+        if (trendRefreshTask != null) {
+            trendRefreshTask.cancel(false);
+            trendRefreshTask = null;
+        }
         executor.shutdownNow();
         scheduledExecutor.shutdownNow();
     }
@@ -1367,9 +1430,19 @@ public class FeedEngineImpl implements FeedEngine {
                     break;
                 }
             }
+            // #region agent log
+            try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:1381\",\"message\":\"Before analyzeHybridTrends call\",\"data\":{\"inputSize\":" + (input != null ? input.size() : 0) + ",\"inputNull\":" + (input == null) + ",\"serverContextNull\":" + (serverContext == null) + ",\"serverContextHasTags\":" + (serverContext != null && serverContext.trendingHashtags != null ? serverContext.trendingHashtags.size() : 0) + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+            } catch (IOException ignored) {}
+            // #endregion
             // Hybrid Analysis with Server Context
             trendScores = trendAnalyzer.analyzeHybridTrends(input,
                     serverContext != null ? serverContext : TrendAnalyzer.ServerTrendContext.EMPTY);
+            // #region agent log
+            try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:1391\",\"message\":\"After analyzeHybridTrends call\",\"data\":{\"trendScoresNull\":" + (trendScores == null) + ",\"trendScoresEmpty\":" + (trendScores != null && trendScores.isEmpty()) + ",\"trendScoresSize\":" + (trendScores != null ? trendScores.size() : 0) + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+            } catch (IOException ignored) {}
+            // #endregion
         }
 
         final TrendAnalyzer.ServerTrendContext finalServerContext = serverContext != null ? serverContext
@@ -1393,6 +1466,23 @@ public class FeedEngineImpl implements FeedEngine {
                     List<StatusWithScore> originalScored = new ArrayList<>(scored);
 
                     int originalPercentile = mod.percentileThreshold;
+                    
+                    // CORREÇÃO: Validar e normalizar percentil para valores esperados (P50, P75, P90)
+                    // Se vier valor inválido (como 17), mapear para o percentil válido mais próximo
+                    if (originalPercentile != 50 && originalPercentile != 75 && originalPercentile != 90 && originalPercentile > 0) {
+                        int rawPercentile = originalPercentile;
+                        // Mapear para o percentil válido mais próximo
+                        if (originalPercentile < 62) { // < 62.5 -> P50
+                            originalPercentile = 50;
+                        } else if (originalPercentile < 82) { // < 82.5 -> P75
+                            originalPercentile = 75;
+                        } else { // >= 82.5 -> P90
+                            originalPercentile = 90;
+                        }
+                        Log.w(TAG, String.format("KITCHEN heat: Invalid percentile %d normalized to P%d", 
+                            rawPercentile, originalPercentile));
+                    }
+                    
                     int beforeCount = scored.size();
                     double threshold = calculatePercentile(scored, originalPercentile);
 
@@ -1420,42 +1510,83 @@ public class FeedEngineImpl implements FeedEngine {
                     int filteredCount = beforeCount - afterCount;
                     double filterRate = beforeCount > 0 ? (filteredCount * 100.0 / beforeCount) : 0;
 
-                    // Fallback: If Fire (P90) resulted in < 5 posts, try Hot (P75)
-                    if (originalPercentile == 90 && afterCount < 5 && beforeCount >= 5) {
+                    // CORREÇÃO: Fallback genérico para qualquer percentil que resulte em < 5 posts
+                    // Cascata: P90 -> P75 -> P50 -> desabilitar filtro
+                    if (afterCount < 5 && beforeCount >= 5) {
                         Log.i(TAG, String.format(
-                                "KITCHEN heat: Fire (P90) returned only %d posts, falling back to Hot (P75)",
-                                afterCount));
-
-                        // Restore original list
-                        scored.clear();
-                        scored.addAll(originalScored);
-
-                        // Re-apply with P75
-                        threshold = calculatePercentile(scored, 75);
-                        final double p75Threshold = threshold;
-
-                        // Apply P75 filter
-                        wouldFilter = scored.stream().filter(sws -> sws.score <= p75Threshold).count();
-                        if (wouldFilter >= scored.size() && scored.size() > 0) {
-                            scored.removeIf(sws -> sws.score < p75Threshold);
+                                "KITCHEN heat: P%d returned only %d posts (< 5), initiating fallback cascade",
+                                originalPercentile, afterCount));
+                        
+                        // Determinar os percentis de fallback baseado no percentil atual
+                        int[] fallbackPercentiles;
+                        if (originalPercentile == 90) {
+                            fallbackPercentiles = new int[]{75, 50, -1}; // -1 = desabilitar (retornar todos)
+                        } else if (originalPercentile == 75) {
+                            fallbackPercentiles = new int[]{50, -1};
                         } else {
-                            scored.removeIf(sws -> sws.score <= p75Threshold);
+                            fallbackPercentiles = new int[]{-1}; // P50 já é o mínimo, apenas desabilitar
                         }
-
-                        int fallbackAfterCount = scored.size();
-                        int fallbackFilteredCount = beforeCount - fallbackAfterCount;
-                        double fallbackFilterRate = beforeCount > 0 ? (fallbackFilteredCount * 100.0 / beforeCount) : 0;
-
-                        Log.i(TAG, String.format(
-                                "KITCHEN heat: Fallback P75 threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
-                                threshold, beforeCount, fallbackAfterCount, fallbackFilteredCount, fallbackFilterRate));
-
-                        if (logger != null) {
-                            logger.logFallback("heat_fire_to_hot: Fell back from P90 (" + afterCount
-                                    + " posts) to P75 (" + fallbackAfterCount + " posts)");
-                            logger.logHeatFilter(75, threshold, beforeCount, fallbackAfterCount);
+                        
+                        int finalPercentileUsed = originalPercentile;
+                        int finalAfterCount = afterCount;
+                        
+                        for (int fallbackPercentile : fallbackPercentiles) {
+                            if (fallbackPercentile == -1) {
+                                // Último recurso: retornar todos os posts (cronológico)
+                                Log.w(TAG, String.format(
+                                    "KITCHEN heat: All fallbacks exhausted, disabling heat filter (returning all %d posts)",
+                                    beforeCount));
+                                scored.clear();
+                                scored.addAll(originalScored);
+                                finalAfterCount = beforeCount;
+                                
+                                if (logger != null) {
+                                    logger.logFallback(String.format("heat_disabled: Fell back from P%d to no filter (%d -> %d posts)", 
+                                        originalPercentile, afterCount, beforeCount));
+                                    logger.logHeatFilter(0, 0.0, beforeCount, beforeCount);
+                                }
+                                break;
+                            }
+                            
+                            // Restore original list
+                            scored.clear();
+                            scored.addAll(originalScored);
+                            
+                            // Re-apply with fallback percentile
+                            threshold = calculatePercentile(scored, fallbackPercentile);
+                            final double fallbackThreshold = threshold;
+                            
+                            // Apply filter
+                            wouldFilter = scored.stream().filter(sws -> sws.score <= fallbackThreshold).count();
+                            if (wouldFilter >= scored.size() && scored.size() > 0) {
+                                scored.removeIf(sws -> sws.score < fallbackThreshold);
+                            } else {
+                                scored.removeIf(sws -> sws.score <= fallbackThreshold);
+                            }
+                            
+                            int fallbackAfterCount = scored.size();
+                            if (fallbackAfterCount >= 5) {
+                                // Success: temos pelo menos 5 posts
+                                Log.i(TAG, String.format(
+                                    "KITCHEN heat: Fallback P%d threshold=%.2f, before=%d, after=%d",
+                                    fallbackPercentile, threshold, beforeCount, fallbackAfterCount));
+                                
+                                if (logger != null) {
+                                    logger.logFallback(String.format("heat_fallback: Fell back from P%d to P%d (%d -> %d posts)",
+                                        originalPercentile, fallbackPercentile, afterCount, fallbackAfterCount));
+                                    logger.logHeatFilter(fallbackPercentile, threshold, beforeCount, fallbackAfterCount);
+                                }
+                                finalPercentileUsed = fallbackPercentile;
+                                finalAfterCount = fallbackAfterCount;
+                                break;
+                            }
+                            // Ainda < 5, continuar para próximo fallback
+                            Log.v(TAG, String.format(
+                                "KITCHEN heat: Fallback P%d still insufficient (%d posts), trying next",
+                                fallbackPercentile, fallbackAfterCount));
                         }
                     } else {
+                        // Comportamento normal: logar resultado
                         Log.i(TAG, String.format(
                                 "KITCHEN heat: P%d threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
                                 originalPercentile, threshold, beforeCount, afterCount, filteredCount, filterRate));
@@ -1968,10 +2099,29 @@ public class FeedEngineImpl implements FeedEngine {
             FeedRecipe.KitchenConfig.Modifier trendingMod,
             FeedDecisionLogger logger) {
         Status content = status.reblog != null ? status.reblog : status;
-        double score = (content.favouritesCount * 1.0) + (content.reblogsCount * 2.5) + (content.repliesCount * 1.5);
-
-        // Validar score base
-        // score = validateDouble(score, false, 0.0);
+        
+        // CORREÇÃO: Implementar Piso Baseado em Tempo (Time-Based Floor)
+        // Calcula idade do post em horas (mínimo 0.1 para evitar divisão por zero)
+        double ageHours = 0.1; // Default para posts sem data
+        if (content.createdAt != null) {
+            long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
+            ageHours = Math.max(0.1, ageMinutes / 60.0);
+        }
+        
+        // Time bonus: decai rapidamente (1.0 para post de 1h, 10.0 para post de 6min, 0.1 para post de 10h)
+        double timeBonus = 1.0 / ageHours;
+        
+        // Interaction score: fórmula padrão
+        double interactionScore = (content.favouritesCount * 1.0) + 
+                                  (content.reblogsCount * 2.5) + 
+                                  (content.repliesCount * 1.5);
+        
+        // Final base score: combina ambos (adição, não multiplicação)
+        // Isso resolve o problema do "Cold Start" - posts novos sem engajamento não têm score zero
+        double score = interactionScore + timeBonus;
+        
+        Log.v(TAG, String.format("KITCHEN base_score: id=%s ageHours=%.2f timeBonus=%.2f interactionScore=%.2f baseScore=%.2f",
+                status.id, ageHours, timeBonus, interactionScore, score));
 
         DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
         breakdown.base = score;
@@ -2042,11 +2192,28 @@ public class FeedEngineImpl implements FeedEngine {
                             : 0.3;
 
                     if (postTrendScore >= threshold) {
-                        double boost = 1.0 + postTrendScore;
+                        // CORREÇÃO: Curva de Saturação Suave (Soft Saturation) usando Hill Equation
+                        // Em vez de hard cap, usamos uma função racional que:
+                        // 1. Cresce rápido no início (primeiros likes valem muito)
+                        // 2. Desacelera suavemente (diminishing returns)
+                        // 3. Nunca ultrapassa o limite (assíntota em 3.0x)
+                        // 4. Preserva hierarquia (score 1000 > score 500, mesmo próximo do teto)
+                        
+                        // Configurações da curva:
+                        // MAX_ADDED_BOOST = 2.0 → boost máximo será 1.0 + 2.0 = 3.0x
+                        // K_SENSITIVITY = 20.0 → score necessário para atingir 2.0x (metade do caminho)
+                        // Baseado nos logs onde média era ~23, K=20 é um bom ponto de inflexão
+                        final double MAX_ADDED_BOOST = 2.0;
+                        final double K_SENSITIVITY = 20.0;
+                        
+                        // Fórmula: boost = 1.0 + (MAX_ADDED_BOOST * (rawScore / (rawScore + K)))
+                        // Comportamento: 0→1.0x, 20→2.0x, 50→2.42x, 100→2.66x, 1000→2.96x
+                        double boost = 1.0 + (MAX_ADDED_BOOST * (postTrendScore / (postTrendScore + K_SENSITIVITY)));
+                        
                         score *= boost;
 
                         breakdown.trendBoost = boost;
-                        Log.v(TAG, String.format("KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f, boost=%.2f",
+                        Log.v(TAG, String.format("KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f, boost=%.2fx (soft saturation)",
                                 status.id, postTrendScore, threshold, boost));
                     } else {
                         Log.v(TAG, String.format(
@@ -2070,7 +2237,60 @@ public class FeedEngineImpl implements FeedEngine {
         return score;
     }
 
+    /**
+     * Gets cached trending data without blocking or initiating new fetches.
+     * This method is decoupled from timeline processing - it only reads from cache.
+     * Background refresh maintains the cache, ensuring fresh data is always available.
+     * 
+     * @param config Kitchen config to check if trending is needed
+     * @return Cached trending data, or EMPTY if not needed/not available
+     */
+    protected TrendAnalyzer.ServerTrendContext getCachedTrends(FeedRecipe.KitchenConfig config) {
+        // Only use trends if trending modifier is present
+        boolean needsTrends = false;
+        if (config != null && config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("trending".equals(mod.type)) {
+                    needsTrends = true;
+                    break;
+                }
+            }
+        }
+
+        if (!needsTrends) {
+            return TrendAnalyzer.ServerTrendContext.EMPTY;
+        }
+
+        // Return cached data if available (even if slightly expired)
+        // Background refresh keeps it fresh, so we can use it even if a bit old
+        if (cachedServerTrends != null) {
+            long now = System.currentTimeMillis();
+            long cacheAge = now - cachedServerTrendsTimestamp;
+            
+            // Use cache if it's less than cache duration old
+            if (cacheAge < TREND_CACHE_DURATION_MS) {
+                Log.d(TAG, "Using cached server trends (age: " + (cacheAge / 1000) + "s)");
+                return cachedServerTrends;
+            } else {
+                // Cache expired, but still better than nothing - use it anyway
+                // Background refresh will update it soon
+                Log.d(TAG, "Using expired cached server trends (age: " + (cacheAge / 1000) + "s, will be refreshed soon)");
+                return cachedServerTrends;
+            }
+        }
+
+        // No cache available - return empty (background refresh will populate it)
+        Log.d(TAG, "No cached trending data available, using empty (background refresh will populate)");
+        return TrendAnalyzer.ServerTrendContext.EMPTY;
+    }
+    
+    @Deprecated
     protected Future<TrendAnalyzer.ServerTrendContext> startServerTrendFetch(FeedRecipe.KitchenConfig config) {
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:2073\",\"message\":\"startServerTrendFetch entry\",\"data\":{\"configNotNull\":\"" + (config != null) + "\",\"thread\":\"" + Thread.currentThread().getName() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
         // Only fetch if trending modifier is present
         boolean needsTrends = false;
         if (config != null && config.modifiers != null) {
@@ -2083,30 +2303,77 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         if (!needsTrends) {
+            // #region agent log
+            try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"E\",\"location\":\"FeedEngineImpl.java:2086\",\"message\":\"startServerTrendFetch returning null\",\"data\":{\"needsTrends\":false},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+            } catch (IOException ignored) {}
+            // #endregion
             return null;
         }
 
         // Check if cache is still valid to prevent rate limiting
+        // Don't use cache if it contains empty data (indicates previous fetch failed)
         long now = System.currentTimeMillis();
         if (cachedServerTrends != null && (now - cachedServerTrendsTimestamp) < TREND_CACHE_DURATION_MS) {
-            Log.d(TAG, "Using cached server trends (age: " + (now - cachedServerTrendsTimestamp) / 1000 + "s)");
-            final TrendAnalyzer.ServerTrendContext cached = cachedServerTrends;
-            return executor.submit(() -> cached);
+            boolean isEmptyCache = cachedServerTrends.trendingHashtags.isEmpty() && cachedServerTrends.trendingStatusIds.isEmpty();
+            if (isEmptyCache) {
+                // Previous fetch failed, force a new fetch instead of using empty cache
+                Log.d(TAG, "Cache contains empty data, forcing new fetch");
+                // Clear the empty cache so we retry
+                cachedServerTrends = null;
+                cachedServerTrendsTimestamp = 0;
+            } else {
+                Log.d(TAG, "Using cached server trends (age: " + (now - cachedServerTrendsTimestamp) / 1000 + "s)");
+                final TrendAnalyzer.ServerTrendContext cached = cachedServerTrends;
+                // Use scheduledExecutor for cached future too, for consistency
+                Future<TrendAnalyzer.ServerTrendContext> future = scheduledExecutor.submit(() -> cached);
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:2094\",\"message\":\"startServerTrendFetch returning cached Future\",\"data\":{\"usingCache\":true},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
+                return future;
+            }
         }
 
-        return executor.submit(this::fetchServerTrends);
+        // Execute fetchServerTrends in a separate thread to avoid deadlock
+        // Since processFeed runs on the single-threaded executor and calls trendFuture.get(),
+        // we can't submit fetchServerTrends to the same executor (would cause deadlock).
+        // fetchServerTrends makes async API calls, so it doesn't need to run on the executor.
+        Future<TrendAnalyzer.ServerTrendContext> future = scheduledExecutor.submit(this::fetchServerTrends);
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:2097\",\"message\":\"startServerTrendFetch submitting fetchServerTrends\",\"data\":{\"usingCache\":false,\"thread\":\"" + Thread.currentThread().getName() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
+        return future;
     }
 
     private TrendAnalyzer.ServerTrendContext fetchServerTrends() {
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:2100\",\"message\":\"fetchServerTrends entry\",\"data\":{\"thread\":\"" + Thread.currentThread().getName() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
         Set<String> trendingTags = Collections.synchronizedSet(new HashSet<>());
         Set<String> trendingStatusIds = Collections.synchronizedSet(new HashSet<>());
 
         CountDownLatch latch = new CountDownLatch(2);
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2104\",\"message\":\"fetchServerTrends latch created\",\"data\":{\"latchCount\":2},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
 
         // Fetch Tags
         new GetTrendingHashtags(20).setCallback(new Callback<>() {
             @Override
             public void onSuccess(List<Hashtag> result) {
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2109\",\"message\":\"GetTrendingHashtags onSuccess\",\"data\":{\"resultSize\":" + (result != null ? result.size() : 0) + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
                 if (result != null) {
                     for (Hashtag h : result) {
                         if (h.name != null)
@@ -2114,19 +2381,39 @@ public class FeedEngineImpl implements FeedEngine {
                     }
                 }
                 latch.countDown();
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2116\",\"message\":\"GetTrendingHashtags latch countDown\",\"data\":{\"remainingCount\":" + latch.getCount() + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
             }
 
             @Override
             public void onError(ErrorResponse error) {
                 Log.w(TAG, "Error fetching trending tags: " + error);
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2120\",\"message\":\"GetTrendingHashtags onError\",\"data\":{\"error\":\"" + (error != null ? error.toString().replace("\"", "'") : "null") + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
                 latch.countDown();
             }
         }).exec(accountID);
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2124\",\"message\":\"GetTrendingHashtags exec called\",\"data\":{},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
 
         // Fetch Statuses
         new GetTrendingStatuses(0, 20).setCallback(new Callback<>() {
             @Override
             public void onSuccess(List<Status> result) {
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2129\",\"message\":\"GetTrendingStatuses onSuccess\",\"data\":{\"resultSize\":" + (result != null ? result.size() : 0) + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
                 if (result != null) {
                     for (Status s : result) {
                         if (s.id != null)
@@ -2134,20 +2421,47 @@ public class FeedEngineImpl implements FeedEngine {
                     }
                 }
                 latch.countDown();
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2136\",\"message\":\"GetTrendingStatuses latch countDown\",\"data\":{\"remainingCount\":" + latch.getCount() + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
             }
 
             @Override
             public void onError(ErrorResponse error) {
                 Log.w(TAG, "Error fetching trending statuses: " + error);
+                // #region agent log
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2140\",\"message\":\"GetTrendingStatuses onError\",\"data\":{\"error\":\"" + (error != null ? error.toString().replace("\"", "'") : "null") + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
                 latch.countDown();
             }
         }).exec(accountID);
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"FeedEngineImpl.java:2144\",\"message\":\"GetTrendingStatuses exec called\",\"data\":{},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
 
+        long awaitStartTime = System.currentTimeMillis();
+        boolean latchCompleted = false;
         try {
-            // Wait up to 5 seconds. Don't block the feed too long for trends.
-            latch.await(5, TimeUnit.SECONDS);
+            // Wait up to 15 seconds. Give API calls more time to complete as per user logs.
+            latchCompleted = latch.await(15, TimeUnit.SECONDS);
+            // #region agent log
+            try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"C\",\"location\":\"FeedEngineImpl.java:2148\",\"message\":\"latch.await completed\",\"data\":{\"completed\":" + latchCompleted + ",\"waitTimeMs\":" + (System.currentTimeMillis() - awaitStartTime) + ",\"remainingCount\":" + latch.getCount() + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+            } catch (IOException ignored) {}
+            // #endregion
         } catch (InterruptedException e) {
             Log.w(TAG, "Interrupted while waiting for server trends");
+            // #region agent log
+            try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"C\",\"location\":\"FeedEngineImpl.java:2150\",\"message\":\"latch.await interrupted\",\"data\":{},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+            } catch (IOException ignored) {}
+            // #endregion
         }
 
         TrendAnalyzer.ServerTrendContext result = new TrendAnalyzer.ServerTrendContext(trendingTags, trendingStatusIds);
@@ -2156,6 +2470,11 @@ public class FeedEngineImpl implements FeedEngine {
         cachedServerTrends = result;
         cachedServerTrendsTimestamp = System.currentTimeMillis();
         Log.d(TAG, "Cached server trends: " + trendingTags.size() + " tags, " + trendingStatusIds.size() + " statuses");
+        // #region agent log
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"FeedEngineImpl.java:2160\",\"message\":\"fetchServerTrends returning\",\"data\":{\"tagsCount\":" + trendingTags.size() + ",\"statusesCount\":" + trendingStatusIds.size() + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
 
         return result;
     }

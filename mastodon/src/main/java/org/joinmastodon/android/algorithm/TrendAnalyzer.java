@@ -8,6 +8,8 @@ import org.joinmastodon.android.BuildConfig;
 import org.joinmastodon.android.model.Hashtag;
 import org.joinmastodon.android.model.Status;
 
+import java.io.FileWriter;
+import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Collections;
@@ -75,10 +77,23 @@ public class TrendAnalyzer {
             @NonNull List<Status> localPosts,
             @NonNull ServerTrendContext serverContext
     ) {
+        // #region agent log
+        Log.v("TrendAnalyzer", String.format("DEBUG: analyzeHybridTrends entry - inputSize=%d, inputNull=%s, serverTags=%d", 
+            localPosts != null ? localPosts.size() : 0, localPosts == null, 
+            serverContext != null && serverContext.trendingHashtags != null ? serverContext.trendingHashtags.size() : 0));
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"TrendAnalyzer.java:74\",\"message\":\"analyzeHybridTrends entry\",\"data\":{\"inputSize\":" + (localPosts != null ? localPosts.size() : 0) + ",\"inputNull\":" + (localPosts == null) + ",\"serverContextHasTags\":" + (serverContext != null && serverContext.trendingHashtags != null ? serverContext.trendingHashtags.size() : 0) + ",\"serverContextHasStatuses\":" + (serverContext != null && serverContext.trendingStatusIds != null ? serverContext.trendingStatusIds.size() : 0) + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
         Map<String, TagMetrics> metricsMap = new HashMap<>();
         
         // 2. Analyze Local Posts with Time Decay and User Uniqueness
         Instant now = Instant.now();
+        
+        int postsProcessed = 0;
+        int postsSkippedNoTags = 0;
+        int postsSkippedOld = 0;
+        int tagsFound = 0;
         
         for (Status post : localPosts) {
             // CRITICAL: In a Federated timeline, the "boost" time matters more than original creation.
@@ -87,7 +102,15 @@ public class TrendAnalyzer {
             Instant effectiveTime = post.createdAt; // The time it appeared on timeline (reblog time or create time)
             
             // Skip malformed data
-            if (effectiveContent.tags == null || effectiveContent.tags.isEmpty() || effectiveTime == null) continue;
+            if (effectiveContent.tags == null || effectiveContent.tags.isEmpty() || effectiveTime == null) {
+                // #region agent log
+                postsSkippedNoTags++;
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"B\",\"location\":\"TrendAnalyzer.java:90\",\"message\":\"Post skipped: no tags or null time\",\"data\":{\"tagsNull\":" + (effectiveContent.tags == null) + ",\"tagsEmpty\":" + (effectiveContent.tags != null && effectiveContent.tags.isEmpty()) + ",\"timeNull\":" + (effectiveTime == null) + ",\"postId\":\"" + (post.id != null ? post.id : "null") + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
+                continue;
+            }
 
             // Calculate Age in Hours
             long ageSeconds = ChronoUnit.SECONDS.between(effectiveTime, now);
@@ -100,12 +123,23 @@ public class TrendAnalyzer {
 
             // Stop processing if the post is effectively "cold" (e.g., < 1% remaining heat)
             // Optimization to skip ancient posts in the list.
-            if (decayFactor < 0.01) continue;
+            if (decayFactor < 0.01) {
+                // #region agent log
+                postsSkippedOld++;
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"C\",\"location\":\"TrendAnalyzer.java:103\",\"message\":\"Post skipped: too old\",\"data\":{\"decayFactor\":" + decayFactor + ",\"ageHours\":" + ageHours + ",\"postId\":\"" + (post.id != null ? post.id : "null") + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
+                continue;
+            }
+            
+            postsProcessed++;
 
             String accountId = post.account != null ? post.account.id : "";
 
             for (Hashtag tag : effectiveContent.tags) {
                 if (tag.name == null) continue;
+                tagsFound++;
                 String normalizedTag = tag.name.toLowerCase();
 
                 TagMetrics metrics = metricsMap.get(normalizedTag);
@@ -129,15 +163,37 @@ public class TrendAnalyzer {
             }
         }
 
+        // #region agent log
+        Log.v("TrendAnalyzer", String.format("DEBUG: After processing - processed=%d, skippedNoTags=%d, skippedOld=%d, tagsFound=%d, metricsMapSize=%d", 
+            postsProcessed, postsSkippedNoTags, postsSkippedOld, tagsFound, metricsMap.size()));
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"A\",\"location\":\"TrendAnalyzer.java:132\",\"message\":\"After processing posts\",\"data\":{\"postsProcessed\":" + postsProcessed + ",\"postsSkippedNoTags\":" + postsSkippedNoTags + ",\"postsSkippedOld\":" + postsSkippedOld + ",\"tagsFound\":" + tagsFound + ",\"metricsMapSize\":" + metricsMap.size() + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
+        
         // 3. Finalize Scores & Apply Server Boost
         Map<String, Double> finalScores = new HashMap<>(metricsMap.size());
+        int tagsFilteredNoise = 0;
         for (Map.Entry<String, TagMetrics> entry : metricsMap.entrySet()) {
             String tagName = entry.getKey();
             TagMetrics data = entry.getValue();
 
             // Filter noise: Need at least 2 unique people or very high heat
             // Lowered threshold slightly to allow single-person trending if VERY fresh and hot
-            if (data.uniqueAccountIds.size() < 2 && data.heatScore < 1.5) continue;
+            // FIX: Reduced threshold from 1.5 to 0.5 to allow more tags through, especially for single-user trends
+            // Also check if server context has this tag (server authority can override noise filter)
+            boolean isServerTrending = serverContext.trendingHashtags.contains(tagName);
+            if (data.uniqueAccountIds.size() < 2 && data.heatScore < 0.5 && !isServerTrending) {
+                // #region agent log
+                tagsFilteredNoise++;
+                Log.v("TrendAnalyzer", String.format("DEBUG: Tag filtered - tag=%s, uniqueAccounts=%d, heatScore=%.2f, isServerTrending=%s", 
+                    tagName, data.uniqueAccountIds.size(), data.heatScore, isServerTrending));
+                try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"D\",\"location\":\"TrendAnalyzer.java:140\",\"message\":\"Tag filtered: noise threshold\",\"data\":{\"tagName\":\"" + tagName + "\",\"uniqueAccounts\":" + data.uniqueAccountIds.size() + ",\"heatScore\":" + data.heatScore + ",\"isServerTrending\":" + isServerTrending + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                } catch (IOException ignored) {}
+                // #endregion
+                continue;
+            }
 
             double finalScore = data.heatScore;
 
@@ -147,6 +203,25 @@ public class TrendAnalyzer {
             }
 
             finalScores.put(tagName, finalScore);
+        }
+
+        // #region agent log
+        Log.v("TrendAnalyzer", String.format("DEBUG: Before returning - tagsFilteredNoise=%d, finalScoresSize=%d, finalScoresEmpty=%s, serverTags=%d", 
+            tagsFilteredNoise, finalScores.size(), finalScores.isEmpty(),
+            serverContext != null && serverContext.trendingHashtags != null ? serverContext.trendingHashtags.size() : 0));
+        try (FileWriter fw = new FileWriter("/home/mauriciobc/Documentos/Code/moshidon/.cursor/debug.log", true)) {
+            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"run1\",\"hypothesisId\":\"D\",\"location\":\"TrendAnalyzer.java:150\",\"message\":\"Before returning finalScores\",\"data\":{\"tagsFilteredNoise\":" + tagsFilteredNoise + ",\"finalScoresSize\":" + finalScores.size() + ",\"finalScoresEmpty\":" + finalScores.isEmpty() + ",\"serverTags\":" + (serverContext != null && serverContext.trendingHashtags != null ? serverContext.trendingHashtags.size() : 0) + "},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+        } catch (IOException ignored) {}
+        // #endregion
+
+        // FIX: If no local trends found but server has trending tags, include them with minimal score
+        // This ensures trending modifier works even when local posts don't have tags
+        if (finalScores.isEmpty() && serverContext != null && serverContext.trendingHashtags != null && !serverContext.trendingHashtags.isEmpty()) {
+            Log.v("TrendAnalyzer", String.format("DEBUG: No local trends, but server has %d trending tags. Adding them with minimal score.", serverContext.trendingHashtags.size()));
+            for (String serverTag : serverContext.trendingHashtags) {
+                // Add with minimal score (0.3) so they can be boosted by trending modifier
+                finalScores.put(serverTag, 0.3);
+            }
         }
 
         if (BuildConfig.DEBUG && !finalScores.isEmpty()) {
