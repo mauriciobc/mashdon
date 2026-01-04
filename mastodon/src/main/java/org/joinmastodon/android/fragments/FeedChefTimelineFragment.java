@@ -1,6 +1,7 @@
 
 package org.joinmastodon.android.fragments;
 
+import android.content.Context;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
@@ -27,7 +28,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,10 +43,12 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private FeedEngine engine;
     private volatile boolean isEngineShutdown = false;
     private String recipeId;
-    private String maxID;
+    // private String maxID; // Removed shadowed field to use correct super
+    // functionality
     private List<String> activeFocusKeywords = new ArrayList<>();
     private String moreLikeThisSourceStatusId = null;
     private Set<String> hotPostIds = new HashSet<>(); // Posts with score > P90 for 🔥 badge
+    private Map<String, Double> accumulatedScores = new java.util.HashMap<>();
 
     /**
      * Check if a status is hot (score > P90 threshold).
@@ -169,6 +174,11 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                 if (getActivity() == null)
                     return;
 
+                hotPostIds.clear();
+
+                // Deduplicate against existing data to prevent duplicates during pagination
+                finalFeed = deduplicateFeed(finalFeed);
+
                 boolean more = applyMaxID(finalFeed);
                 org.joinmastodon.android.api.session.AccountSessionManager.get(accountID)
                         .filterStatuses(finalFeed, getFilterContext());
@@ -180,25 +190,72 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                 if (getActivity() == null)
                     return;
 
-                // Store hot post IDs for badge display
-                if (result.hotPostIds != null) {
-                    hotPostIds = new HashSet<>(result.hotPostIds);
-                } else {
-                    hotPostIds.clear();
+                String paginationMaxID = getMaxID();
+
+                // 1. Manage Score Accumulation
+                // If this is a refresh (paginationMaxID is null), clear previous scores
+                if (paginationMaxID == null) {
+                    accumulatedScores.clear();
                 }
 
-                List<Status> finalFeed = result.items;
+                // Add new scores (if available)
+                if (result.scoreMap != null) {
+                    accumulatedScores.putAll(result.scoreMap);
+                }
 
-                // Follow exact pattern from other timelines:
-                // 1. applyMaxID first (updates maxID and returns !empty)
-                boolean more = applyMaxID(finalFeed);
+                // 2. Manage Hot Post IDs (Badge)
+                // If refresh, clear old hot posts, then add new ones
+                if (paginationMaxID == null) {
+                    hotPostIds.clear();
+                }
+                if (result.hotPostIds != null) {
+                    hotPostIds.addAll(result.hotPostIds);
+                }
 
-                // 2. Apply filters after applyMaxID
-                org.joinmastodon.android.api.session.AccountSessionManager.get(accountID)
-                        .filterStatuses(finalFeed, getFilterContext());
+                // 3. Merge & Deduplicate
+                List<Status> mergedFeed = new ArrayList<>();
 
-                // 3. Use the return value from applyMaxID for hasMore (same as other timelines)
-                onDataLoaded(finalFeed, more);
+                // If paginating, start with existing data
+                if (paginationMaxID != null) {
+                    mergedFeed.addAll(getData());
+                }
+
+                // Append new items
+                if (result.items != null) {
+                    // Deduplicate only the new items against existing data
+                    List<Status> newItems = deduplicateFeed(result.items);
+                    mergedFeed.addAll(newItems);
+                }
+
+                // 4. Global Sort by Score then ID (Deterministic Fallback)
+                Collections.sort(mergedFeed, (s1, s2) -> {
+                    // Check logic: High score first (descending)
+                    Double score1 = accumulatedScores.getOrDefault(s1.id, 0.0);
+                    Double score2 = accumulatedScores.getOrDefault(s2.id, 0.0);
+
+                    int scoreCompare = Double.compare(score2, score1);
+                    if (scoreCompare != 0) {
+                        return scoreCompare;
+                    }
+                    // Fallback to ID (Newer first for stability within same score)
+                    return s2.id.compareTo(s1.id);
+                });
+
+                // 5. Update next page cursor (Crucial: Use the API's returned cursor, not the
+                // sorted list's tail)
+                FeedChefTimelineFragment.super.maxID = result.nextPageMaxID;
+
+                // 6. Update UI
+                // If we are paginating (loading more), we need to replace the data because we
+                // re-sorted everything.
+                // We clear 'data' so onDataLoaded thinks we are appending to empty (effectively
+                // replacing).
+                if (paginationMaxID != null) {
+                    getData().clear();
+                }
+
+                boolean hasMore = result.hasMore;
+                onDataLoaded(mergedFeed, hasMore);
             }
 
             @Override
@@ -254,6 +311,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             moreLikeThisHeader.setVisibility(View.VISIBLE);
             // Restore wrap_content height
             ViewGroup.LayoutParams lp = moreLikeThisHeader.getLayoutParams();
+
             if (lp != null) {
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 moreLikeThisHeader.setLayoutParams(lp);
@@ -276,7 +334,10 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     }
 
     private void addKeywordChip(String text) {
-        TextView chip = new TextView(getContext());
+        Context ctx = getContext();
+        if (ctx == null)
+            return;
+        TextView chip = new TextView(ctx);
         chip.setText(text);
         chip.setBackgroundResource(R.drawable.bg_filter_chip);
         chip.setPadding(V.dp(12), V.dp(6), V.dp(12), V.dp(6));
@@ -500,5 +561,44 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     @Override
     public String getMoreLikeThisSourceStatusId() {
         return moreLikeThisSourceStatusId;
+    }
+
+    /**
+     * Deduplicates a feed against existing data to prevent duplicate posts
+     * when paginating or using "More Like This" feature.
+     * 
+     * @param incomingFeed The newly fetched feed items
+     * @return A filtered list with duplicates removed
+     */
+    private List<Status> deduplicateFeed(List<Status> incomingFeed) {
+        if (incomingFeed == null || incomingFeed.isEmpty()) {
+            return incomingFeed != null ? incomingFeed : new ArrayList<>();
+        }
+
+        // Build set of existing status IDs (including reblogged statuses)
+        Set<String> existingIds = new HashSet<>();
+        for (Status s : getData()) {
+            existingIds.add(s.id);
+            if (s.reblog != null) {
+                existingIds.add(s.reblog.id);
+            }
+        }
+
+        // Filter out duplicates
+        List<Status> deduplicated = new ArrayList<>();
+        for (Status s : incomingFeed) {
+            String contentId = s.reblog != null ? s.reblog.id : s.id;
+            // Check both the status ID and the content ID (for reblogs)
+            if (!existingIds.contains(s.id) && !existingIds.contains(contentId)) {
+                deduplicated.add(s);
+            }
+        }
+
+        if (deduplicated.size() < incomingFeed.size()) {
+            android.util.Log.d("FeedChefTimeline", "Deduplicated "
+                    + (incomingFeed.size() - deduplicated.size()) + " duplicate posts");
+        }
+
+        return deduplicated;
     }
 }

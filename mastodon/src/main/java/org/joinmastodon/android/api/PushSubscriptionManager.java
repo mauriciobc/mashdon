@@ -52,13 +52,16 @@ import javax.crypto.spec.SecretKeySpec;
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
 
-public class PushSubscriptionManager{
-	private static final String FCM_SENDER_ID="449535203550";
-	private static final String EC_CURVE_NAME="prime256v1";
-	private static final byte[] P256_HEAD=new byte[]{(byte)0x30,(byte)0x59,(byte)0x30,(byte)0x13,(byte)0x06,(byte)0x07,(byte)0x2a,
-			(byte)0x86,(byte)0x48,(byte)0xce,(byte)0x3d,(byte)0x02,(byte)0x01,(byte)0x06,(byte)0x08,(byte)0x2a,(byte)0x86,
-			(byte)0x48,(byte)0xce,(byte)0x3d,(byte)0x03,(byte)0x01,(byte)0x07,(byte)0x03,(byte)0x42,(byte)0x00};
-	private static final int[] BASE85_DECODE_TABLE={
+public class PushSubscriptionManager {
+	private static final String FCM_SENDER_ID = "449535203550";
+	private static final String EC_CURVE_NAME = "prime256v1";
+	private static final byte[] P256_HEAD = new byte[] { (byte) 0x30, (byte) 0x59, (byte) 0x30, (byte) 0x13,
+			(byte) 0x06, (byte) 0x07, (byte) 0x2a,
+			(byte) 0x86, (byte) 0x48, (byte) 0xce, (byte) 0x3d, (byte) 0x02, (byte) 0x01, (byte) 0x06, (byte) 0x08,
+			(byte) 0x2a, (byte) 0x86,
+			(byte) 0x48, (byte) 0xce, (byte) 0x3d, (byte) 0x03, (byte) 0x01, (byte) 0x07, (byte) 0x03, (byte) 0x42,
+			(byte) 0x00 };
+	private static final int[] BASE85_DECODE_TABLE = {
 			0xff, 0x44, 0xff, 0x54, 0x53, 0x52, 0x48, 0xff,
 			0x4b, 0x4c, 0x46, 0x41, 0xff, 0x3f, 0x3e, 0x45,
 			0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07,
@@ -73,15 +76,21 @@ public class PushSubscriptionManager{
 			0x21, 0x22, 0x23, 0x4f, 0xff, 0x50, 0xff, 0xff
 	};
 
-	private static final String TAG="PushSubscriptionManager";
+	private static final String TAG = "PushSubscriptionManager";
 	public static final String EXTRA_APPLICATION_PENDING_INTENT = "app";
 	public static final String GSF_PACKAGE = "com.google.android.gms";
-	/** Internal parameter used to indicate a 'subtype'. Will not be stored in DB for Nacho. */
+	/**
+	 * Internal parameter used to indicate a 'subtype'. Will not be stored in DB for
+	 * Nacho.
+	 */
 	private static final String EXTRA_SUBTYPE = "subtype";
-	/** Extra used to indicate which senders (Google API project IDs) can send messages to the app */
+	/**
+	 * Extra used to indicate which senders (Google API project IDs) can send
+	 * messages to the app
+	 */
 	private static final String EXTRA_SENDER = "sender";
 	private static final String EXTRA_SCOPE = "scope";
-	private static final String KID_VALUE="|ID|1|"; // request ID?
+	private static final String KID_VALUE = "|ID|1|"; // request ID?
 
 	private static String deviceToken;
 	private String accountID;
@@ -89,14 +98,17 @@ public class PushSubscriptionManager{
 	private PublicKey publicKey;
 	private byte[] authKey;
 
-	public PushSubscriptionManager(String accountID){
-		this.accountID=accountID;
+	public PushSubscriptionManager(String accountID) {
+		this.accountID = accountID;
 	}
 
-	public static void tryRegisterFCM(){
-		deviceToken=getPrefs().getString("deviceToken", null);
-		int tokenVersion=getPrefs().getInt("version", 0);
-		if(!TextUtils.isEmpty(deviceToken) && tokenVersion==BuildConfig.VERSION_CODE){
+	public static void tryRegisterFCM() {
+		deviceToken = getPrefs().getString("deviceToken", null);
+		int tokenVersion = getPrefs().getInt("version", 0);
+		Log.i(TAG, "tryRegisterFCM: deviceToken=" + deviceToken + ", tokenVersion=" + tokenVersion + ", currentVersion="
+				+ BuildConfig.VERSION_CODE);
+		if (!TextUtils.isEmpty(deviceToken) && tokenVersion == BuildConfig.VERSION_CODE) {
+			Log.i(TAG, "tryRegisterFCM: token is fresh, registering all accounts...");
 			registerAllAccountsForPush(false);
 			return;
 		}
@@ -112,63 +124,67 @@ public class PushSubscriptionManager{
 		MastodonApp.context.sendBroadcast(intent);
 	}
 
-	private static SharedPreferences getPrefs(){
+	private static SharedPreferences getPrefs() {
 		return MastodonApp.context.getSharedPreferences("push", Context.MODE_PRIVATE);
 	}
 
-	public static boolean arePushNotificationsAvailable(){
+	public static boolean arePushNotificationsAvailable() {
 		return !TextUtils.isEmpty(deviceToken);
 	}
 
-
-	public void registerAccountForPush(PushSubscription subscription){
+	public void registerAccountForPush(PushSubscription subscription) {
 		// this function is used for registering push notifications using FCM
 		// to avoid NonFreeNet in F-Droid, this registration is disabled in it
 		// see https://github.com/LucasGGamerM/moshidon/issues/206 for more context
-		if(BuildConfig.BUILD_TYPE.equals("fdroidRelease") || TextUtils.isEmpty(deviceToken)){
+		if (BuildConfig.BUILD_TYPE.equals("fdroidRelease") || TextUtils.isEmpty(deviceToken)) {
 			Log.d(TAG, "Skipping registering for FCM push notifications");
 			return;
 		}
 
-		String endpoint = "https://app.joinmastodon.org/relay-to/fcm/"+deviceToken+"/";
+		String endpoint = "https://app.joinmastodon.org/relay-to/fcm/" + deviceToken + "/";
 		registerAccountForPush(subscription, endpoint);
 	}
 
-	public void registerAccountForPush(PushSubscription subscription, String endpoint){
-		MastodonAPIController.runInBackground(()->{
-			Log.d(TAG, "registerAccountForPush: started for "+accountID);
+	public void registerAccountForPush(PushSubscription subscription, String endpoint) {
+		MastodonAPIController.runInBackground(() -> {
+			Log.d(TAG, "registerAccountForPush: started for " + accountID);
 			String encodedPublicKey, encodedAuthKey, pushAccountID;
-			try{
-				KeyPairGenerator generator=KeyPairGenerator.getInstance("EC");
-				ECGenParameterSpec spec=new ECGenParameterSpec(EC_CURVE_NAME);
+			try {
+				KeyPairGenerator generator = KeyPairGenerator.getInstance("EC");
+				ECGenParameterSpec spec = new ECGenParameterSpec(EC_CURVE_NAME);
 				generator.initialize(spec);
-				KeyPair keyPair=generator.generateKeyPair();
-				publicKey=keyPair.getPublic();
-				privateKey=keyPair.getPrivate();
-				encodedPublicKey=Base64.encodeToString(serializeRawPublicKey(publicKey), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-				authKey=new byte[16];
-				SecureRandom secureRandom=new SecureRandom();
+				KeyPair keyPair = generator.generateKeyPair();
+				publicKey = keyPair.getPublic();
+				privateKey = keyPair.getPrivate();
+				encodedPublicKey = Base64.encodeToString(serializeRawPublicKey(publicKey),
+						Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+				authKey = new byte[16];
+				SecureRandom secureRandom = new SecureRandom();
 				secureRandom.nextBytes(authKey);
-				byte[] randomAccountID=new byte[16];
+				byte[] randomAccountID = new byte[16];
 				secureRandom.nextBytes(randomAccountID);
-				AccountSession session=AccountSessionManager.getInstance().tryGetAccount(accountID);
-				if(session==null)
+				AccountSession session = AccountSessionManager.getInstance().tryGetAccount(accountID);
+				if (session == null)
 					return;
-				session.pushPrivateKey=Base64.encodeToString(privateKey.getEncoded(), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-				session.pushPublicKey=Base64.encodeToString(publicKey.getEncoded(), Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-				session.pushAuthKey=encodedAuthKey=Base64.encodeToString(authKey, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
-				session.pushAccountID=pushAccountID=Base64.encodeToString(randomAccountID, Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+				session.pushPrivateKey = Base64.encodeToString(privateKey.getEncoded(),
+						Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+				session.pushPublicKey = Base64.encodeToString(publicKey.getEncoded(),
+						Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+				session.pushAuthKey = encodedAuthKey = Base64.encodeToString(authKey,
+						Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+				session.pushAccountID = pushAccountID = Base64.encodeToString(randomAccountID,
+						Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
 				AccountSessionManager.getInstance().writeAccountsFile();
-			}catch(NoSuchAlgorithmException|InvalidAlgorithmParameterException e){
+			} catch (NoSuchAlgorithmException | InvalidAlgorithmParameterException e) {
 				Log.e(TAG, "registerAccountForPush: error generating encryption key", e);
 				return;
 			}
 
-			//work-around for adding the randomAccountId
+			// work-around for adding the randomAccountId
 			String newEndpoint = endpoint;
 			Boolean standard = true;
-			if (endpoint.startsWith("https://app.joinmastodon.org/relay-to/fcm/")){
-				newEndpoint+=pushAccountID;
+			if (endpoint.startsWith("https://app.joinmastodon.org/relay-to/fcm/")) {
+				newEndpoint += pushAccountID;
 				standard = false;
 			}
 
@@ -176,62 +192,64 @@ public class PushSubscriptionManager{
 		});
 	}
 
-	public void registerAccountForPush(PushSubscription subscription, Boolean standard, String endpoint, String p256dh, String auth){
-		MastodonAPIController.runInBackground(()->{
-			Log.d(TAG, "registerAccountForPush: started for "+accountID);
+	public void registerAccountForPush(PushSubscription subscription, Boolean standard, String endpoint, String p256dh,
+			String auth) {
+		MastodonAPIController.runInBackground(() -> {
+			Log.d(TAG, "registerAccountForPush: started for " + accountID);
 			new RegisterForPushNotifications(endpoint,
 					standard,
 					p256dh,
 					auth,
-					subscription==null ? PushSubscription.Alerts.ofAll() : subscription.alerts,
-					subscription==null ? PushSubscription.Policy.ALL : subscription.policy)
-					.setCallback(new Callback<>(){
+					subscription == null ? PushSubscription.Alerts.ofAll() : subscription.alerts,
+					subscription == null ? PushSubscription.Policy.ALL : subscription.policy)
+					.setCallback(new Callback<>() {
 						@Override
-						public void onSuccess(PushSubscription result){
-							MastodonAPIController.runInBackground(()->{
-								AccountSession session=AccountSessionManager.getInstance().tryGetAccount(accountID);
-								if(session==null)
+						public void onSuccess(PushSubscription result) {
+							MastodonAPIController.runInBackground(() -> {
+								AccountSession session = AccountSessionManager.getInstance().tryGetAccount(accountID);
+								if (session == null)
 									return;
-								session.pushSubscription=result;
+								session.pushSubscription = result;
 								AccountSessionManager.getInstance().writeAccountsFile();
-								Log.d(TAG, "Successfully registered "+accountID+" for push notifications");
+								Log.d(TAG, "Successfully registered " + accountID + " for push notifications");
 							});
 						}
 
 						@Override
-						public void onError(ErrorResponse error){
-
+						public void onError(ErrorResponse error) {
+							Log.e(TAG, "Failed to register " + accountID + " for push notifications: " + error);
 						}
 					})
 					.exec(accountID);
 		});
 	}
 
-	public void updatePushSettings(PushSubscription subscription){
+	public void updatePushSettings(PushSubscription subscription) {
 		new UpdatePushSettings(subscription.alerts, subscription.policy)
-				.setCallback(new Callback<>(){
+				.setCallback(new Callback<>() {
 					@Override
-					public void onSuccess(PushSubscription result){
-						AccountSession session=AccountSessionManager.getInstance().tryGetAccount(accountID);
-						if(session==null)
+					public void onSuccess(PushSubscription result) {
+						AccountSession session = AccountSessionManager.getInstance().tryGetAccount(accountID);
+						if (session == null)
 							return;
-						if(result.policy!=subscription.policy)
-							result.policy=subscription.policy;
-						session.pushSubscription=result;
-						session.needUpdatePushSettings=false;
+						if (result.policy != subscription.policy)
+							result.policy = subscription.policy;
+						session.pushSubscription = result;
+						session.needUpdatePushSettings = false;
 						AccountSessionManager.getInstance().writeAccountsFile();
 					}
 
 					@Override
-					public void onError(ErrorResponse error){
-						if(((MastodonErrorResponse)error).httpStatus==404){ // Not registered for push, register now
+					public void onError(ErrorResponse error) {
+						if (((MastodonErrorResponse) error).httpStatus == 404) { // Not registered for push, register
+																					// now
 							registerAccountForPush(subscription);
-						}else{
-							AccountSession session=AccountSessionManager.getInstance().tryGetAccount(accountID);
-							if(session==null)
+						} else {
+							AccountSession session = AccountSessionManager.getInstance().tryGetAccount(accountID);
+							if (session == null)
 								return;
-							session.needUpdatePushSettings=true;
-							session.pushSubscription=subscription;
+							session.needUpdatePushSettings = true;
+							session.pushSubscription = subscription;
 							AccountSessionManager.getInstance().writeAccountsFile();
 						}
 					}
@@ -239,141 +257,146 @@ public class PushSubscriptionManager{
 				.exec(accountID);
 	}
 
-	private PublicKey deserializeRawPublicKey(byte[] rawBytes){
-		if(rawBytes.length!=65 && rawBytes.length!=64)
+	private PublicKey deserializeRawPublicKey(byte[] rawBytes) {
+		if (rawBytes.length != 65 && rawBytes.length != 64)
 			return null;
-		try{
-			KeyFactory kf=KeyFactory.getInstance("EC");
-			ByteArrayOutputStream os=new ByteArrayOutputStream();
+		try {
+			KeyFactory kf = KeyFactory.getInstance("EC");
+			ByteArrayOutputStream os = new ByteArrayOutputStream();
 			os.write(P256_HEAD);
-			if(rawBytes.length==64)
+			if (rawBytes.length == 64)
 				os.write(4);
 			os.write(rawBytes);
 			return kf.generatePublic(new X509EncodedKeySpec(os.toByteArray()));
-		}catch(NoSuchAlgorithmException|InvalidKeySpecException|IOException x){
+		} catch (NoSuchAlgorithmException | InvalidKeySpecException | IOException x) {
 			Log.e(TAG, "deserializeRawPublicKey", x);
 		}
 		return null;
 	}
 
-	private byte[] serializeRawPublicKey(PublicKey key){
-		ECPoint point=((ECPublicKey)key).getW();
-		byte[] x=point.getAffineX().toByteArray();
-		byte[] y=point.getAffineY().toByteArray();
-		if(x.length>32)
-			x=Arrays.copyOfRange(x, x.length-32, x.length);
-		if(y.length>32)
-			y=Arrays.copyOfRange(y, y.length-32, y.length);
-		byte[] result=new byte[65];
-		result[0]=4;
-		System.arraycopy(x, 0, result, 1+(32-x.length), x.length);
-		System.arraycopy(y, 0, result, result.length-y.length, y.length);
+	private byte[] serializeRawPublicKey(PublicKey key) {
+		ECPoint point = ((ECPublicKey) key).getW();
+		byte[] x = point.getAffineX().toByteArray();
+		byte[] y = point.getAffineY().toByteArray();
+		if (x.length > 32)
+			x = Arrays.copyOfRange(x, x.length - 32, x.length);
+		if (y.length > 32)
+			y = Arrays.copyOfRange(y, y.length - 32, y.length);
+		byte[] result = new byte[65];
+		result[0] = 4;
+		System.arraycopy(x, 0, result, 1 + (32 - x.length), x.length);
+		System.arraycopy(y, 0, result, result.length - y.length, y.length);
 		return result;
 	}
 
-	private static byte[] decode85(String in){
-		ByteArrayOutputStream data=new ByteArrayOutputStream();
-		int block=0;
-		int n=0;
-		for(char c:in.toCharArray()){
-			if(c>=32 && c<128 && BASE85_DECODE_TABLE[c-32]!=0xff){
-				int value=BASE85_DECODE_TABLE[c-32];
-				block=block*85+value;
+	private static byte[] decode85(String in) {
+		ByteArrayOutputStream data = new ByteArrayOutputStream();
+		int block = 0;
+		int n = 0;
+		for (char c : in.toCharArray()) {
+			if (c >= 32 && c < 128 && BASE85_DECODE_TABLE[c - 32] != 0xff) {
+				int value = BASE85_DECODE_TABLE[c - 32];
+				block = block * 85 + value;
 				n++;
-				if(n==5){
+				if (n == 5) {
 					data.write(block >> 24);
 					data.write(block >> 16);
 					data.write(block >> 8);
 					data.write(block);
-					block=0;
-					n=0;
+					block = 0;
+					n = 0;
 				}
 			}
 		}
-		if(n>=4)
+		if (n >= 4)
 			data.write(block >> 16);
-		if(n>=3)
+		if (n >= 3)
 			data.write(block >> 8);
-		if(n>=2)
+		if (n >= 2)
 			data.write(block);
 		return data.toByteArray();
 	}
 
-	public PushNotification decryptNotification(String k, String p, String s){
-		byte[] serverKeyBytes=decode85(k);
-		byte[] payload=decode85(p);
-		byte[] salt=decode85(s);
-		PublicKey serverKey=deserializeRawPublicKey(serverKeyBytes);
-		if(privateKey==null){
-			try{
-				KeyFactory kf=KeyFactory.getInstance("EC");
-				privateKey=kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.decode(AccountSessionManager.getInstance().getAccount(accountID).pushPrivateKey, Base64.URL_SAFE)));
-				publicKey=kf.generatePublic(new X509EncodedKeySpec(Base64.decode(AccountSessionManager.getInstance().getAccount(accountID).pushPublicKey, Base64.URL_SAFE)));
-				authKey=Base64.decode(AccountSessionManager.getInstance().getAccount(accountID).pushAuthKey, Base64.URL_SAFE);
-			}catch(NoSuchAlgorithmException|InvalidKeySpecException x){
+	public PushNotification decryptNotification(String k, String p, String s) {
+		byte[] serverKeyBytes = decode85(k);
+		byte[] payload = decode85(p);
+		byte[] salt = decode85(s);
+		PublicKey serverKey = deserializeRawPublicKey(serverKeyBytes);
+		if (privateKey == null) {
+			try {
+				KeyFactory kf = KeyFactory.getInstance("EC");
+				privateKey = kf.generatePrivate(new PKCS8EncodedKeySpec(Base64.decode(
+						AccountSessionManager.getInstance().getAccount(accountID).pushPrivateKey, Base64.URL_SAFE)));
+				publicKey = kf.generatePublic(new X509EncodedKeySpec(Base64.decode(
+						AccountSessionManager.getInstance().getAccount(accountID).pushPublicKey, Base64.URL_SAFE)));
+				authKey = Base64.decode(AccountSessionManager.getInstance().getAccount(accountID).pushAuthKey,
+						Base64.URL_SAFE);
+			} catch (NoSuchAlgorithmException | InvalidKeySpecException x) {
 				Log.e(TAG, "decryptNotification: error loading private key", x);
 				return null;
 			}
 		}
 		byte[] sharedSecret;
-		try{
-			KeyAgreement keyAgreement=KeyAgreement.getInstance("ECDH");
+		try {
+			KeyAgreement keyAgreement = KeyAgreement.getInstance("ECDH");
 			keyAgreement.init(privateKey);
 			keyAgreement.doPhase(serverKey, true);
-			sharedSecret=keyAgreement.generateSecret();
-		}catch(NoSuchAlgorithmException|InvalidKeyException x){
+			sharedSecret = keyAgreement.generateSecret();
+		} catch (NoSuchAlgorithmException | InvalidKeyException x) {
 			Log.e(TAG, "decryptNotification: error doing key exchange", x);
 			return null;
 		}
-		byte[] secondSaltInfo="Content-Encoding: auth\0".getBytes(StandardCharsets.UTF_8);
+		byte[] secondSaltInfo = "Content-Encoding: auth\0".getBytes(StandardCharsets.UTF_8);
 		byte[] key, nonce;
-		try{
-			byte[] secondSalt=deriveKey(authKey, sharedSecret, secondSaltInfo, 32);
-			byte[] keyInfo=info("aesgcm", publicKey, serverKey);
-			key=deriveKey(salt, secondSalt, keyInfo, 16);
-			byte[] nonceInfo=info("nonce", publicKey, serverKey);
-			nonce=deriveKey(salt, secondSalt, nonceInfo, 12);
-		}catch(NoSuchAlgorithmException|InvalidKeyException x){
+		try {
+			byte[] secondSalt = deriveKey(authKey, sharedSecret, secondSaltInfo, 32);
+			byte[] keyInfo = info("aesgcm", publicKey, serverKey);
+			key = deriveKey(salt, secondSalt, keyInfo, 16);
+			byte[] nonceInfo = info("nonce", publicKey, serverKey);
+			nonce = deriveKey(salt, secondSalt, nonceInfo, 12);
+		} catch (NoSuchAlgorithmException | InvalidKeyException x) {
 			Log.e(TAG, "decryptNotification: error deriving key", x);
 			return null;
 		}
 		String decryptedStr;
-		try{
-			Cipher cipher=Cipher.getInstance("AES/GCM/NoPadding");
-			SecretKeySpec aesKey=new SecretKeySpec(key, "AES");
-			GCMParameterSpec iv=new GCMParameterSpec(128, nonce);
+		try {
+			Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+			SecretKeySpec aesKey = new SecretKeySpec(key, "AES");
+			GCMParameterSpec iv = new GCMParameterSpec(128, nonce);
 			cipher.init(Cipher.DECRYPT_MODE, aesKey, iv);
-			byte[] decrypted=cipher.doFinal(payload);
-			decryptedStr=new String(decrypted, 2, decrypted.length-2, StandardCharsets.UTF_8);
-			if(BuildConfig.DEBUG)
-				Log.i(TAG, "decryptNotification: notification json "+decryptedStr);
-		}catch(NoSuchAlgorithmException|NoSuchPaddingException|InvalidAlgorithmParameterException|InvalidKeyException|BadPaddingException|IllegalBlockSizeException x){
+			byte[] decrypted = cipher.doFinal(payload);
+			decryptedStr = new String(decrypted, 2, decrypted.length - 2, StandardCharsets.UTF_8);
+			if (BuildConfig.DEBUG)
+				Log.i(TAG, "decryptNotification: notification json " + decryptedStr);
+		} catch (NoSuchAlgorithmException | NoSuchPaddingException | InvalidAlgorithmParameterException
+				| InvalidKeyException | BadPaddingException | IllegalBlockSizeException x) {
 			Log.e(TAG, "decryptNotification: error decrypting payload", x);
 			return null;
 		}
-		PushNotification notification=MastodonAPIController.gson.fromJson(decryptedStr, PushNotification.class);
-		try{
+		PushNotification notification = MastodonAPIController.gson.fromJson(decryptedStr, PushNotification.class);
+		try {
 			notification.postprocess();
-		}catch(IOException x){
+		} catch (IOException x) {
 			Log.e(TAG, "decryptNotification: error verifying notification object", x);
 			return null;
 		}
 		return notification;
 	}
 
-	private byte[] deriveKey(byte[] firstSalt, byte[] secondSalt, byte[] info, int length) throws NoSuchAlgorithmException, InvalidKeyException{
-		Mac hmacContext=Mac.getInstance("HmacSHA256");
+	private byte[] deriveKey(byte[] firstSalt, byte[] secondSalt, byte[] info, int length)
+			throws NoSuchAlgorithmException, InvalidKeyException {
+		Mac hmacContext = Mac.getInstance("HmacSHA256");
 		hmacContext.init(new SecretKeySpec(firstSalt, "HmacSHA256"));
-		byte[] hmac=hmacContext.doFinal(secondSalt);
+		byte[] hmac = hmacContext.doFinal(secondSalt);
 		hmacContext.init(new SecretKeySpec(hmac, "HmacSHA256"));
 		hmacContext.update(info);
-		byte[] result=hmacContext.doFinal(new byte[]{1});
-		return result.length<=length ? result : Arrays.copyOfRange(result, 0, length);
+		byte[] result = hmacContext.doFinal(new byte[] { 1 });
+		return result.length <= length ? result : Arrays.copyOfRange(result, 0, length);
 	}
 
-	private byte[] info(String type, PublicKey clientPublicKey, PublicKey serverPublicKey){
-		ByteArrayOutputStream info=new ByteArrayOutputStream();
-		try{
+	private byte[] info(String type, PublicKey clientPublicKey, PublicKey serverPublicKey) {
+		ByteArrayOutputStream info = new ByteArrayOutputStream();
+		try {
 			info.write("Content-Encoding: ".getBytes(StandardCharsets.UTF_8));
 			info.write(type.getBytes(StandardCharsets.UTF_8));
 			info.write(0);
@@ -385,37 +408,46 @@ public class PushSubscriptionManager{
 			info.write(0);
 			info.write(65);
 			info.write(serializeRawPublicKey(serverPublicKey));
-		}catch(IOException ignore){}
+		} catch (IOException ignore) {
+		}
 		return info.toByteArray();
 	}
 
-	private static void registerAllAccountsForPush(boolean forceReRegister){
-		if(!arePushNotificationsAvailable())
+	private static void registerAllAccountsForPush(boolean forceReRegister) {
+		Log.i(TAG, "registerAllAccountsForPush: forceReRegister=" + forceReRegister + ", accounts="
+				+ AccountSessionManager.getInstance().getLoggedInAccounts().size());
+		if (!arePushNotificationsAvailable()) {
+			Log.w(TAG, "registerAllAccountsForPush: push notifications NOT available (no token)");
 			return;
-		for(AccountSession session:AccountSessionManager.getInstance().getLoggedInAccounts()){
-			if(session.pushSubscription==null || forceReRegister)
+		}
+		for (AccountSession session : AccountSessionManager.getInstance().getLoggedInAccounts()) {
+			if (session.pushSubscription == null || forceReRegister || BuildConfig.DEBUG)
 				session.getPushSubscriptionManager().registerAccountForPush(session.pushSubscription);
 			else
 				session.getPushSubscriptionManager().updatePushSettings(session.pushSubscription);
 		}
 	}
 
-	public static class RegistrationReceiver extends BroadcastReceiver{
+	public static class RegistrationReceiver extends BroadcastReceiver {
 		@Override
-		public void onReceive(Context context, Intent intent){
-			if("com.google.android.c2dm.intent.REGISTRATION".equals(intent.getAction())){
-				if(intent.hasExtra("registration_id")){
-					deviceToken=intent.getStringExtra("registration_id");
-					if(deviceToken.startsWith(KID_VALUE))
-						deviceToken=deviceToken.substring(KID_VALUE.length()+1);
-					getPrefs().edit().putString("deviceToken", deviceToken).putInt("version", BuildConfig.VERSION_CODE).apply();
-					Log.i(TAG, "Successfully registered for FCM");
+		public void onReceive(Context context, Intent intent) {
+			if ("com.google.android.c2dm.intent.REGISTRATION".equals(intent.getAction())) {
+				Log.i(TAG, "RegistrationReceiver received: " + intent);
+				if (intent.hasExtra("registration_id")) {
+					deviceToken = intent.getStringExtra("registration_id");
+					if (deviceToken.startsWith(KID_VALUE))
+						deviceToken = deviceToken.substring(KID_VALUE.length() + 1);
+					getPrefs().edit().putString("deviceToken", deviceToken).putInt("version", BuildConfig.VERSION_CODE)
+							.apply();
+					Log.i(TAG, "Successfully registered for FCM. Token: " + deviceToken);
 					registerAllAccountsForPush(true);
-				}else{
-					Log.e(TAG, "FCM registration intent did not contain registration_id: "+intent);
-					Bundle extras=intent.getExtras();
-					for(String key:extras.keySet()){
-						Log.i(TAG, key+" -> "+extras.get(key));
+				} else {
+					Log.e(TAG, "FCM registration intent did not contain registration_id: " + intent);
+					Bundle extras = intent.getExtras();
+					if (extras != null) {
+						for (String key : extras.keySet()) {
+							Log.i(TAG, key + " -> " + extras.get(key));
+						}
 					}
 				}
 			}

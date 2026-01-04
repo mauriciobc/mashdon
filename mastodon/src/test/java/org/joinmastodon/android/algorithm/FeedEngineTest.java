@@ -133,6 +133,50 @@ public class FeedEngineTest {
         assertFalse("Post #4 containing 'dog' should be blocked", hasDog);
     }
 
+    /**
+     * TEST: Does clustering preserve posts outside the top 50?
+     * TARGET: Create > 50 posts, enable clustering, ensure all are returned.
+     */
+    @Test
+    public void testClusteringPreservesDroppedPosts() throws InterruptedException {
+        // Setup Recipe
+        FeedRecipe recipe = new FeedRecipe();
+        recipe.id = "cluster_test";
+        recipe.pantry = new FeedRecipe.PantryConfig();
+
+        recipe.kitchen = new FeedRecipe.KitchenConfig();
+        recipe.kitchen.modifiers = new ArrayList<>();
+        FeedRecipe.KitchenConfig.Modifier mod = new FeedRecipe.KitchenConfig.Modifier();
+        mod.type = "similarity_cluster";
+        mod.clusterStrategy = "best_score";
+        recipe.kitchen.modifiers.add(mod);
+
+        // Create 60 posts (limit is 50)
+        List<Status> manyPosts = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            // vary scores slightly
+            manyPosts.add(createStatus(String.valueOf(i), "Post content " + i, 10 + i, 5));
+        }
+        mockNetworkData = manyPosts;
+        engine = new TestableFeedEngine("test_account", mockNetworkData);
+
+        // Execute
+        List<Status> result = runEngineBlocking(recipe);
+
+        // Assertions
+        assertEquals("Should have all 60 posts", 60, result.size());
+
+        // Use a set to verify all IDs are present
+        java.util.Set<String> resultIds = new java.util.HashSet<>();
+        for (Status s : result) {
+            resultIds.add(s.id);
+        }
+
+        for (int i = 0; i < 60; i++) {
+            assertTrue("Result should contain post " + i, resultIds.contains(String.valueOf(i)));
+        }
+    }
+
     // ============================================================================================
     // HELPER METHODS & HARNESS
     // ============================================================================================
@@ -249,7 +293,8 @@ public class FeedEngineTest {
 
         // SEAM 1: Bypass Network Fetching
         @Override
-        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, String maxId, int count,
+        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
+                String maxId, int count,
                 FeedDecisionLogger logger, AtomicBoolean taskCancelled) {
             // Return a COPY of the mock data so the engine can mutate the list freely
             return new ArrayList<>(mockPantryData);

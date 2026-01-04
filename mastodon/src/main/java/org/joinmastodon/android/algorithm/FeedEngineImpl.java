@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -92,10 +93,17 @@ public class FeedEngineImpl implements FeedEngine {
     /**
      * Cache for IDF index to avoid recalculation when corpus hasn't changed.
      * Key: hash of corpus IDs, Value: cached IDF map
+     * 
+     * Uses ConcurrentHashMap for thread-safe concurrent reads and writes.
+     * LRU eviction is handled manually in updateIdfCache() since ConcurrentHashMap
+     * doesn't support removeEldestEntry().
      */
-    private final Map<String, Map<String, Double>> idfIndexCache = new HashMap<>();
-    private final Map<String, Set<String>> corpusIdCache = new HashMap<>();
     private static final int MAX_IDF_CACHE_SIZE = 10; // Limit cache size
+
+    private record IdfCacheEntry(Map<String, Double> idfMap, Set<String> postIds) {
+    }
+
+    private final ConcurrentHashMap<String, IdfCacheEntry> idfCache = new ConcurrentHashMap<>();
 
     /**
      * Cache for "More Like This" search results to prevent rate limiting.
@@ -1636,7 +1644,54 @@ public class FeedEngineImpl implements FeedEngine {
             return Double.compare(score2, score1);
         };
 
-        return selector.selectDiversePosts(clusters, maxPerCluster, strategy, engagementComparator);
+        List<Status> clusteredResult = selector.selectDiversePosts(clusters, maxPerCluster, strategy,
+                engagementComparator);
+
+        // Fix for dropped posts: Ensure all original posts are retained.
+        // Even if we didn't limit to top 50, clustering only returns a subset of posts.
+        // We must append any posts that weren't selected into clusteredResult.
+
+        // Use a mutable list for the final result
+        List<Status> finalResult = new ArrayList<>(clusteredResult);
+
+        // Build a set of IDs currently in the result for fast lookup
+        Set<String> includedIds = new HashSet<>();
+        for (Status s : finalResult) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                includedIds.add(content.id);
+            }
+        }
+
+        // Collect non-included posts and sort by score (descending) before appending
+        // This ensures higher-scoring leftovers appear first after the clustered
+        // results
+        List<Status> nonIncludedPosts = new ArrayList<>();
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null && !includedIds.contains(content.id)) {
+                nonIncludedPosts.add(s);
+            }
+        }
+
+        // Sort non-included posts by score (descending) using the same scoreMap
+        nonIncludedPosts.sort((s1, s2) -> {
+            Status c1 = s1.reblog != null ? s1.reblog : s1;
+            Status c2 = s2.reblog != null ? s2.reblog : s2;
+            Double score1 = scoreMap.getOrDefault(c1.id, 0.0);
+            Double score2 = scoreMap.getOrDefault(c2.id, 0.0);
+            return Double.compare(score2, score1); // Descending order
+        });
+
+        finalResult.addAll(nonIncludedPosts);
+
+        if (posts.size() > MAX_POSTS_FOR_CLUSTERING) {
+            Log.i(TAG, String.format(
+                    "Clustering: Limited subset of %d posts for performance, but retained all %d original posts",
+                    MAX_POSTS_FOR_CLUSTERING, finalResult.size()));
+        }
+
+        return finalResult;
     }
 
     private List<Status> applyDiversity(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod,
@@ -1734,26 +1789,17 @@ public class FeedEngineImpl implements FeedEngine {
 
         String corpusHash = getCorpusHash(posts);
         Set<String> currentIds = extractPostIds(posts);
-        Map<String, Double> cachedIdf = idfIndexCache.get(corpusHash);
+        IdfCacheEntry cachedEntry = idfCache.get(corpusHash);
 
         // Check if cache is valid (same corpus)
-        if (cachedIdf != null && corpusIdCache.containsKey(corpusHash)) {
-            Set<String> cachedIds = corpusIdCache.get(corpusHash);
-            if (cachedIds.equals(currentIds)) {
-                // Cache hit: use cached IDF map
-                tfidfCalculator.setIdfMap(cachedIdf);
-                logWithTrace("Using cached IDF index for corpus hash: " + corpusHash);
-            } else {
-                // Cache miss: corpus changed, rebuild and cache
-                tfidfCalculator.buildIDFIndex(posts);
-                Map<String, Double> newIdf = tfidfCalculator.getIdfMap();
-                updateIdfCache(corpusHash, newIdf, currentIds);
-            }
+        if (cachedEntry != null && cachedEntry.postIds.equals(currentIds)) {
+            // Cache hit: use cached IDF map
+            tfidfCalculator.setIdfMap(cachedEntry.idfMap);
+            logWithTrace("Using cached IDF index for corpus hash: " + corpusHash);
         } else {
-            // Cache miss: first time seeing this corpus, build and cache
+            // Cache miss: rebuild and cache
             tfidfCalculator.buildIDFIndex(posts);
-            Map<String, Double> newIdf = tfidfCalculator.getIdfMap();
-            updateIdfCache(corpusHash, newIdf, currentIds);
+            updateIdfCache(corpusHash, tfidfCalculator.getIdfMap(), currentIds);
         }
 
         // 2. Recreate reference vector from saved keywords (with weights if available)
@@ -2208,20 +2254,23 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     /**
-     * Updates the IDF cache with LRU eviction when cache size exceeds limit.
+     * Updates the IDF cache with eviction when cache size exceeds limit.
+     * Uses simple eviction strategy: remove an arbitrary entry when at capacity.
+     * ConcurrentHashMap doesn't support LRU access-order, so we use FIFO-like
+     * eviction
+     * by removing the first key returned by the iterator.
      */
     private void updateIdfCache(String corpusHash, Map<String, Double> idfMap, Set<String> postIds) {
-        synchronized (idfIndexCache) {
-            // Simple LRU: if cache is full, remove oldest (first) entry
-            if (idfIndexCache.size() >= MAX_IDF_CACHE_SIZE && !idfIndexCache.containsKey(corpusHash)) {
-                String firstKey = idfIndexCache.keySet().iterator().next();
-                idfIndexCache.remove(firstKey);
-                corpusIdCache.remove(firstKey);
-            }
-
-            idfIndexCache.put(corpusHash, new HashMap<>(idfMap)); // Defensive copy
-            corpusIdCache.put(corpusHash, new HashSet<>(postIds)); // Defensive copy
+        // Evict oldest entry if at capacity (simple eviction, not strictly LRU)
+        if (idfCache.size() >= MAX_IDF_CACHE_SIZE) {
+            // Remove first available key (approximate FIFO)
+            String keyToRemove = idfCache.keySet().iterator().next();
+            idfCache.remove(keyToRemove);
         }
+        // Store entry atomically with defensive copies to ensure thread safety
+        idfCache.put(corpusHash, new IdfCacheEntry(
+                new HashMap<>(idfMap),
+                new HashSet<>(postIds)));
     }
 
     private static class StatusWithScore {

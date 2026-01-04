@@ -373,9 +373,10 @@ public class HeaderStatusDisplayItem extends StatusDisplayItem {
 			botIcon.setVisibility(item.user.bot ? View.VISIBLE : View.GONE);
 			botIcon.setColorFilter(username.getCurrentTextColor());
 
-			// Show hot badge if status is hot (score > P90) - only for FeedChefTimelineFragment
+			// Show hot badge if status is hot (score > P90) - only for
+			// FeedChefTimelineFragment
 			if (item.parentFragment instanceof FeedChefTimelineFragment feedChefFragment) {
-				boolean isHot = feedChefFragment.isStatusHot(item.status);
+				boolean isHot = item.status != null && feedChefFragment.isStatusHot(item.status);
 				hotBadge.setVisibility(isHot ? View.VISIBLE : View.GONE);
 			} else {
 				hotBadge.setVisibility(View.GONE);
