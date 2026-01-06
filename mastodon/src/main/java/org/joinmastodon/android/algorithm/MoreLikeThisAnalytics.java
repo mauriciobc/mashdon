@@ -5,6 +5,7 @@ import android.util.Log;
 import org.joinmastodon.android.BuildConfig;
 
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -22,6 +23,11 @@ import java.util.Set;
  * 
  * <p>All data is logged locally via Logcat for debug builds.
  * Future: Could be extended to send anonymized metrics to analytics service.
+ * 
+ * <p><b>Thread Safety:</b> All public methods are synchronized to ensure thread-safe
+ * access to mutable fields (sourceStatusId, sessionStartTime, and HashSet collections).
+ * This prevents race conditions and ConcurrentModificationExceptions when accessed
+ * from multiple threads (UI thread and background executor threads).
  */
 public class MoreLikeThisAnalytics {
     private static final String TAG = "MLT_Analytics";
@@ -47,7 +53,7 @@ public class MoreLikeThisAnalytics {
      * 
      * @param sourceStatusId The ID of the post that triggered the MLT search
      */
-    public void startSession(String sourceStatusId) {
+    public synchronized void startSession(String sourceStatusId) {
         // End previous session if any
         logSessionEnd();
         
@@ -68,7 +74,7 @@ public class MoreLikeThisAnalytics {
      * 
      * @param statusId The ID of the status that was displayed
      */
-    public void trackImpression(String statusId) {
+    public synchronized void trackImpression(String statusId) {
         if (sourceStatusId != null && statusId != null) {
             // Don't count the source post itself as an impression
             if (!statusId.equals(sourceStatusId)) {
@@ -82,8 +88,12 @@ public class MoreLikeThisAnalytics {
      * 
      * @param statusId The ID of the status that was clicked
      */
-    public void trackClick(String statusId) {
+    public synchronized void trackClick(String statusId) {
         if (sourceStatusId != null && statusId != null) {
+            // Ensure clicked posts are counted as impressed
+            if (!statusId.equals(sourceStatusId)) {
+                impressedStatusIds.add(statusId);
+            }
             clickedStatusIds.add(statusId);
         }
     }
@@ -94,8 +104,12 @@ public class MoreLikeThisAnalytics {
      * @param statusId The ID of the status that received engagement
      * @param type The type of engagement ("favorite", "reblog", "reply")
      */
-    public void trackEngagement(String statusId, String type) {
+    public synchronized void trackEngagement(String statusId, String type) {
         if (sourceStatusId != null && statusId != null) {
+            // Ensure engaged posts are counted as impressed
+            if (!statusId.equals(sourceStatusId)) {
+                impressedStatusIds.add(statusId);
+            }
             engagedStatusIds.add(statusId);
             
             if (BuildConfig.DEBUG) {
@@ -107,14 +121,14 @@ public class MoreLikeThisAnalytics {
     /**
      * Check if a "More Like This" session is currently active.
      */
-    public boolean isSessionActive() {
+    public synchronized boolean isSessionActive() {
         return sourceStatusId != null;
     }
     
     /**
-     * Get the current session's source status ID.
+     * Get the source status ID for the current session.
      */
-    public String getSourceStatusId() {
+    public synchronized String getSourceStatusId() {
         return sourceStatusId;
     }
     
@@ -122,7 +136,7 @@ public class MoreLikeThisAnalytics {
      * End the current session and log summary metrics.
      * Safe to call even if no session is active.
      */
-    public void logSessionEnd() {
+    public synchronized void logSessionEnd() {
         if (sourceStatusId == null || impressedStatusIds.isEmpty()) {
             // No active session or no impressions - nothing to log
             sourceStatusId = null;
@@ -141,7 +155,7 @@ public class MoreLikeThisAnalytics {
         double sessionDurationSec = sessionDurationMs / 1000.0;
         
         // Log summary (always log for analytics, even in release with obfuscated tag)
-        Log.i(TAG, String.format(
+        Log.i(TAG, String.format(Locale.US,
             "Session ended: source=%s, duration=%.1fs, impressions=%d, clicks=%d (CTR=%.1f%%), engagements=%d (%.1f%%)",
             truncateId(sourceStatusId),
             sessionDurationSec,
@@ -169,7 +183,7 @@ public class MoreLikeThisAnalytics {
     /**
      * Get current session metrics as a formatted string (for debug UI).
      */
-    public String getSessionStats() {
+    public synchronized String getSessionStats() {
         if (sourceStatusId == null) {
             return "No active MLT session";
         }
@@ -179,7 +193,7 @@ public class MoreLikeThisAnalytics {
         int engagements = engagedStatusIds.size();
         double ctr = impressions > 0 ? (double) clicks / impressions * 100 : 0;
         
-        return String.format(
+        return String.format(Locale.US,
             "MLT Session: impr=%d, clicks=%d (%.1f%%), eng=%d",
             impressions, clicks, ctr, engagements
         );

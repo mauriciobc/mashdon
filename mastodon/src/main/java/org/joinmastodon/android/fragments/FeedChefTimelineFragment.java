@@ -62,8 +62,9 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
      * Este cache persiste entre refreshs para evitar que os mesmos posts apareçam repetidamente.
      * Limita-se aos últimos 200 posts para evitar consumo excessivo de memória.
      * Uses LinkedHashSet to preserve insertion order for proper LRU eviction.
+     * Thread-safe: synchronized set to prevent race conditions from concurrent access.
      */
-    private Set<String> allSeenPostIds = new LinkedHashSet<>();
+    private final Set<String> allSeenPostIds = Collections.synchronizedSet(new LinkedHashSet<>());
     private static final int MAX_SEEN_POSTS_CACHE = 200;
     
     /** Analytics tracker for "More Like This" feature sessions */
@@ -92,6 +93,12 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         t.setDaemon(true);
         return t;
     });
+
+    public FeedChefTimelineFragment() {
+        super();
+        // Use layout with swipe-to-refresh support
+        setListLayoutId(R.layout.recycler_fragment);
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -482,17 +489,35 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
                 // Update persistent cache BEFORE onDataLoaded (which may clear getData() in refreshs)
                 // This ensures posts won't appear again in future refreshs
-                int cacheSizeBefore = allSeenPostIds.size();
-                int newIdsAdded = 0;
-                for (Status s : finalDeduplicatedFeed) {
-                    if (allSeenPostIds.add(s.id)) {
-                        newIdsAdded++;
-                    }
-                    if (s.reblog != null) {
-                        if (allSeenPostIds.add(s.reblog.id)) {
+                // Thread-safe: Synchronize all multi-step operations on allSeenPostIds
+                int cacheSizeBefore;
+                int cacheSizeAfter;
+                int newIdsAdded;
+                synchronized (allSeenPostIds) {
+                    cacheSizeBefore = allSeenPostIds.size();
+                    newIdsAdded = 0;
+                    for (Status s : finalDeduplicatedFeed) {
+                        if (allSeenPostIds.add(s.id)) {
                             newIdsAdded++;
                         }
+                        if (s.reblog != null) {
+                            if (allSeenPostIds.add(s.reblog.id)) {
+                                newIdsAdded++;
+                            }
+                        }
                     }
+                    
+                    // Limit cache size to prevent memory issues
+                    // Use iterator to remove oldest entries (head of LinkedHashSet) to maintain LRU behavior
+                    if (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE) {
+                        java.util.Iterator<String> it = allSeenPostIds.iterator();
+                        while (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE && it.hasNext()) {
+                            it.next();
+                            it.remove(); // Removes the oldest inserted elements (Head of LinkedHashSet)
+                        }
+                    }
+                    
+                    cacheSizeAfter = allSeenPostIds.size();
                 }
                 
                 boolean hasMore = result.hasMore;
@@ -535,22 +560,12 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                 }
                 // #endregion
                 
-                // Limit cache size to prevent memory issues
-                // Use iterator to remove oldest entries (head of LinkedHashSet) to maintain LRU behavior
-                if (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE) {
-                    java.util.Iterator<String> it = allSeenPostIds.iterator();
-                    while (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE && it.hasNext()) {
-                        it.next();
-                        it.remove(); // Removes the oldest inserted elements (Head of LinkedHashSet)
-                    }
-                }
-                
                 // #region agent log
                 try {
                     if (MastodonApp.context != null) {
                         java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
                         try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
-                            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:430\",\"message\":\"Cache updated\",\"data\":{\"cacheSizeBefore\":\"" + cacheSizeBefore + "\",\"cacheSizeAfter\":\"" + allSeenPostIds.size() + "\",\"newIdsAdded\":\"" + newIdsAdded + "\",\"finalDeduplicatedFeedSize\":\"" + finalDeduplicatedFeed.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                            fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:430\",\"message\":\"Cache updated\",\"data\":{\"cacheSizeBefore\":\"" + cacheSizeBefore + "\",\"cacheSizeAfter\":\"" + cacheSizeAfter + "\",\"newIdsAdded\":\"" + newIdsAdded + "\",\"finalDeduplicatedFeedSize\":\"" + finalDeduplicatedFeed.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
                         }
                     }
                 } catch (java.io.IOException ignored) {}
@@ -686,6 +701,20 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     @Override
     public Uri getWebUri(Uri.Builder base) {
         return null;
+    }
+
+    @Override
+    protected void onStatusCreated(Status status) {
+        // Track reply engagement for "More Like This" analytics when a reply is successfully posted
+        if (status != null && status.inReplyToId != null && isMoreLikeThisActive()) {
+            // Only track if the replied-to status is in the current feed
+            Status repliedToStatus = getStatusByID(status.inReplyToId);
+            if (repliedToStatus != null) {
+                mltAnalytics.trackEngagement(status.inReplyToId, "reply");
+            }
+        }
+        // Call super to maintain default behavior (currently empty, but good practice)
+        super.onStatusCreated(status);
     }
 
     // ==================== MoreLikeThisHandler Implementation ====================
@@ -905,16 +934,6 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         // Build set of existing status IDs (including reblogged statuses) from current session
         List<Status> existingData = getData();
         Set<String> existingIds = new HashSet<>();
-        // #region agent log
-        try {
-            if (MastodonApp.context != null) {
-                java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
-                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
-                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:790\",\"message\":\"deduplicateFeed entry\",\"data\":{\"incomingFeedSize\":\"" + incomingFeed.size() + "\",\"existingDataSize\":\"" + existingData.size() + "\",\"allSeenPostIdsSize\":\"" + allSeenPostIds.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
-                }
-            }
-        } catch (java.io.IOException ignored) {}
-        // #endregion
         for (Status s : existingData) {
             existingIds.add(s.id);
             if (s.reblog != null) {
@@ -925,10 +944,26 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         // Also check against persistent cache of all seen posts (across all refreshs)
         // This is the key fix: even if getData() is empty in a refresh, we still filter
         // against posts that were shown in previous refreshs
-        Set<String> allIdsToCheck = new HashSet<>(existingIds);
-        allIdsToCheck.addAll(allSeenPostIds);
+        // Thread-safe: Synchronize snapshot of allSeenPostIds to prevent concurrent modification
+        Set<String> allIdsToCheck;
+        int allSeenPostIdsSize;
+        synchronized (allSeenPostIds) {
+            allSeenPostIdsSize = allSeenPostIds.size();
+            // Create snapshot copy to avoid holding lock during iteration
+            allIdsToCheck = new HashSet<>(existingIds);
+            allIdsToCheck.addAll(allSeenPostIds);
+        }
+        
         // #region agent log
-        android.util.Log.d("FeedChefTimeline", "deduplicateFeed: existingIds=" + existingIds.size() + ", allSeenPostIds=" + allSeenPostIds.size() + ", allIdsToCheck=" + allIdsToCheck.size());
+        try {
+            if (MastodonApp.context != null) {
+                java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
+                try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:790\",\"message\":\"deduplicateFeed entry\",\"data\":{\"incomingFeedSize\":\"" + incomingFeed.size() + "\",\"existingDataSize\":\"" + existingData.size() + "\",\"allSeenPostIdsSize\":\"" + allSeenPostIdsSize + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                }
+            }
+        } catch (java.io.IOException ignored) {}
+        android.util.Log.d("FeedChefTimeline", "deduplicateFeed: existingIds=" + existingIds.size() + ", allSeenPostIds=" + allSeenPostIdsSize + ", allIdsToCheck=" + allIdsToCheck.size());
         // #endregion
 
         // Filter out duplicates
@@ -954,7 +989,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             if (MastodonApp.context != null) {
                 java.io.File logFile = new java.io.File(MastodonApp.context.getFilesDir(), "debug.log");
                 try (java.io.FileWriter fw = new java.io.FileWriter(logFile, true)) {
-                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:820\",\"message\":\"deduplicateFeed exit\",\"data\":{\"incomingFeedSize\":\"" + incomingFeed.size() + "\",\"deduplicatedSize\":\"" + deduplicated.size() + "\",\"duplicatesFound\":\"" + duplicatesFound + "\",\"duplicatesFromPersistentCache\":\"" + duplicatesFromPersistentCache + "\",\"existingIdsCount\":\"" + existingIds.size() + "\",\"allSeenPostIdsCount\":\"" + allSeenPostIds.size() + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
+                    fw.write("{\"sessionId\":\"debug-session\",\"runId\":\"post-fix\",\"hypothesisId\":\"A\",\"location\":\"FeedChefTimelineFragment.java:820\",\"message\":\"deduplicateFeed exit\",\"data\":{\"incomingFeedSize\":\"" + incomingFeed.size() + "\",\"deduplicatedSize\":\"" + deduplicated.size() + "\",\"duplicatesFound\":\"" + duplicatesFound + "\",\"duplicatesFromPersistentCache\":\"" + duplicatesFromPersistentCache + "\",\"existingIdsCount\":\"" + existingIds.size() + "\",\"allSeenPostIdsCount\":\"" + allSeenPostIdsSize + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n");
                 }
             }
         } catch (java.io.IOException ignored) {}

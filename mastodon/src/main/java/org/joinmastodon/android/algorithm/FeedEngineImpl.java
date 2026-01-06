@@ -361,12 +361,6 @@ public class FeedEngineImpl implements FeedEngine {
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // Track pagination info from raw pantry results BEFORE any sorting
-                // Find the chronologically oldest status to use as maxID for next page
-                String nextPageMaxID = findOldestStatusId(pantry);
-                // If we received fewer items than requested, we've reached the end of the feed
-                boolean hasMoreItems = pantry.size() >= count;
-
                 reportStage(Stage.PANTRY, pantry, callback);
 
                 if (shouldCancel(taskCancelled))
@@ -435,6 +429,14 @@ public class FeedEngineImpl implements FeedEngine {
                 if (count > 0 && kitchen.size() > count) {
                     kitchen = kitchen.subList(0, count);
                 }
+
+                // Calculate pagination info from the FINAL kitchen results (after all filtering and sorting)
+                // This ensures we use the ID of the last post that was actually shown to the user
+                // Find the chronologically oldest status in the final kitchen results to use as maxID for next page
+                String nextPageMaxID = findOldestStatusId(kitchen);
+                // Determine if there are more items: if pantry returned at least count items,
+                // the API likely has more data. Also, if nextPageMaxID is null, we've reached the end.
+                boolean hasMoreItems = nextPageMaxID != null && pantry.size() >= count;
 
                 logger.endKitchen();
                 reportStage(Stage.KITCHEN, kitchen, callback);
@@ -1261,17 +1263,16 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
         
-        // PRIORITY 2: Top keyword if it's strong enough (long enough to be meaningful)
+        // PRIORITY 2: Top keyword if it's valid (long enough and not a stop-word)
         if (keywords != null && !keywords.isEmpty()) {
             String topKeyword = keywords.get(0);
-            // Protection: Only use keywords longer than 4 chars to avoid
-            // stop-words and short generic terms (the, is, for, etc.)
-            if (topKeyword != null && topKeyword.length() > 4) {
+            // Use isValidSearchKeyword() to validate: checks length > 4 and stop-words
+            if (topKeyword != null && isValidSearchKeyword(topKeyword)) {
                 logWithTrace("buildSafeSearchQuery: Using keyword fallback '" + topKeyword + "'");
                 return topKeyword;
             } else if (topKeyword != null) {
-                logWithTrace("buildSafeSearchQuery: Rejecting short keyword '" + topKeyword + 
-                             "' (length=" + topKeyword.length() + " <= 4)");
+                logWithTrace("buildSafeSearchQuery: Rejecting invalid keyword '" + topKeyword + 
+                             "' (too short or stop-word)");
             }
         }
         

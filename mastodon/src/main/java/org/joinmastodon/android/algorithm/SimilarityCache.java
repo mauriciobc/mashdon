@@ -4,8 +4,10 @@ import android.util.Log;
 
 import org.joinmastodon.android.BuildConfig;
 
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * LRU cache for post similarity scores with TTL expiration.
@@ -36,12 +38,21 @@ public class SimilarityCache {
      * LRU cache backed by LinkedHashMap with access-order.
      * Using LinkedHashMap directly instead of android.util.LruCache
      * for better testability (works in pure JUnit tests without Android framework).
+     * Wrapped with Collections.synchronizedMap() for thread safety.
      */
     private final Map<String, CachedSimilarity> cache;
     
+    /**
+     * Lock object for synchronizing cache operations.
+     * Required because synchronizedMap() doesn't protect compound operations
+     * and iteration must be explicitly synchronized.
+     */
+    private final Object cacheLock = new Object();
+    
     // Telemetry counters (only in debug builds)
-    private int cacheHits = 0;
-    private int cacheMisses = 0;
+    // Using AtomicInteger for thread-safe counter operations
+    private final AtomicInteger cacheHits = new AtomicInteger(0);
+    private final AtomicInteger cacheMisses = new AtomicInteger(0);
     
     /**
      * Cached similarity score with timestamp for TTL.
@@ -66,12 +77,14 @@ public class SimilarityCache {
     
     public SimilarityCache() {
         // LinkedHashMap with access-order and automatic eviction when size exceeds MAX_ENTRIES
-        this.cache = new LinkedHashMap<String, CachedSimilarity>(MAX_ENTRIES, 0.75f, true) {
+        // Wrapped with Collections.synchronizedMap() for thread safety
+        LinkedHashMap<String, CachedSimilarity> map = new LinkedHashMap<String, CachedSimilarity>(MAX_ENTRIES, 0.75f, true) {
             @Override
             protected boolean removeEldestEntry(Map.Entry<String, CachedSimilarity> eldest) {
                 return size() > MAX_ENTRIES;
             }
         };
+        this.cache = Collections.synchronizedMap(map);
     }
     
     /**
@@ -88,7 +101,7 @@ public class SimilarityCache {
     }
     
     /**
-     * Look up a cached similarity score.
+     * Get a cached similarity score.
      * 
      * @param sourceId ID of the source post
      * @param candidateId ID of the candidate post
@@ -96,21 +109,27 @@ public class SimilarityCache {
      */
     public Double get(String sourceId, String candidateId) {
         String key = makeKey(sourceId, candidateId);
-        CachedSimilarity cached = cache.get(key);
+        CachedSimilarity cached;
+        
+        synchronized (cacheLock) {
+            cached = cache.get(key);
+        }
         
         if (cached != null) {
             if (cached.isExpired()) {
                 // Expired: remove and return null
-                cache.remove(key);
-                cacheMisses++;
+                synchronized (cacheLock) {
+                    cache.remove(key);
+                }
+                cacheMisses.incrementAndGet();
                 return null;
             }
-            cacheHits++;
+            cacheHits.incrementAndGet();
             logHitRatePeriodically();
             return cached.score;
         }
         
-        cacheMisses++;
+        cacheMisses.incrementAndGet();
         logHitRatePeriodically();
         return null;
     }
@@ -124,7 +143,9 @@ public class SimilarityCache {
      */
     public void put(String sourceId, String candidateId, double score) {
         String key = makeKey(sourceId, candidateId);
-        cache.put(key, new CachedSimilarity(score, System.currentTimeMillis()));
+        synchronized (cacheLock) {
+            cache.put(key, new CachedSimilarity(score, System.currentTimeMillis()));
+        }
     }
     
     /**
@@ -132,25 +153,31 @@ public class SimilarityCache {
      * Call this when switching accounts or after major feed changes.
      */
     public void clear() {
-        cache.clear();
-        cacheHits = 0;
-        cacheMisses = 0;
+        synchronized (cacheLock) {
+            cache.clear();
+        }
+        cacheHits.set(0);
+        cacheMisses.set(0);
     }
     
     /**
      * Get current cache size.
      */
     public int size() {
-        return cache.size();
+        synchronized (cacheLock) {
+            return cache.size();
+        }
     }
     
     /**
      * Get cache hit rate (0.0 to 1.0).
      */
     public double getHitRate() {
-        int total = cacheHits + cacheMisses;
+        int hits = cacheHits.get();
+        int misses = cacheMisses.get();
+        int total = hits + misses;
         if (total == 0) return 0.0;
-        return (double) cacheHits / total;
+        return (double) hits / total;
     }
     
     /**
@@ -158,12 +185,18 @@ public class SimilarityCache {
      */
     private void logHitRatePeriodically() {
         if (BuildConfig.DEBUG) {
-            int total = cacheHits + cacheMisses;
+            int hits = cacheHits.get();
+            int misses = cacheMisses.get();
+            int total = hits + misses;
             if (total > 0 && total % 100 == 0) {
                 double hitRate = getHitRate();
+                int cacheSize;
+                synchronized (cacheLock) {
+                    cacheSize = cache.size();
+                }
                 Log.d(TAG, String.format(
                     "Cache hit rate: %.1f%% (%d/%d), size: %d",
-                    hitRate * 100, cacheHits, total, cache.size()
+                    hitRate * 100, hits, total, cacheSize
                 ));
             }
         }
@@ -173,10 +206,15 @@ public class SimilarityCache {
      * Get telemetry stats as a formatted string.
      */
     public String getStats() {
-        int total = cacheHits + cacheMisses;
+        int hits = cacheHits.get();
+        int misses = cacheMisses.get();
+        int cacheSize;
+        synchronized (cacheLock) {
+            cacheSize = cache.size();
+        }
         return String.format(
             "SimilarityCache: size=%d, hits=%d, misses=%d, hitRate=%.1f%%",
-            cache.size(), cacheHits, cacheMisses, getHitRate() * 100
+            cacheSize, hits, misses, getHitRate() * 100
         );
     }
 }

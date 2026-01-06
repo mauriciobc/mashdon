@@ -17,3 +17,7 @@ session*.log
 *.session.log
 **/session*.log
 **/*session*.log
+
+# Documentation files (exclude README)
+*.md
+!README.md

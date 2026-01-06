@@ -137,6 +137,7 @@ public final class TimelineOrderLogger {
         
         // Posts array
         sb.append("\"posts\":[");
+        boolean first = true;
         for (int i = 0; i < posts.size(); i++) {
             Status status = posts.get(i);
             if (status == null) continue;
@@ -144,7 +145,8 @@ public final class TimelineOrderLogger {
             Status contentStatus = status.reblog != null ? status.reblog : status;
             String postId = contentStatus.id;
             
-            if (i > 0) sb.append(",");
+            if (!first) sb.append(",");
+            first = false;
             sb.append("{");
             sb.append("\"post_id\":\"").append(escapeJson(postId != null ? postId : "null")).append("\",");
             sb.append("\"position\":").append(i);

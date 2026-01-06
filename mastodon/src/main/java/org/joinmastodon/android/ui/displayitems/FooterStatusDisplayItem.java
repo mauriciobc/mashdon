@@ -27,6 +27,7 @@ import android.widget.ImageView;
 import android.widget.TextView;
 import org.joinmastodon.android.GlobalUserPreferences;
 import org.joinmastodon.android.R;
+import org.joinmastodon.android.algorithm.MoreLikeThisAnalytics;
 import org.joinmastodon.android.api.session.AccountSession;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.fragments.BaseStatusListFragment;
@@ -291,10 +292,6 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			if(item.status.preview) return;
 			applyInteraction(v, status -> {
 				UiUtils.opacityIn(v);
-				
-				// Track reply engagement for "More Like This" analytics
-				trackMoreLikeThisEngagement("reply");
-				
 				openComposeView(status, item.accountID);
 			});
 		}
@@ -334,16 +331,18 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 				boost.setSelected(!status.reblogged);
 				vibrateForAction(boost, !status.reblogged);
 				
-				// Track engagement for "More Like This" analytics (only when boosting, not unboosting)
-				if (!status.reblogged) {
-					trackMoreLikeThisEngagement("reblog");
-				}
+				// Capture expected state before API call
+				boolean willBeReblogged = !status.reblogged;
 				
-				AccountSessionManager.getInstance().getAccount(item.accountID).getStatusInteractionController().setReblogged(status, !status.reblogged, null, r->boostConsumer(v, r));
+				AccountSessionManager.getInstance().getAccount(item.accountID).getStatusInteractionController().setReblogged(status, !status.reblogged, null, r->boostConsumer(v, r, willBeReblogged));
 			});
 		}
 
-		private void boostConsumer(View v, Status r) {
+		private void boostConsumer(View v, Status r, boolean expectedReblogged) {
+			// Track engagement for "More Like This" analytics (only when boosting succeeded)
+			if (expectedReblogged && r.reblogged) {
+				trackMoreLikeThisEngagement("reblog");
+			}
 			UiUtils.opacityIn(v);
 			bindText(boosts, r.reblogsCount);
 		}
@@ -358,8 +357,10 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			Consumer<StatusPrivacy> doReblog = (visibility) -> {
 				UiUtils.opacityOut(v);
 				applyInteraction(v,status -> {
+					// Capture expected state before API call
+					boolean willBeReblogged = !status.reblogged;
 					session.getStatusInteractionController()
-							.setReblogged(status, !status.reblogged, visibility, r->boostConsumer(v, r));
+							.setReblogged(status, !status.reblogged, visibility, r->boostConsumer(v, r, willBeReblogged));
 					boost.setSelected(status.reblogged);
 					dialog.dismiss();
 				});
@@ -443,12 +444,15 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 				favorite.setSelected(!status.favourited);
 				vibrateForAction(favorite, !status.favourited);
 				
-				// Track engagement for "More Like This" analytics (only when favoriting, not unfavoriting)
-				if (!status.favourited) {
-					trackMoreLikeThisEngagement("favorite");
-				}
+				// Capture expected state before API call
+				boolean willBeFavorited = !status.favourited;
 				
 				AccountSessionManager.getInstance().getAccount(item.accountID).getStatusInteractionController().setFavorited(status, !status.favourited, r->{
+					// Track engagement for "More Like This" analytics (only when favoriting succeeded)
+					if (willBeFavorited && r.favourited) {
+						trackMoreLikeThisEngagement("favorite");
+					}
+					
 					if (status.favourited && !GlobalUserPreferences.reduceMotion && !GlobalUserPreferences.likeIcon) {
 						v.startAnimation(spin);
 					}
@@ -649,18 +653,21 @@ public class FooterStatusDisplayItem extends StatusDisplayItem{
 			}
 		}
 		
-		/**
-		 * Track engagement for "More Like This" analytics.
-		 * Called when user favorites, boosts, or replies to a post.
-		 * 
-		 * @param engagementType The type of engagement ("favorite", "reblog", "reply")
-		 */
-		private void trackMoreLikeThisEngagement(String engagementType) {
-			if (item.parentFragment instanceof FeedChefTimelineFragment fcf) {
-				if (fcf.isMoreLikeThisActive()) {
-					fcf.getMoreLikeThisAnalytics().trackEngagement(item.status.id, engagementType);
+	/**
+	 * Track engagement for "More Like This" analytics.
+	 * Called when user favorites, boosts, or replies to a post.
+	 * 
+	 * @param engagementType The type of engagement ("favorite", "reblog", "reply")
+	 */
+	private void trackMoreLikeThisEngagement(String engagementType) {
+		if (item.parentFragment instanceof FeedChefTimelineFragment fcf) {
+			if (fcf.isMoreLikeThisActive()) {
+				MoreLikeThisAnalytics analytics = fcf.getMoreLikeThisAnalytics();
+				if (analytics != null && item.status != null && item.status.id != null) {
+					analytics.trackEngagement(item.status.id, engagementType);
 				}
 			}
 		}
+	}
 	}
 }
