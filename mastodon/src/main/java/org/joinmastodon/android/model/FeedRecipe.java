@@ -45,6 +45,28 @@ public class FeedRecipe extends BaseModel {
         public String fetchStrategy = "mix"; // 'mix' pulls 50% scope timeline / 50% hashtag search
         @SerializedName("network_reach")
         public NetworkReachConfig networkReach = new NetworkReachConfig();
+
+        /**
+         * Number of hours to look back when fetching posts for algorithmic scoring.
+         * Default is 0 (use standard API fetch only).
+         * 
+         * Recommended values:
+         * - 0: Standard fetch (fastest, ~20-80 posts)
+         * - 4: Look back 4 hours (~200-400 posts, uses cache)
+         * - 8: Look back 8 hours (~400-800 posts, uses cache)
+         * 
+         * The cache-first strategy minimizes API calls.
+         */
+        @SerializedName("fetch_hours_back")
+        public int fetchHoursBack = 0;
+
+        /**
+         * Whether to fetch newer posts from API when using extended fetch.
+         * If true (default): Fetches cache + fresh API data (hybrid)
+         * If false: Only uses cached posts (fully offline, instant)
+         */
+        @SerializedName("fetch_fresh_on_top")
+        public boolean fetchFreshOnTop = true;
     }
 
     public static class NetworkReachConfig {
@@ -89,10 +111,11 @@ public class FeedRecipe extends BaseModel {
         public String baseSort = "score"; // 'chronological' or 'score'
         @SerializedName("modifiers")
         public List<Modifier> modifiers = new ArrayList<>();
-        
+
         /**
          * Active focus keywords for "More Like This" feature.
-         * When the user clicks "More Like This" on a post, we extract the top TF-IDF terms
+         * When the user clicks "More Like This" on a post, we extract the top TF-IDF
+         * terms
          * and save them here. This allows the focus to survive app restarts.
          * 
          * Example: ["espresso", "coffee", "beans", "grinder", "brewing"]
@@ -102,7 +125,7 @@ public class FeedRecipe extends BaseModel {
          */
         @SerializedName("active_focus_keywords")
         public List<String> activeFocusKeywords;
-        
+
         /**
          * Stored weights for focus keywords (parallel to activeFocusKeywords).
          * Preserves the TF-IDF importance from the original extraction.
@@ -114,7 +137,7 @@ public class FeedRecipe extends BaseModel {
          */
         @SerializedName("active_focus_weights")
         public List<Double> activeFocusWeights;
-        
+
         /**
          * Decay factor for focus keywords (0.0 to 1.0).
          * Applied each time the feed is refreshed to gradually fade the focus.
@@ -127,17 +150,18 @@ public class FeedRecipe extends BaseModel {
          */
         @SerializedName("focus_decay")
         public float focusDecay = 1.0f;
-        
+
         /**
          * Enable fuzzy matching for "More Like This" feature.
-         * When true, uses synonym expansion and trigrams for better cross-language matching.
+         * When true, uses synonym expansion and trigrams for better cross-language
+         * matching.
          * 
          * Disable on low-end devices to save memory and CPU.
          * Default is true.
          */
         @SerializedName("enable_fuzzy_matching")
         public boolean enableFuzzyMatching = true;
-        
+
         /**
          * Active focus hashtags for "More Like This" feature.
          * Extracted from the source status's tags when user clicks "More Like This".
@@ -147,7 +171,8 @@ public class FeedRecipe extends BaseModel {
          * Example: ["linux", "opensource", "coding"]
          * 
          * Note: This field may be null in older recipes (backwards compatibility).
-         * Always use null-safe checks: List<String> hashtags = (activeFocusHashtags != null) ? activeFocusHashtags : Collections.emptyList();
+         * Always use null-safe checks: List<String> hashtags = (activeFocusHashtags !=
+         * null) ? activeFocusHashtags : Collections.emptyList();
          */
         @SerializedName("active_focus_hashtags")
         public List<String> activeFocusHashtags;
@@ -203,7 +228,7 @@ public class FeedRecipe extends BaseModel {
         if (diet != null && diet.hardFilters == null) {
             diet.hardFilters = new DietConfig.HardFilters();
         }
-        
+
         // Migrate legacy min_content_length from diet root to hardFilters
         if (diet != null && diet.legacyMinContentLength != null) {
             // Only migrate if hardFilters.minContentLength hasn't been explicitly set
