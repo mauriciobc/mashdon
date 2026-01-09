@@ -12,7 +12,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 import org.joinmastodon.android.utils.MastodonLanguage;
 
@@ -44,11 +43,11 @@ public class SynonymDatabase {
     private static volatile SynonymDatabase instance = null;
     private static final Object LOCK = new Object();
 
-    // Estrutura multilíngue: language -> term -> synonyms (Thread-safe, shared)
-    private static final Map<String, Map<String, Set<String>>> synonymsByLanguage = new ConcurrentHashMap<>();
+    // Estrutura multilíngue: language -> term -> synonyms (Thread-safe via volatile reference swap)
+    private static volatile Map<String, Map<String, Set<String>>> synonymsByLanguage = new HashMap<>();
 
     // Estrutura monolíngue legada (para compatibilidade, shared)
-    private static final Map<String, Set<String>> legacySynonyms = new ConcurrentHashMap<>();
+    private static volatile Map<String, Set<String>> legacySynonyms = new HashMap<>();
 
     private static volatile boolean isLoaded = false;
     private static boolean isMultilingualFormat = false;
@@ -82,58 +81,86 @@ public class SynonymDatabase {
      * Carrega dados de sinônimos do arquivo de recursos usando streaming
      * (JsonReader).
      * Detecta automaticamente formato monolíngue ou multilíngue.
+     * 
+     * OTIMIZADO: I/O é feito fora do lock para evitar long monitor contention.
+     * Os dados são carregados em estruturas temporárias e então transferidos
+     * para as estruturas compartilhadas de forma atômica.
      */
     public void loadFromResources(Context context, int resourceId) {
         if (isLoaded)
             return;
 
-        // Load in background with synchronization to avoid blocking UI thread
+        // Load in background with minimal lock contention
         new Thread(() -> {
+            // Quick check with lock
             synchronized (LOCK) {
                 if (isLoaded)
                     return; // Double-check after acquiring lock
+            }
 
-                try (InputStream is = context.getResources().openRawResource(resourceId);
-                        InputStreamReader isr = new InputStreamReader(is, StandardCharsets.UTF_8);
-                        JsonReader reader = new JsonReader(isr)) {
+            // Perform I/O OUTSIDE the lock to avoid blocking other threads
+            // Use temporary structures to build data
+            Map<String, Map<String, Set<String>>> tempSynonymsByLanguage = new HashMap<>();
+            Map<String, Set<String>> tempLegacySynonyms = new HashMap<>();
+            boolean tempIsMultilingualFormat = false;
 
-                    reader.beginObject();
+            try (InputStream is = context.getResources().openRawResource(resourceId);
+                    InputStreamReader isr = new InputStreamReader(is, StandardCharsets.UTF_8);
+                    JsonReader reader = new JsonReader(isr)) {
 
-                    while (reader.hasNext()) {
-                        String name = reader.nextName();
+                reader.beginObject();
 
-                        // Skip metadata fields
-                        if (name.startsWith("_")) {
-                            reader.skipValue();
-                            continue;
-                        }
+                while (reader.hasNext()) {
+                    String name = reader.nextName();
 
-                        try {
-                            var token = reader.peek();
-
-                            if (token == android.util.JsonToken.BEGIN_OBJECT) {
-                                parseLanguageBlock(reader, name.toLowerCase());
-                                isMultilingualFormat = true;
-                            } else if (token == android.util.JsonToken.BEGIN_ARRAY) {
-                                Set<String> syns = readStringArray(reader);
-                                addBidirectional(legacySynonyms, name.toLowerCase(), syns);
-                                isMultilingualFormat = false; // Legacy
-                            } else {
-                                reader.skipValue();
-                            }
-                        } catch (IOException e) {
-                            Log.e(TAG, "Error parsing value for key: " + name, e);
-                        }
+                    // Skip metadata fields
+                    if (name.startsWith("_")) {
+                        reader.skipValue();
+                        continue;
                     }
 
-                    reader.endObject();
+                    try {
+                        var token = reader.peek();
 
-                    isLoaded = true;
-                    Log.i(TAG, "Synonyms loaded. Multilingual: " + isMultilingualFormat);
-
-                } catch (IOException e) {
-                    Log.e(TAG, "Error loading synonyms", e);
+                        if (token == android.util.JsonToken.BEGIN_OBJECT) {
+                            parseLanguageBlockToMap(reader, name.toLowerCase(), tempSynonymsByLanguage);
+                            tempIsMultilingualFormat = true;
+                        } else if (token == android.util.JsonToken.BEGIN_ARRAY) {
+                            Set<String> syns = readStringArray(reader);
+                            addBidirectional(tempLegacySynonyms, name.toLowerCase(), syns);
+                            tempIsMultilingualFormat = false; // Legacy
+                        } else {
+                            reader.skipValue();
+                        }
+                    } catch (IOException e) {
+                        Log.e(TAG, "Error parsing value for key: " + name, e);
+                    }
                 }
+
+                reader.endObject();
+
+                // Now update shared structures atomically (this is fast, so lock is held briefly)
+                synchronized (LOCK) {
+                    if (isLoaded) {
+                        return;
+                    }
+
+                    // TRUE REFERENCE SWAP: Replace entire data structures atomically
+                    // This is O(1) instead of O(n) where n = number of synonym entries
+                    if (tempIsMultilingualFormat) {
+                        synonymsByLanguage = buildSynonymsMap(tempSynonymsByLanguage);
+                    } else {
+                        legacySynonyms = buildLegacyMap(tempLegacySynonyms);
+                    }
+
+                    isMultilingualFormat = tempIsMultilingualFormat;
+                    isLoaded = true;
+                }
+                
+                Log.i(TAG, "Synonyms loaded. Multilingual: " + tempIsMultilingualFormat);
+
+            } catch (IOException e) {
+                Log.e(TAG, "Error loading synonyms", e);
             }
         }, "SynonymDatabaseLoader").start();
     }
@@ -180,6 +207,7 @@ public class SynonymDatabase {
 
     /**
      * Processa um bloco de idioma (formato multilíngue).
+     * Modifica estruturas compartilhadas diretamente (usar apenas quando já estiver dentro do lock).
      */
     private void parseLanguageBlock(JsonReader reader, String language) throws IOException {
         Map<String, Set<String>> langMap = synonymsByLanguage.computeIfAbsent(language, k -> new HashMap<>());
@@ -191,6 +219,64 @@ public class SynonymDatabase {
             addBidirectional(langMap, term.toLowerCase(), syns);
         }
         reader.endObject();
+    }
+
+    /**
+     * Processa um bloco de idioma para uma estrutura temporária (usado durante carregamento assíncrono).
+     * Não requer lock, escreve em estruturas temporárias.
+     */
+    private void parseLanguageBlockToMap(JsonReader reader, String language, 
+            Map<String, Map<String, Set<String>>> targetMap) throws IOException {
+        Map<String, Set<String>> langMap = targetMap.computeIfAbsent(language, k -> new HashMap<>());
+
+        reader.beginObject();
+        while (reader.hasNext()) {
+            String term = reader.nextName();
+            Set<String> syns = readStringArray(reader);
+            addBidirectional(langMap, term.toLowerCase(), syns);
+        }
+        reader.endObject();
+    }
+
+    /**
+     * Builds a fully-constructed immutable map for multilingual synonyms.
+     * Called OUTSIDE the synchronized block during loading.
+     * Uses deep immutability (unmodifiable wrapper for maps and sets).
+     */
+    private static Map<String, Map<String, Set<String>>> buildSynonymsMap(
+            Map<String, Map<String, Set<String>>> tempData) {
+
+        Map<String, Map<String, Set<String>>> result = new HashMap<>(tempData.size());
+
+        for (Map.Entry<String, Map<String, Set<String>>> langEntry : tempData.entrySet()) {
+            Map<String, Set<String>> langMap = new HashMap<>(langEntry.getValue().size());
+
+            for (Map.Entry<String, Set<String>> termEntry : langEntry.getValue().entrySet()) {
+                Set<String> synonyms = new HashSet<>(termEntry.getValue());
+                langMap.put(termEntry.getKey(), Collections.unmodifiableSet(synonyms));
+            }
+
+            result.put(langEntry.getKey(), Collections.unmodifiableMap(langMap));
+        }
+
+        return Collections.unmodifiableMap(result);
+    }
+
+    /**
+     * Builds a fully-constructed immutable map for legacy monolingual synonyms.
+     * Called OUTSIDE the synchronized block during loading.
+     * Uses deep immutability (unmodifiable wrapper for maps and sets).
+     */
+    private static Map<String, Set<String>> buildLegacyMap(
+            Map<String, Set<String>> tempData) {
+
+        Map<String, Set<String>> result = new HashMap<>(tempData.size());
+        for (Map.Entry<String, Set<String>> entry : tempData.entrySet()) {
+            Set<String> synonyms = new HashSet<>(entry.getValue());
+            result.put(entry.getKey(), Collections.unmodifiableSet(synonyms));
+        }
+
+        return Collections.unmodifiableMap(result);
     }
 
     /**

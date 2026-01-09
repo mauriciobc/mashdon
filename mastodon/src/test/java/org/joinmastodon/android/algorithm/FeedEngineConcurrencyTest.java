@@ -2,17 +2,23 @@ package org.joinmastodon.android.algorithm;
 
 import org.joinmastodon.android.model.FeedRecipe;
 import org.joinmastodon.android.model.Status;
+import org.joinmastodon.android.algorithm.FeedEngine.Stage;
 import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 public class FeedEngineConcurrencyTest {
 
@@ -82,6 +88,102 @@ public class FeedEngineConcurrencyTest {
         engine.shutdown();
     }
 
+    @Test
+    public void testConcurrentProcessFeedClaimsSingleSlot() throws InterruptedException {
+        TestableFeedEngine engine = new TestableFeedEngine("test_account");
+        FeedRecipe recipe = createSimpleRecipe();
+
+        final CountDownLatch startLatch = new CountDownLatch(1);
+        final CountDownLatch completeLatch = new CountDownLatch(1);
+        final AtomicInteger taskCount = new AtomicInteger(0);
+
+        Runnable concurrentTask = () -> {
+            try {
+                startLatch.await();
+                engine.processFeed(recipe, new FeedEngine.FeedEngineCallback() {
+                    @Override
+                    public void onStageComplete(Stage stage, List<Status> intermediate) {}
+
+                    @Override
+                    public void onComplete(List<Status> finalFeed) {
+                        taskCount.incrementAndGet();
+                        completeLatch.countDown();
+                    }
+
+                    @Override
+                    public void onCompleteWithResult(FeedResult result) {
+                        onComplete(result.items);
+                    }
+
+                    @Override
+                    public void onError(Exception e) {}
+                });
+            } catch (Exception e) {
+                fail("Unexpected exception: " + e.getMessage());
+            }
+        };
+
+        ExecutorService executor = Executors.newFixedThreadPool(5);
+        for (int i = 0; i < 5; i++) {
+            executor.submit(concurrentTask);
+        }
+
+        startLatch.countDown();
+
+        assertTrue("Tasks should complete within 5 seconds", completeLatch.await(5, TimeUnit.SECONDS));
+        assertEquals("Exactly ONE task should complete", 1, taskCount.get());
+
+        executor.shutdown();
+        engine.shutdown();
+    }
+
+    @Test
+    public void testRapidSequentialProcessFeedCancelsPrevious() {
+        TestableFeedEngine engine = new TestableFeedEngine("test_account");
+        FeedRecipe recipe = createSimpleRecipe();
+
+        final AtomicInteger completionCount = new AtomicInteger(0);
+
+        for (int i = 0; i < 10; i++) {
+            engine.processFeed(recipe, new FeedEngine.FeedEngineCallback() {
+                @Override
+                public void onStageComplete(Stage stage, List<Status> intermediate) {}
+
+                @Override
+                public void onComplete(List<Status> finalFeed) {
+                    completionCount.incrementAndGet();
+                }
+
+                @Override
+                public void onCompleteWithResult(FeedResult result) {
+                    onComplete(result.items);
+                }
+
+                @Override
+                public void onError(Exception e) {}
+            });
+        }
+
+        try {
+            Thread.sleep(2000);
+        } catch (InterruptedException e) {
+            fail("Test interrupted");
+        }
+
+        assertEquals("Exactly ONE task should complete", 1, completionCount.get());
+        engine.shutdown();
+    }
+
+    private FeedRecipe createSimpleRecipe() {
+        FeedRecipe recipe = new FeedRecipe();
+        recipe.id = "test_recipe";
+        recipe.pantry = new FeedRecipe.PantryConfig();
+        recipe.pantry.scope = "home";
+        recipe.diet = new FeedRecipe.DietConfig();
+        recipe.kitchen = new FeedRecipe.KitchenConfig();
+        return recipe;
+    }
+
     private static class TestableFeedEngine extends FeedEngineImpl {
         public TestableFeedEngine(String accountID) {
             super(accountID);
@@ -89,7 +191,7 @@ public class FeedEngineConcurrencyTest {
 
         @Override
         protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, String maxId, int count,
-                FeedDecisionLogger logger, AtomicBoolean taskCancelled) throws InterruptedException {
+                FeedDecisionLogger logger, AtomicBoolean taskCancelled, boolean ignoreExtendedFetch) throws InterruptedException {
             // Simulate some work
             Thread.sleep(100);
             if (taskCancelled.get()) {

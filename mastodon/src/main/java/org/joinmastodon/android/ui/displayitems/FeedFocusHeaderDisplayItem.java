@@ -14,13 +14,20 @@ import org.joinmastodon.android.ui.utils.UiUtils;
 
 import java.util.List;
 
-import me.grishka.appkit.utils.BindableViewHolder;
 import me.grishka.appkit.utils.V;
 
+/**
+ * Display item for the "More Like This" focus header.
+ * Shows active keywords/hashtags and allows clearing the focus.
+ * This is now a scrollable item in the RecyclerView instead of a fixed header.
+ */
 public class FeedFocusHeaderDisplayItem extends StatusDisplayItem {
 
-    public FeedFocusHeaderDisplayItem(BaseStatusListFragment<?> parentFragment) {
+    public final List<String> chips;
+
+    public FeedFocusHeaderDisplayItem(BaseStatusListFragment<?> parentFragment, List<String> chips) {
         super("feed_focus_header", parentFragment);
+        this.chips = chips;
     }
 
     @Override
@@ -58,14 +65,10 @@ public class FeedFocusHeaderDisplayItem extends StatusDisplayItem {
         private void bindKeywords() {
             focusKeywordsContainer.removeAllViews();
 
-            if (item.parentFragment instanceof MoreLikeThisHandler handler && handler.canHandleMoreLikeThis()) {
-                List<String> keywords = handler.getActiveFocusKeywords();
-
-                if (keywords != null) {
-                    for (String keyword : keywords) {
-                        TextView chip = createKeywordChip(keyword);
-                        focusKeywordsContainer.addView(chip);
-                    }
+            if (item.chips != null && !item.chips.isEmpty()) {
+                for (String keyword : item.chips) {
+                    TextView chip = createKeywordChip(keyword);
+                    focusKeywordsContainer.addView(chip);
                 }
             }
         }

@@ -3,6 +3,7 @@ package org.joinmastodon.android.algorithm;
 import org.joinmastodon.android.model.Status;
 
 import java.util.ArrayList;
+import java.util.AbstractMap;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -183,9 +184,11 @@ public class TFIDFCalculator {
             expandVectorWithTrigrams(vectorMap, termCounts.keySet());
         }
 
-        // 4. Apply size limit to prevent memory bloat
+        // 4. Apply size limit with IDF-aware prioritization
         if (vectorMap.size() > MAX_VECTOR_SIZE) {
-            vectorMap = trimVectorToTopTerms(vectorMap, MAX_VECTOR_SIZE);
+            synchronized (idfLock) {
+                vectorMap = trimVectorToTopTerms(vectorMap, MAX_VECTOR_SIZE, idfMap);
+            }
         }
 
         // 5. Calculate final norm
@@ -260,30 +263,61 @@ public class TFIDFCalculator {
     }
 
     /**
-     * Trims vector to top N terms by score.
+     * Trims vector to top N terms by IDF-adjusted score.
      * Memory guardrail to prevent bloated vectors on long posts.
+     *
+     * Uses IDF-adjusted scoring to prioritize discriminative (rare) terms:
+     * adjustedScore = rawScore * log(idfValue)
+     *
+     * This ensures terms with high IDF (rare, more discriminative) are kept
+     * over terms with high TF but low IDF (common words).
      */
-    private Map<String, Double> trimVectorToTopTerms(Map<String, Double> vector, int limit) {
+    private Map<String, Double> trimVectorToTopTerms(Map<String, Double> vector, int limit, Map<String, Double> idfMap) {
         if (vector.size() <= limit)
             return vector;
 
-        // Use a Min-Heap to keep the top K elements.
-        // We want to keep the largest values, so we remove the smallest.
+        // Use a Min-Heap to keep the top K elements by IDF-adjusted score.
+        // We want to keep the most discriminative terms, so we remove the least.
         PriorityQueue<Map.Entry<String, Double>> minHeap = new PriorityQueue<>(limit + 1,
-                (a, b) -> Double.compare(a.getValue(), b.getValue()));
+                (a, b) -> Double.compare(
+                        getIdfAdjustedScore(a.getKey(), a.getValue(), idfMap),
+                        getIdfAdjustedScore(b.getKey(), b.getValue(), idfMap)));
 
         for (Map.Entry<String, Double> entry : vector.entrySet()) {
-            minHeap.offer(entry);
+            double adjustedScore = getIdfAdjustedScore(entry.getKey(), entry.getValue(), idfMap);
+            Map.Entry<String, Double> adjustedEntry = new AbstractMap.SimpleEntry<>(entry.getKey(), adjustedScore);
+            minHeap.offer(adjustedEntry);
             if (minHeap.size() > limit) {
-                minHeap.poll(); // Remove the smallest
+                minHeap.poll(); // Remove the smallest (least IDF-adjusted score)
             }
         }
 
+        // Rebuild the vector with original scores (not adjusted scores)
         Map<String, Double> trimmed = new HashMap<>(limit);
         for (Map.Entry<String, Double> entry : minHeap) {
-            trimmed.put(entry.getKey(), entry.getValue());
+            // Retrieve the original raw TF-IDF score from the input vector
+            Double originalScore = vector.get(entry.getKey());
+            if (originalScore != null) {
+                trimmed.put(entry.getKey(), originalScore);
+            }
         }
         return trimmed;
+    }
+
+    /**
+     * Computes IDF-adjusted score for term prioritization during trimming.
+     *
+     * Formula: adjustedScore = rawScore * log(idfValue + 1)
+     *
+     * Using log(idf + 1) provides:
+     * - Monotonic increase with IDF (higher IDF = higher adjustment)
+     * - Conservative scaling (doesn't over-penalize moderately common terms)
+     * - Handles edge case where idfValue could be 0 or 1
+     */
+    private double getIdfAdjustedScore(String term, double rawScore, Map<String, Double> idfMap) {
+        double idfValue = idfMap.getOrDefault(term, 1.0);
+        double logIdf = Math.log(idfValue + 1.0);
+        return rawScore * logIdf;
     }
 
     // Overload for compatibility if you really need just the map (Warning: Lossy)

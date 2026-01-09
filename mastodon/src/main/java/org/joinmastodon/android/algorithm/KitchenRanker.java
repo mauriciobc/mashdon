@@ -1,0 +1,1020 @@
+package org.joinmastodon.android.algorithm;
+
+import android.util.Log;
+
+import org.joinmastodon.android.BuildConfig;
+import org.joinmastodon.android.model.FeedRecipe;
+import org.joinmastodon.android.model.Hashtag;
+import org.joinmastodon.android.model.Status;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+/**
+ * Ranks and sorts statuses based on kitchen configuration.
+ * 
+ * This class implements the KITCHEN stage of feed processing:
+ * - Score calculation with modifiers (freshness, sentiment, trending)
+ * - Heat filtering (percentile threshold)
+ * - Similarity clustering
+ * - Diversity filtering
+ * - Relevance-based or chronological sorting
+ */
+class KitchenRanker {
+    private static final String TAG = "KitchenRanker";
+    
+    private static final double RELEVANCE_HARD_FLOOR = 0.10;
+    private static final double RELEVANCE_TARGET_THRESHOLD = 0.15;
+    private static final double MIN_TERM_WEIGHT_FOR_SHARED_CHECK = 0.8;
+    private static final double MAX_ADDED_BOOST = 2.0;
+    private static final double K_SENSITIVITY = 20.0;
+    private static final int MAX_IDF_CACHE_SIZE = 10;
+    private static final int MAX_POSTS_FOR_CLUSTERING = 50;
+    
+    private final TrendAnalyzer trendAnalyzer;
+    private final SynonymDatabase synonymDatabase;
+    private final SimpleSentimentAnalyzer sentimentAnalyzer;
+    private final Map<String, Double> sentimentCache;
+    private final ConcurrentHashMap<String, IdfCacheEntry> idfCache;
+    private final Function<Status, Double> getCachedSentimentFunction;
+    
+    /**
+     * Record for IDF cache entries.
+     */
+    record IdfCacheEntry(Map<String, Double> idfMap, Set<String> postIds) {
+    }
+    
+    /**
+     * Internal class for status with score.
+     */
+    static class StatusWithScore {
+        final Status status;
+        final double score;
+
+        StatusWithScore(Status s, double sc) {
+            status = s;
+            score = sc;
+        }
+    }
+    
+    /**
+     * Result wrapper for trend analysis.
+     */
+    private static class TrendAnalysisResult {
+        final Map<String, Double> trendScores;
+        final FeedRecipe.KitchenConfig.Modifier trendingMod;
+        final TrendAnalyzer.ServerTrendContext serverContext;
+
+        TrendAnalysisResult(Map<String, Double> trendScores, FeedRecipe.KitchenConfig.Modifier trendingMod,
+                           TrendAnalyzer.ServerTrendContext serverContext) {
+            this.trendScores = trendScores;
+            this.trendingMod = trendingMod;
+            this.serverContext = serverContext;
+        }
+    }
+    
+    /**
+     * Result wrapper for Kitchen stage processing.
+     */
+    static class KitchenResult {
+        final List<Status> items;
+        final Map<String, Double> scoreMap;
+        final Set<String> hotPostIds;
+
+        KitchenResult(List<Status> items, Map<String, Double> scoreMap) {
+            this(items, scoreMap, Collections.emptySet());
+        }
+
+        KitchenResult(List<Status> items, Map<String, Double> scoreMap, Set<String> hotPostIds) {
+            this.items = items;
+            this.scoreMap = scoreMap;
+            this.hotPostIds = hotPostIds != null ? hotPostIds : Collections.emptySet();
+        }
+    }
+    
+    /**
+     * Creates a new KitchenRanker instance.
+     * 
+     * @param trendAnalyzer Trend analyzer for trending calculations
+     * @param synonymDatabase Synonym database for fuzzy matching
+     * @param sentimentAnalyzer Sentiment analyzer
+     * @param sentimentCache Cache for sentiment analysis results
+     * @param idfCache Cache for IDF index
+     * @param getCachedSentimentFunction Function to get cached sentiment score
+     */
+    KitchenRanker(TrendAnalyzer trendAnalyzer, SynonymDatabase synonymDatabase,
+                  SimpleSentimentAnalyzer sentimentAnalyzer, Map<String, Double> sentimentCache,
+                  ConcurrentHashMap<String, IdfCacheEntry> idfCache,
+                  Function<Status, Double> getCachedSentimentFunction) {
+        this.trendAnalyzer = trendAnalyzer;
+        this.synonymDatabase = synonymDatabase;
+        this.sentimentAnalyzer = sentimentAnalyzer;
+        this.sentimentCache = sentimentCache;
+        this.idfCache = idfCache;
+        this.getCachedSentimentFunction = getCachedSentimentFunction;
+    }
+    
+    /**
+     * Applies kitchen ranking and sorting to a list of statuses.
+     * 
+     * This method implements the KITCHEN stage of feed processing:
+     * 1. Calculates scores for all posts (base score + modifiers)
+     * 2. Applies heat filter (percentile threshold) if configured
+     * 3. Applies clustering and diversity filters if configured
+     * 4. Sorts posts by score or chronologically
+     * 
+     * @param input The list of statuses to rank (already filtered by DIET)
+     * @param config The kitchen configuration (modifiers, sort mode)
+     * @param logger Decision logger for tracking scoring decisions
+     * @param serverContext Cached trending data from server (hashtags, statuses)
+     * @return KitchenResult containing ranked list, score map, and hot post IDs
+     */
+    KitchenResult rank(List<Status> input, FeedRecipe.KitchenConfig config, FeedDecisionLogger logger,
+                      TrendAnalyzer.ServerTrendContext serverContext) {
+        if (config == null)
+            return new KitchenResult(input, Collections.emptyMap());
+
+        java.time.Instant now = java.time.Instant.now();
+
+        // Calculate trend scores if needed
+        TrendAnalysisResult trendAnalysis = calculateTrendScores(input, config, serverContext);
+        Map<String, Double> trendScores = trendAnalysis.trendScores;
+        FeedRecipe.KitchenConfig.Modifier trendingMod = trendAnalysis.trendingMod;
+        TrendAnalyzer.ServerTrendContext finalServerContext = trendAnalysis.serverContext;
+
+        // Calculate scores for all posts
+        List<StatusWithScore> scored = calculateAllScores(input, config, now, trendScores, finalServerContext, trendingMod, logger);
+
+        // Calculate P90 threshold before filtering for hot badge (always calculate, even if heat filter is disabled)
+        double p90Threshold = calculatePercentile(scored, 90);
+
+        // Apply heat filter if configured
+        applyHeatFilter(scored, config, logger);
+
+        // Unwrap scored for clustering steps
+        List<Status> currentList = unwrapScoredList(scored);
+        Map<String, Double> scoreMapForClustering = buildScoreMapForClustering(scored);
+
+        // Apply clustering and diversity filters
+        currentList = applyClusteringAndDiversity(currentList, config, scoreMapForClustering, logger);
+
+        // Build final score map and mark hot posts
+        Map<String, Double> scoreMap = new HashMap<>();
+        Set<String> hotPostIds = new HashSet<>();
+        buildScoreMapAndHotPosts(scored, scoreMap, hotPostIds, p90Threshold);
+
+        // Sort results
+        List<Status> finalList = applySorting(currentList, config, scoreMap, now, trendScores, finalServerContext, trendingMod, logger);
+
+        return new KitchenResult(finalList, scoreMap, hotPostIds);
+    }
+    
+    /**
+     * Calculates trend scores if trending modifier is enabled.
+     */
+    private TrendAnalysisResult calculateTrendScores(List<Status> input, FeedRecipe.KitchenConfig config,
+                                                     TrendAnalyzer.ServerTrendContext serverContext) {
+        Map<String, Double> trendScores = null;
+        FeedRecipe.KitchenConfig.Modifier trendingMod = null;
+        boolean hasTrendingModifier = config.modifiers != null &&
+                config.modifiers.stream().anyMatch(m -> "trending".equals(m.type));
+
+        if (hasTrendingModifier) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("trending".equals(mod.type)) {
+                    trendingMod = mod;
+                    break;
+                }
+            }
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, String.format("Before analyzeHybridTrends call: inputSize=%d, inputNull=%s, serverContextNull=%s, serverContextHasTags=%d",
+                        input != null ? input.size() : 0, input == null, serverContext == null,
+                        serverContext != null && serverContext.trendingHashtags != null
+                                ? serverContext.trendingHashtags.size()
+                                : 0));
+            }
+            // Hybrid Analysis with Server Context
+            trendScores = trendAnalyzer.analyzeHybridTrends(input,
+                    serverContext != null ? serverContext : TrendAnalyzer.ServerTrendContext.EMPTY);
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, String.format("After analyzeHybridTrends call: trendScoresNull=%s, trendScoresEmpty=%s, trendScoresSize=%d",
+                        trendScores == null, trendScores != null && trendScores.isEmpty(),
+                        trendScores != null ? trendScores.size() : 0));
+            }
+        }
+
+        TrendAnalyzer.ServerTrendContext finalServerContext = serverContext != null ? serverContext
+                : TrendAnalyzer.ServerTrendContext.EMPTY;
+
+        return new TrendAnalysisResult(trendScores, trendingMod, finalServerContext);
+    }
+    
+    /**
+     * Calculates scores for all statuses.
+     */
+    private List<StatusWithScore> calculateAllScores(List<Status> input, FeedRecipe.KitchenConfig config,
+                                                     java.time.Instant now, Map<String, Double> trendScores,
+                                                     TrendAnalyzer.ServerTrendContext serverContext,
+                                                     FeedRecipe.KitchenConfig.Modifier trendingMod,
+                                                     FeedDecisionLogger logger) {
+        List<StatusWithScore> scored = new ArrayList<>();
+        for (Status s : input) {
+            double score = calculateScore(s, config, now, trendScores, serverContext, trendingMod, logger);
+            scored.add(new StatusWithScore(s, score));
+        }
+        return scored;
+    }
+    
+    /**
+     * Unwraps scored list to get status list.
+     */
+    private List<Status> unwrapScoredList(List<StatusWithScore> scored) {
+        List<Status> currentList = new ArrayList<>();
+        for (StatusWithScore statusWithScore : scored) {
+            currentList.add(statusWithScore.status);
+        }
+        return currentList;
+    }
+    
+    /**
+     * Builds score map for clustering from scored list.
+     */
+    private Map<String, Double> buildScoreMapForClustering(List<StatusWithScore> scored) {
+        Map<String, Double> scoreMapForClustering = new HashMap<>();
+        for (StatusWithScore statusWithScore : scored) {
+            Status content = statusWithScore.status.reblog != null ? statusWithScore.status.reblog : statusWithScore.status;
+            if (content.id != null) {
+                scoreMapForClustering.put(content.id, statusWithScore.score);
+            }
+        }
+        return scoreMapForClustering;
+    }
+    
+    /**
+     * Applies heat filter (percentile threshold) if configured.
+     */
+    private void applyHeatFilter(List<StatusWithScore> scored, FeedRecipe.KitchenConfig config,
+                                 FeedDecisionLogger logger) {
+        if (config.modifiers == null) {
+            return;
+        }
+
+        for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+            if ("heat".equals(mod.type) && mod.percentileThreshold != null) {
+                applyHeatFilterForModifier(scored, mod, logger);
+            }
+        }
+    }
+    
+    /**
+     * Applies heat filter for a specific modifier configuration.
+     */
+    private void applyHeatFilterForModifier(List<StatusWithScore> scored, FeedRecipe.KitchenConfig.Modifier mod,
+                                           FeedDecisionLogger logger) {
+        // Save original list for potential fallback
+        List<StatusWithScore> originalScored = new ArrayList<>(scored);
+
+        int originalPercentile = mod.percentileThreshold;
+
+        // Validate and normalize percentile to expected values (P50, P75, P90)
+        if (originalPercentile != 50 && originalPercentile != 75 && originalPercentile != 90
+                && originalPercentile > 0) {
+            int rawPercentile = originalPercentile;
+            // Map to nearest valid percentile
+            if (originalPercentile < 62) { // < 62.5 -> P50
+                originalPercentile = 50;
+            } else if (originalPercentile < 82) { // < 82.5 -> P75
+                originalPercentile = 75;
+            } else { // >= 82.5 -> P90
+                originalPercentile = 90;
+            }
+            Log.w(TAG, String.format("KITCHEN heat: Invalid percentile %d normalized to P%d",
+                    rawPercentile, originalPercentile));
+        }
+
+        int beforeCount = scored.size();
+        double threshold = calculatePercentile(scored, originalPercentile);
+
+        // Use <= for threshold comparison to properly filter posts AT the threshold
+        final double finalThreshold = threshold;
+
+        // Count how many would be filtered
+        long wouldFilter = scored.stream().filter(statusWithScore -> statusWithScore.score <= finalThreshold).count();
+
+        // Safety check: don't filter ALL posts (keep at least 1)
+        if (wouldFilter >= beforeCount && beforeCount > 0) {
+            Log.w(TAG, String.format(
+                    "KITCHEN heat: P%d threshold=%.2f would filter ALL posts, falling back to < comparison",
+                    originalPercentile, threshold));
+            scored.removeIf(statusWithScore -> statusWithScore.score < finalThreshold);
+        } else {
+            scored.removeIf(statusWithScore -> statusWithScore.score <= finalThreshold);
+        }
+
+        int afterCount = scored.size();
+        int filteredCount = beforeCount - afterCount;
+        double filterRate = beforeCount > 0 ? (filteredCount * 100.0 / beforeCount) : 0;
+
+        // Fallback cascade if filtering results in < 5 posts
+        if (afterCount < 5 && beforeCount >= 5) {
+            Log.i(TAG, String.format(
+                    "KITCHEN heat: P%d returned only %d posts (< 5), initiating fallback cascade",
+                    originalPercentile, afterCount));
+
+            // Determine fallback percentiles based on current percentile
+            int[] fallbackPercentiles;
+            if (originalPercentile == 90) {
+                fallbackPercentiles = new int[] { 75, 50, -1 }; // -1 = disable (return all)
+            } else if (originalPercentile == 75) {
+                fallbackPercentiles = new int[] { 50, -1 };
+            } else {
+                fallbackPercentiles = new int[] { -1 }; // P50 is minimum, only disable
+            }
+
+            for (int fallbackPercentile : fallbackPercentiles) {
+                if (fallbackPercentile == -1) {
+                    // Last resort: return all posts (chronological)
+                    Log.w(TAG, String.format(
+                            "KITCHEN heat: All fallbacks exhausted, disabling heat filter (returning all %d posts)",
+                            beforeCount));
+                    scored.clear();
+                    scored.addAll(originalScored);
+
+                    if (logger != null) {
+                        logger.logFallback(String.format(
+                                "heat_disabled: Fell back from P%d to no filter (%d -> %d posts)",
+                                originalPercentile, afterCount, beforeCount));
+                        logger.logHeatFilter(0, 0.0, beforeCount, beforeCount);
+                    }
+                    break;
+                }
+
+                // Restore original list
+                scored.clear();
+                scored.addAll(originalScored);
+
+                // Re-apply with fallback percentile
+                threshold = calculatePercentile(scored, fallbackPercentile);
+                final double fallbackThreshold = threshold;
+
+                // Apply filter
+                wouldFilter = scored.stream().filter(statusWithScore -> statusWithScore.score <= fallbackThreshold).count();
+                if (wouldFilter >= scored.size() && scored.size() > 0) {
+                    scored.removeIf(statusWithScore -> statusWithScore.score < fallbackThreshold);
+                } else {
+                    scored.removeIf(statusWithScore -> statusWithScore.score <= fallbackThreshold);
+                }
+
+                int fallbackAfterCount = scored.size();
+                if (fallbackAfterCount >= 5) {
+                    // Success: we have at least 5 posts
+                    Log.i(TAG, String.format(
+                            "KITCHEN heat: Fallback P%d threshold=%.2f, before=%d, after=%d",
+                            fallbackPercentile, threshold, beforeCount, fallbackAfterCount));
+
+                    if (logger != null) {
+                        logger.logFallback(String.format(
+                                "heat_fallback: Fell back from P%d to P%d (%d -> %d posts)",
+                                originalPercentile, fallbackPercentile, afterCount, fallbackAfterCount));
+                        logger.logHeatFilter(fallbackPercentile, threshold, beforeCount, fallbackAfterCount);
+                    }
+                    break;
+                }
+                // Still < 5, continue to next fallback
+                Log.v(TAG, String.format(
+                        "KITCHEN heat: Fallback P%d still insufficient (%d posts), trying next",
+                        fallbackPercentile, fallbackAfterCount));
+            }
+        } else {
+            // Normal behavior: log result
+            Log.i(TAG, String.format(
+                    "KITCHEN heat: P%d threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
+                    originalPercentile, threshold, beforeCount, afterCount, filteredCount, filterRate));
+
+            if (logger != null) {
+                logger.logHeatFilter(originalPercentile, threshold, beforeCount, afterCount);
+            }
+        }
+    }
+    
+    /**
+     * Applies clustering and diversity filters if configured.
+     */
+    private List<Status> applyClusteringAndDiversity(List<Status> currentList, FeedRecipe.KitchenConfig config,
+                                                     Map<String, Double> scoreMapForClustering,
+                                                     FeedDecisionLogger logger) {
+        if (config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("similarity_cluster".equals(mod.type)) {
+                    currentList = applySimilarityClustering(currentList, mod, scoreMapForClustering);
+                } else if ("diversity".equals(mod.type)) {
+                    currentList = applyDiversity(currentList, mod, logger);
+                }
+            }
+        }
+        return currentList;
+    }
+    
+    /**
+     * Builds final score map and marks hot posts based on P90 threshold.
+     */
+    private void buildScoreMapAndHotPosts(List<StatusWithScore> scored, Map<String, Double> scoreMap,
+                                         Set<String> hotPostIds, double p90Threshold) {
+        final double finalP90Threshold = p90Threshold; // Capture for lambda
+        for (StatusWithScore statusWithScore : scored) {
+            Status content = statusWithScore.status.reblog != null ? statusWithScore.status.reblog : statusWithScore.status;
+            if (content.id != null) {
+                scoreMap.put(content.id, statusWithScore.score);
+                // Mark as hot if score > P90 threshold
+                if (finalP90Threshold > 0 && statusWithScore.score > finalP90Threshold) {
+                    hotPostIds.add(content.id);
+                }
+            }
+        }
+    }
+    
+    /**
+     * Applies sorting based on configuration (relevance, chronological, or score-based).
+     */
+    private List<Status> applySorting(List<Status> currentList, FeedRecipe.KitchenConfig config,
+                                     Map<String, Double> scoreMap, java.time.Instant now,
+                                     Map<String, Double> trendScores, TrendAnalyzer.ServerTrendContext serverContext,
+                                     FeedRecipe.KitchenConfig.Modifier trendingMod, FeedDecisionLogger logger) {
+        if (config.activeFocusKeywords != null && !config.activeFocusKeywords.isEmpty()) {
+            // User has an active "More Like This" focus - apply relevance-based sorting
+            logWithTrace("Active focus keywords detected: " + config.activeFocusKeywords);
+            // Pass weights and fuzzy toggle from recipe config
+            return applyRelevanceSort(currentList, config.activeFocusKeywords,
+                    config.activeFocusWeights, config.enableFuzzyMatching, logger);
+        } else if ("chronological".equals(config.baseSort)) {
+            Collections.sort(currentList, createChronologicalComparator());
+            return currentList;
+        } else {
+            // Use cached scores when available, otherwise recalculate
+            final Map<String, Double> finalTrendScores = trendScores;
+            final FeedRecipe.KitchenConfig.Modifier finalTrendingMod = trendingMod;
+            final TrendAnalyzer.ServerTrendContext finalServerContext = serverContext;
+
+            Collections.sort(currentList, createScoreComparator(scoreMap, status -> calculateScore(status, config, now,
+                    finalTrendScores, finalServerContext, finalTrendingMod, null)));
+            return currentList;
+        }
+    }
+    
+    /**
+     * Calculates a relevance score for a status based on engagement and modifiers.
+     */
+    private double calculateScore(Status status, FeedRecipe.KitchenConfig config, java.time.Instant now,
+            Map<String, Double> trendScores, TrendAnalyzer.ServerTrendContext serverContext,
+            FeedRecipe.KitchenConfig.Modifier trendingMod,
+            FeedDecisionLogger logger) {
+        Status content = status.reblog != null ? status.reblog : status;
+
+        // Time-Based Floor: Calculate post age in hours (minimum 0.1 to avoid division by zero)
+        double ageHours = 0.1; // Default for posts without date
+        if (content.createdAt != null) {
+            long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
+            ageHours = Math.max(0.1, ageMinutes / 60.0);
+        }
+
+        // Time bonus: decays rapidly (1.0 for 1h post, 10.0 for 6min post, 0.1 for 10h post)
+        double timeBonus = 1.0 / ageHours;
+
+        // Interaction score: standard formula
+        double interactionScore = (content.favouritesCount * 1.0) +
+                (content.reblogsCount * 2.5) +
+                (content.repliesCount * 1.5);
+
+        // Final base score: combines both (addition, not multiplication)
+        // This solves the "Cold Start" problem - new posts without engagement don't have zero score
+        double score = interactionScore + timeBonus;
+
+        if (BuildConfig.DEBUG) {
+            Log.v(TAG,
+                    String.format(
+                            "KITCHEN base_score: id=%s ageHours=%.2f timeBonus=%.2f interactionScore=%.2f baseScore=%.2f",
+                            status.id, ageHours, timeBonus, interactionScore, score));
+        }
+
+        DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
+        breakdown.base = score;
+
+        if (config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0
+                        && content.createdAt != null) {
+                    long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
+                    if (ageMinutes < 0) {
+                        breakdown.freshnessFactor = 1.0;
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min (future post), factor=1.0",
+                                    status.id, ageMinutes));
+                        }
+                    } else {
+                        double factor = Math.max(0.0, Math.min(1.0, 1.0 - ((double) ageMinutes / mod.decayMinutes)));
+                        score *= factor;
+                        breakdown.freshnessFactor = factor;
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min, decay=%d min, factor=%.2f",
+                                    status.id, ageMinutes, mod.decayMinutes, factor));
+                        }
+                    }
+                }
+                if ("sentiment_boost".equals(mod.type) && mod.sentimentBoost != null) {
+                    double sentiment = getCachedSentimentFunction.apply(status);
+                    sentiment = validateDouble(sentiment, true, 0.0);
+                    double validSentimentBoost = mod.sentimentBoost;
+
+                    if (sentiment > 0.0 && validSentimentBoost > 0.0) {
+                        double boost = 1.0 + (sentiment * validSentimentBoost);
+                        score *= boost;
+                        breakdown.sentimentBoost = boost;
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG,
+                                    String.format("KITCHEN sentiment: id=%s sentiment=%.2f, boost_mult=%.2f, result=%.2f",
+                                            status.id, sentiment, validSentimentBoost, boost));
+                        }
+                    } else {
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG,
+                                    String.format(
+                                            "KITCHEN sentiment: id=%s sentiment=%.2f (not boosted, <= 0.0 or invalid)",
+                                            status.id, sentiment));
+                        }
+                    }
+                }
+                if ("trending".equals(mod.type) && trendScores != null && !trendScores.isEmpty()) {
+                    // Manual calculation of max tag score
+                    double postTrendScore = 0.0;
+                    if (content.tags != null) {
+                        for (Hashtag tag : content.tags) {
+                            if (tag.name != null) {
+                                Double val = trendScores.get(tag.name.toLowerCase());
+                                if (val != null) {
+                                    postTrendScore = Math.max(postTrendScore, val);
+                                }
+                            }
+                        }
+                    }
+
+                    // Also check if the STATUS itself is trending globally (Server Context)
+                    if (serverContext != null && content.id != null
+                            && serverContext.trendingStatusIds.contains(content.id)) {
+                        postTrendScore += 5.0;
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG, "KITCHEN trending: id=" + content.id + " is in GLOBAL TRENDING STATUSES. Boosted.");
+                        }
+                    }
+
+                    postTrendScore = validateDouble(postTrendScore, false, 0.0);
+
+                    double threshold = (mod.growthThreshold != null && mod.growthThreshold > 0.0) ? mod.growthThreshold
+                            : 0.3;
+
+                    if (postTrendScore >= threshold) {
+                        // Soft Saturation using Hill Equation
+                        double boost = 1.0 + (MAX_ADDED_BOOST * (postTrendScore / (postTrendScore + K_SENSITIVITY)));
+
+                        score *= boost;
+
+                        breakdown.trendBoost = boost;
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG, String.format(
+                                    "KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f, boost=%.2fx (soft saturation)",
+                                    status.id, postTrendScore, threshold, boost));
+                        }
+                    } else {
+                        if (BuildConfig.DEBUG) {
+                            Log.v(TAG, String.format(
+                                    "KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f (not boosted, below threshold)",
+                                    status.id, postTrendScore, threshold));
+                        }
+                    }
+                } else if ("trending".equals(mod.type)) {
+                    if (BuildConfig.DEBUG) {
+                        Log.v(TAG, String.format("KITCHEN trending: id=%s (not analyzed: trendScores=%s)",
+                                status.id, trendScores == null ? "null" : "empty"));
+                    }
+                }
+            }
+        }
+
+        score = validateDouble(score, false, breakdown.base);
+        breakdown.finalScore = score;
+
+        if (logger != null) {
+            logger.logKitchenScore(status, breakdown);
+        }
+
+        return score;
+    }
+    
+    /**
+     * Validates a double value, ensuring it's not NaN, Infinity, or negative when not allowed.
+     */
+    private double validateDouble(double value, boolean allowNegative, double defaultValue) {
+        if (Double.isNaN(value) || Double.isInfinite(value)) {
+            Log.w(TAG, "Invalid double value detected: " + value + ", using default: " + defaultValue);
+            return defaultValue;
+        }
+        if (!allowNegative && value < 0.0) {
+            Log.w(TAG, "Negative value not allowed: " + value + ", using default: " + defaultValue);
+            return defaultValue;
+        }
+        return value;
+    }
+    
+    /**
+     * Calculates percentile threshold from a list of scored items.
+     */
+    private double calculatePercentile(List<StatusWithScore> items, int percentile) {
+        if (items.isEmpty())
+            return 0;
+        if (percentile <= 0)
+            return -1.0; // Cool (show all) -1 ensures score >= 0 passes
+
+        List<Double> scores = new ArrayList<>();
+        for (StatusWithScore item : items) {
+            scores.add(item.score);
+        }
+
+        if (percentile >= 100) {
+            return Collections.max(scores);
+        }
+
+        Collections.sort(scores);
+        int index = (int) Math.ceil(percentile / 100.0 * scores.size()) - 1;
+        return scores.get(Math.max(0, index));
+    }
+    
+    /**
+     * Applies similarity clustering to a list of posts.
+     */
+    private List<Status> applySimilarityClustering(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod,
+            Map<String, Double> scoreMap) {
+        // Optimization: Don't cluster if too few posts (need critical mass)
+        if (posts.size() < 10)
+            return posts;
+
+        List<Status> postsToCluster = posts;
+        if (posts.size() > MAX_POSTS_FOR_CLUSTERING) {
+            // Sort by score (highest first) and take top N
+            postsToCluster = posts.stream()
+                    .sorted((s1, s2) -> {
+                        Status c1 = s1.reblog != null ? s1.reblog : s1;
+                        Status c2 = s2.reblog != null ? s2.reblog : s2;
+                        Double score1 = scoreMap.getOrDefault(c1.id, 0.0);
+                        Double score2 = scoreMap.getOrDefault(c2.id, 0.0);
+                        return Double.compare(score2, score1); // Descending order
+                    })
+                    .limit(MAX_POSTS_FOR_CLUSTERING)
+                    .collect(java.util.stream.Collectors.toList());
+            Log.i(TAG, String.format(
+                    "Clustering: Limited from %d to top %d posts by score to improve performance",
+                    posts.size(), postsToCluster.size()));
+        }
+
+        logWithTrace("Starting Similarity Clustering on " + postsToCluster.size() + " posts");
+
+        PostSimilarityCalculator simCalc = new PostSimilarityCalculator();
+        simCalc.prepare(postsToCluster);
+
+        KMeansClustering clustering = new KMeansClustering();
+        // Optimization: Limit max clusters to 5 to avoid O(N*K) explosion
+        int k = Math.min(5, Math.max(1, postsToCluster.size() / 10));
+
+        List<PostCluster> clusters = clustering.cluster(postsToCluster, k, simCalc);
+
+        ClusterSelector selector = new ClusterSelector();
+        int maxPerCluster = mod.maxPerCluster != null ? mod.maxPerCluster : 1;
+        String strategyStr = mod.clusterStrategy != null ? mod.clusterStrategy : "best_score";
+
+        ClusterSelector.Strategy strategy;
+        switch (strategyStr) {
+            case "most_recent":
+                strategy = ClusterSelector.Strategy.MOST_RECENT;
+                break;
+            case "centroid":
+                strategy = ClusterSelector.Strategy.CENTROID_THEN_SCORE;
+                break;
+            case "best_score":
+            default:
+                strategy = ClusterSelector.Strategy.BEST_SCORE;
+                break;
+        }
+
+        java.util.Comparator<Status> engagementComparator = (s1, s2) -> {
+            Status c1 = s1.reblog != null ? s1.reblog : s1;
+            Status c2 = s2.reblog != null ? s2.reblog : s2;
+            double score1 = (c1.favouritesCount * 1.0) + (c1.reblogsCount * 2.5) + (c1.repliesCount * 1.5);
+            double score2 = (c2.favouritesCount * 1.0) + (c2.reblogsCount * 2.5) + (c2.repliesCount * 1.5);
+            return Double.compare(score2, score1);
+        };
+
+        List<Status> clusteredResult = selector.selectDiversePosts(clusters, maxPerCluster, strategy,
+                engagementComparator);
+
+        // Fix for dropped posts: Ensure all original posts are retained
+        List<Status> finalResult = new ArrayList<>(clusteredResult);
+
+        // Build a set of IDs currently in the result for fast lookup
+        Set<String> includedIds = new HashSet<>();
+        for (Status s : finalResult) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                includedIds.add(content.id);
+            }
+        }
+
+        // Collect non-included posts and sort by score (descending) before appending
+        List<Status> nonIncludedPosts = new ArrayList<>();
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null && !includedIds.contains(content.id)) {
+                nonIncludedPosts.add(s);
+            }
+        }
+
+        // Sort non-included posts by score (descending) using the same scoreMap
+        nonIncludedPosts.sort((s1, s2) -> {
+            Status c1 = s1.reblog != null ? s1.reblog : s1;
+            Status c2 = s2.reblog != null ? s2.reblog : s2;
+            Double score1 = scoreMap.getOrDefault(c1.id, 0.0);
+            Double score2 = scoreMap.getOrDefault(c2.id, 0.0);
+            return Double.compare(score2, score1); // Descending order
+        });
+
+        finalResult.addAll(nonIncludedPosts);
+
+        if (posts.size() > MAX_POSTS_FOR_CLUSTERING) {
+            Log.i(TAG, String.format(
+                    "Clustering: Limited subset of %d posts for performance, but retained all %d original posts",
+                    MAX_POSTS_FOR_CLUSTERING, finalResult.size()));
+        }
+
+        return finalResult;
+    }
+    
+    /**
+     * Applies diversity filter to a list of posts.
+     */
+    private List<Status> applyDiversity(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod,
+            FeedDecisionLogger logger) {
+        if (posts.isEmpty())
+            return posts;
+
+        List<Status> result = new ArrayList<>();
+        Map<String, Integer> authorCounts = new HashMap<>();
+        Map<String, Integer> instanceCounts = new HashMap<>();
+
+        int maxPerDimension = mod.maxPerCluster != null ? mod.maxPerCluster : 1;
+
+        for (Status s : posts) {
+            boolean allow = true;
+
+            if (mod.diversityDimensions == null || mod.diversityDimensions.contains("author")) {
+                String authorId = s.account != null ? s.account.id : "unknown";
+                int count = authorCounts.getOrDefault(authorId, 0);
+                if (count >= maxPerDimension) {
+                    allow = false;
+                } else {
+                    authorCounts.put(authorId, count + 1);
+                }
+            }
+
+            if (allow) {
+                // Track instance counts for logging
+                if (s.account != null && s.account.url != null) {
+                    String host = java.net.URI.create(s.account.url).getHost();
+                    if (host != null) {
+                        instanceCounts.put(host, instanceCounts.getOrDefault(host, 0) + 1);
+                    }
+                }
+            }
+
+            if (allow) {
+                result.add(s);
+            }
+        }
+
+        if (logger != null) {
+            logger.logDiversityStats(authorCounts, instanceCounts);
+        }
+
+        return result;
+    }
+    
+    /**
+     * Applies relevance-based sorting using saved focus keywords.
+     */
+    private List<Status> applyRelevanceSort(List<Status> posts, List<String> focusKeywords,
+            List<Double> focusWeights, boolean enableFuzzy, FeedDecisionLogger logger) {
+        if (posts == null || posts.isEmpty() || focusKeywords == null || focusKeywords.isEmpty()) {
+            return posts;
+        }
+
+        logWithTrace("Applying Relevance Sort with keywords: " + focusKeywords +
+                (focusWeights != null ? " weights: " + focusWeights : " (equal weights)"));
+
+        // 1. Build TF-IDF index from current feed (with caching)
+        TFIDFCalculator tfidfCalculator = new TFIDFCalculator(synonymDatabase);
+        tfidfCalculator.setFuzzyMatchingEnabled(enableFuzzy);
+
+        String corpusHash = getCorpusHash(posts);
+        Set<String> currentIds = extractPostIds(posts);
+        IdfCacheEntry cachedEntry = idfCache.get(corpusHash);
+
+        // Check if cache is valid (same corpus)
+        if (cachedEntry != null && cachedEntry.postIds.equals(currentIds)) {
+            // Cache hit: use cached IDF map
+            tfidfCalculator.setIdfMap(cachedEntry.idfMap);
+            logWithTrace("Using cached IDF index for corpus hash: " + corpusHash);
+        } else {
+            // Cache miss: rebuild and cache
+            tfidfCalculator.buildIDFIndex(posts);
+            updateIdfCache(corpusHash, tfidfCalculator.getIdfMap(), currentIds);
+        }
+
+        // 2. Recreate reference vector from saved keywords (with weights if available)
+        TFIDFCalculator.SparseVector referenceVector = FeedChefUtils.createReferenceVectorFromKeywords(focusKeywords,
+                focusWeights);
+
+        // 3. Calculate vectors for all posts
+        Map<String, TFIDFCalculator.SparseVector> feedVectors = new HashMap<>();
+        for (Status s : posts) {
+            if (s.id != null) {
+                feedVectors.put(s.id, tfidfCalculator.calculateTFIDFVector(s));
+            }
+        }
+
+        // 4. Create relevance comparator and sort
+        RelevanceComparator comparator = new RelevanceComparator(referenceVector, feedVectors, tfidfCalculator);
+
+        // Apply similarity filter with dynamic inclusion for posts near threshold
+        List<Status> filtered = new ArrayList<>();
+        int droppedCount = 0;
+
+        for (Status s : posts) {
+            if (s.id == null)
+                continue;
+
+            double similarity = comparator.getScore(s.id);
+            boolean keep = false;
+
+            if (similarity >= RELEVANCE_TARGET_THRESHOLD) {
+                keep = true;
+            } else if (similarity > RELEVANCE_HARD_FLOOR) {
+                // Dynamic Inclusion: Check for at least one strong shared keyword
+                TFIDFCalculator.SparseVector candidateVector = feedVectors.get(s.id);
+                if (candidateVector != null && hasSignificantSharedTerm(referenceVector, candidateVector)) {
+                    keep = true;
+                }
+            }
+
+            if (keep) {
+                filtered.add(s);
+            } else {
+                droppedCount++;
+            }
+        }
+
+        logWithTrace(String.format("Relevance Filter: kept %d, dropped %d (threshold=%.2f, floor=%.2f)",
+                filtered.size(), droppedCount, RELEVANCE_TARGET_THRESHOLD, RELEVANCE_HARD_FLOOR));
+
+        Collections.sort(filtered, comparator);
+
+        // 5. Log top relevance results for debugging
+        for (int i = 0; i < Math.min(5, filtered.size()); i++) {
+            Status s = filtered.get(i);
+            double score = comparator.getScore(s.id);
+            logDebug(String.format("RELEVANCE_SORT rank=%d, similarity=%.3f, focus=%s, id=%s",
+                    i + 1, score, focusKeywords, s.id));
+        }
+
+        return filtered;
+    }
+    
+    /**
+     * Helper for Dynamic Inclusion - checks for strong shared keywords (ignoring fuzzy matches).
+     */
+    private boolean hasSignificantSharedTerm(TFIDFCalculator.SparseVector v1, TFIDFCalculator.SparseVector v2) {
+        for (String term : v1.vector.keySet()) {
+            // Ignore weak terms (synonyms/trigrams/low-weight keywords) for this check
+            Double weight = v1.vector.get(term);
+            if (weight == null || weight < MIN_TERM_WEIGHT_FOR_SHARED_CHECK)
+                continue;
+
+            if (v2.vector.containsKey(term)) {
+                return true; // Found a strong shared keyword
+            }
+        }
+        return false;
+    }
+    
+    /**
+     * Generates a cache key for IDF index based on corpus IDs.
+     */
+    private String getCorpusHash(List<Status> posts) {
+        if (posts == null || posts.isEmpty()) {
+            return "empty";
+        }
+
+        Set<String> ids = new HashSet<>();
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                ids.add(content.id);
+            }
+        }
+
+        // Use size + first 10 sorted IDs for cache key (balance between uniqueness and performance)
+        return String.valueOf(ids.size()) + "_" + ids.stream()
+                .sorted()
+                .limit(10)
+                .collect(java.util.stream.Collectors.joining("_"));
+    }
+    
+    /**
+     * Extracts all IDs from a list of posts.
+     */
+    private Set<String> extractPostIds(List<Status> posts) {
+        Set<String> ids = new HashSet<>();
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                ids.add(content.id);
+            }
+        }
+        return ids;
+    }
+    
+    /**
+     * Updates the IDF cache with eviction when cache size exceeds limit.
+     */
+    private void updateIdfCache(String corpusHash, Map<String, Double> idfMap, Set<String> postIds) {
+        // Evict oldest entry if at capacity (simple eviction, not strictly LRU)
+        if (idfCache.size() >= MAX_IDF_CACHE_SIZE) {
+            // Remove first available key (approximate FIFO)
+            String keyToRemove = idfCache.keySet().iterator().next();
+            idfCache.remove(keyToRemove);
+        }
+        // Store entry atomically with defensive copies to ensure thread safety
+        idfCache.put(corpusHash, new IdfCacheEntry(
+                new HashMap<>(idfMap),
+                new HashSet<>(postIds)));
+    }
+    
+    /**
+     * Creates a chronological comparator for sorting statuses.
+     */
+    static Comparator<Status> createChronologicalComparator() {
+        return (a, b) -> {
+            Status contentA = a.reblog != null ? a.reblog : a;
+            Status contentB = b.reblog != null ? b.reblog : b;
+            if (contentB.createdAt == null)
+                return -1;
+            if (contentA.createdAt == null)
+                return 1;
+            return contentB.createdAt.compareTo(contentA.createdAt);
+        };
+    }
+    
+    /**
+     * Creates a score-based comparator for sorting statuses.
+     */
+    static Comparator<Status> createScoreComparator(Map<String, Double> scoreMap,
+            Function<Status, Double> fallback) {
+        return (a, b) -> {
+            Status contentA = a.reblog != null ? a.reblog : a;
+            Status contentB = b.reblog != null ? b.reblog : b;
+            Double scoreA = (contentA.id != null) ? scoreMap.get(contentA.id) : null;
+            Double scoreB = (contentB.id != null) ? scoreMap.get(contentB.id) : null;
+
+            if (scoreA == null)
+                scoreA = fallback != null ? fallback.apply(a) : 0.0;
+            if (scoreB == null)
+                scoreB = fallback != null ? fallback.apply(b) : 0.0;
+
+            return Double.compare(scoreB, scoreA);
+        };
+    }
+    
+    /**
+     * Logging helper methods.
+     */
+    private void logWithTrace(String message) {
+        Log.d(TAG, "FEED_TRACE: " + message);
+    }
+
+    private void logDebug(String message) {
+        Log.d(TAG, message);
+    }
+}

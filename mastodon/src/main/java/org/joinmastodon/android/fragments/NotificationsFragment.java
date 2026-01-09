@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.Menu;
 import android.view.MenuInflater;
@@ -21,6 +23,7 @@ import com.squareup.otto.Subscribe;
 import org.joinmastodon.android.E;
 import org.joinmastodon.android.GlobalUserPreferences;
 import org.joinmastodon.android.R;
+import org.joinmastodon.android.api.MastodonErrorResponse;
 import org.joinmastodon.android.api.requests.accounts.GetFollowRequests;
 import org.joinmastodon.android.api.requests.markers.SaveMarkers;
 import org.joinmastodon.android.api.requests.notifications.PleromaMarkNotificationsRead;
@@ -180,14 +183,47 @@ public class NotificationsFragment extends MastodonToolbarFragment implements Sc
 		if(allNotificationsFragment.getData().isEmpty()) return;
 		String id=allNotificationsFragment.getData().get(0).id;
 		if(ObjectIdComparator.INSTANCE.compare(id, realUnreadMarker)>0){
-			new SaveMarkers(null, id).exec(accountID);
-			if (allNotificationsFragment.isInstanceAkkoma()) {
-				new PleromaMarkNotificationsRead(id).exec(accountID);
-			}
-			AccountSessionManager.get(accountID).setNotificationsMarker(id, true);
-			realUnreadMarker=id;
-			updateMarkAllReadButton();
+			saveNotificationsMarkerWithRetry(id, 0);
 		}
+	}
+
+	/**
+	 * Salva marker de notificações com retry automático em caso de erro 409 (Conflict).
+	 * O erro 409 ocorre quando há conflito de versão no servidor, indicando
+	 * que outro cliente atualizou o marker. Fazemos retry após um delay curto.
+	 */
+	private void saveNotificationsMarkerWithRetry(String id, int retryCount) {
+		if (retryCount > 2) {
+			// Máximo de 2 retries para evitar loops infinitos
+			return;
+		}
+
+		new SaveMarkers(null, id)
+				.setCallback(new Callback<>(){
+					@Override
+					public void onSuccess(org.joinmastodon.android.model.TimelineMarkers result){
+						if (allNotificationsFragment.isInstanceAkkoma()) {
+							new PleromaMarkNotificationsRead(id).exec(accountID);
+						}
+						AccountSessionManager.get(accountID).setNotificationsMarker(id, true);
+						realUnreadMarker = id;
+						updateMarkAllReadButton();
+					}
+
+					@Override
+					public void onError(me.grishka.appkit.api.ErrorResponse error){
+						// Trata especificamente erro 409 (Conflict)
+						if (error instanceof MastodonErrorResponse me && me.httpStatus == 409) {
+							// Retry após delay exponencial: 500ms, 1000ms, 2000ms
+							long delayMs = 500L * (1L << retryCount);
+							new Handler(Looper.getMainLooper()).postDelayed(() -> {
+								saveNotificationsMarkerWithRetry(id, retryCount + 1);
+							}, delayMs);
+						}
+						// Para outros erros, não fazemos nada - o usuário pode tentar novamente
+					}
+				})
+				.exec(accountID);
 	}
 
 	public void updateMarkAllReadButton(){

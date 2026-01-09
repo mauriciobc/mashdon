@@ -4,7 +4,6 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
-import android.util.LruCache;
 
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -12,12 +11,14 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.joinmastodon.android.algorithm.FeedEngineImpl;
 import org.joinmastodon.android.algorithm.TrendAnalyzer;
+import org.joinmastodon.android.api.BackgroundJobCoordinator;
 import org.joinmastodon.android.api.requests.trends.GetTrendingHashtags;
 import org.joinmastodon.android.api.requests.trends.GetTrendingStatuses;
 import org.joinmastodon.android.model.Hashtag;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.displayitems.StatusDisplayItem;
 import org.joinmastodon.android.utils.TimelineOrderLogger;
+import org.joinmastodon.android.workers.TimelineRefreshWorker;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -26,8 +27,12 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
@@ -35,43 +40,35 @@ import me.grishka.appkit.api.ErrorResponse;
 public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
 
     private static final String TAG = "AlgoTimeline";
-
-    /**
-     * Maximum number of scores to cache for cross-page scoring.
-     * This caps the re-ranking window to prevent UI jank from DiffUtil.
-     */
+    private static final String REFRESH_JOB_TYPE = "algorithmic_refresh";
+    private static final long REFRESH_DEBOUNCE_MS = 1000L;
     private static final int SCORE_CACHE_SIZE = 100;
-
-    /**
-     * Maximum number of items to re-rank when new data arrives.
-     * Items beyond this position remain "frozen" in their current order.
-     */
     private static final int RERANK_WINDOW_SIZE = 50;
 
     private final TrendAnalyzer analyzer = new TrendAnalyzer();
     private volatile TrendAnalyzer.ServerTrendContext cachedTrendContext;
-    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "AlgoTimelineSort");
+        t.setDaemon(true);
+        return t;
+    });
 
     /**
-     * LruCache for cross-page score memory.
-     * Maps status ID to computed score. Evicts oldest entries when full.
-     * This is in-memory only - no SQLite persistence for transient scores.
+     * Thread-safe cache for cross-page score memory.
+     * Uses ConcurrentHashMap for safe concurrent access without explicit synchronization.
      */
-    private final LruCache<String, Double> scoreCache = new LruCache<>(SCORE_CACHE_SIZE);
+    private final ConcurrentHashMap<String, Double> scoreCache = new ConcurrentHashMap<>();
 
-    /**
-     * Viewport score statistics for smart button logic.
-     * Updated on scroll settle.
-     */
     private double viewportMean = 0.0;
     private double viewportStdDev = 0.0;
-
-    /**
-     * Timestamp of last trend fetch to prevent rate limiting.
-     * Trends are cached for TREND_CACHE_DURATION_MS to avoid excessive API calls.
-     */
     private volatile long lastTrendFetchTime = 0;
-    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000;
+
+    // Background job coordination
+    private final AtomicInteger refreshRequestCounter = new AtomicInteger(0);
+    private final AtomicReference<String> currentRefreshRequestId = new AtomicReference<>();
+    private volatile long lastRefreshTime = 0;
+    private final AtomicBoolean isSorting = new AtomicBoolean(false);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -80,24 +77,69 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         refreshTrendsBackgroundIfNeeded();
     }
 
+    /**
+     * Debounced refresh that prevents rapid successive swipes.
+     */
+    private void debouncedRefresh() {
+        long now = System.currentTimeMillis();
+        if (now - lastRefreshTime < REFRESH_DEBOUNCE_MS) {
+            Log.d(TAG, "Refresh debounced (cooldown active)");
+            if (refreshLayout != null) {
+                refreshLayout.setRefreshing(false);
+            }
+            return;
+        }
+        lastRefreshTime = now;
+
+        // Cancel existing background job
+        BackgroundJobCoordinator.getInstance().cancelAllJobsOfType(REFRESH_JOB_TYPE);
+
+        // Cancel any pending sort tasks
+        isSorting.set(false);
+
+        // Hide new posts button
+        if (parent != null) {
+            parent.hideNewPostsButton();
+        }
+
+        // Use parent's refresh which will trigger onDataLoaded
+        super.onRefresh();
+    }
+
+    @Override
+    public void onRefresh() {
+        Log.d(TAG, "onRefresh triggered!");
+        debouncedRefresh();
+    }
+
     @Override
     public void onDestroy() {
+        shutdownExecutors();
         super.onDestroy();
-        // Kill tasks if user leaves to prevent leaks
-        backgroundExecutor.shutdownNow();
+    }
+
+    @Override
+    public void onDestroyView() {
+        shutdownExecutors();
+        super.onDestroyView();
+    }
+
+    private void shutdownExecutors() {
+        if (!backgroundExecutor.isShutdown()) {
+            backgroundExecutor.shutdownNow();
+        }
+        BackgroundJobCoordinator.getInstance().cancelAllJobsOfType(REFRESH_JOB_TYPE);
     }
 
     @Override
     public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Add scroll listener for viewport score statistics
         list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(
                     @androidx.annotation.NonNull androidx.recyclerview.widget.RecyclerView recyclerView, int newState) {
                 super.onScrollStateChanged(recyclerView, newState);
-                // Update viewport stats when scrolling settles
                 if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) {
                     updateViewportStatistics();
                 }
@@ -135,10 +177,8 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 continue;
             seenIds.add(item.parentID);
 
-            Double score;
-            synchronized (scoreCache) {
-                score = scoreCache.get(item.parentID);
-            }
+            // Thread-safe access using ConcurrentHashMap
+            Double score = scoreCache.get(item.parentID);
             if (score != null) {
                 visibleScores.add(score);
             }
@@ -300,12 +340,8 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             // A. Calculate scores for new items and merge into cache
             Map<String, Double> newScores = FeedEngineImpl.calculateVelocityScores(newItems, analyzer, contextSnapshot);
 
-            // Merge new scores into LruCache (evicts oldest if full)
-            synchronized (scoreCache) {
-                for (Map.Entry<String, Double> entry : newScores.entrySet()) {
-                    scoreCache.put(entry.getKey(), entry.getValue());
-                }
-            }
+            // Merge new scores into thread-safe cache
+            scoreCache.putAll(newScores);
 
             // B. Determine if new content is "best" - compare against viewport stats
             double newMaxScore = 0.0;
@@ -419,18 +455,16 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
 
     /**
      * Builds a score map from the score cache for logging purposes.
-     * Thread-safe access to scoreCache.
+     * Thread-safe access using ConcurrentHashMap.
      */
     private Map<String, Double> buildScoreMapFromCache(List<Status> posts) {
         Map<String, Double> scoreMap = new java.util.HashMap<>();
-        synchronized (scoreCache) {
-            for (Status s : posts) {
-                Status content = s.reblog != null ? s.reblog : s;
-                if (content.id != null) {
-                    Double score = scoreCache.get(content.id);
-                    if (score != null) {
-                        scoreMap.put(content.id, score);
-                    }
+        for (Status s : posts) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                Double score = scoreCache.get(content.id);
+                if (score != null) {
+                    scoreMap.put(content.id, score);
                 }
             }
         }
@@ -439,7 +473,7 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
 
     /**
      * Apply algorithm using cached scores when available, falling back to
-     * recalculation.
+     * recalculation. Thread-safe cache access.
      */
     private void applyAlgorithmWithCache(List<Status> list) {
         TrendAnalyzer.ServerTrendContext context = this.cachedTrendContext;
@@ -453,10 +487,8 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             if (content.id == null)
                 continue;
 
-            Double cachedScore;
-            synchronized (scoreCache) {
-                cachedScore = scoreCache.get(content.id);
-            }
+            // Thread-safe read from ConcurrentHashMap
+            Double cachedScore = scoreCache.get(content.id);
 
             if (cachedScore != null) {
                 scoreMap.put(content.id, cachedScore);
@@ -464,9 +496,7 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 // Calculate and cache
                 double score = analyzer.calculatePostHotness(s, context);
                 scoreMap.put(content.id, score);
-                synchronized (scoreCache) {
-                    scoreCache.put(content.id, score);
-                }
+                scoreCache.put(content.id, score);
             }
         }
 

@@ -6,6 +6,8 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -18,6 +20,7 @@ import com.squareup.otto.Subscribe;
 import org.joinmastodon.android.E;
 import org.joinmastodon.android.GlobalUserPreferences;
 import org.joinmastodon.android.R;
+import org.joinmastodon.android.api.MastodonErrorResponse;
 import org.joinmastodon.android.api.requests.markers.SaveMarkers;
 import org.joinmastodon.android.api.session.AccountSessionManager;
 import org.joinmastodon.android.events.EmojiReactionsUpdatedEvent;
@@ -401,10 +404,41 @@ public class NotificationsListFragment extends BaseStatusListFragment<Notificati
 			return;
 		String id=data.get(0).id;
 		if(ObjectIdComparator.INSTANCE.compare(id, realUnreadMarker)>0){
-			new SaveMarkers(null, id).exec(accountID);
-			AccountSessionManager.get(accountID).setNotificationsMarker(id, true);
-			realUnreadMarker=id;
+			saveNotificationsMarkerWithRetry(id, 0);
 		}
+	}
+
+	/**
+	 * Salva marker de notificações com retry automático em caso de erro 409 (Conflict).
+	 */
+	private void saveNotificationsMarkerWithRetry(String id, int retryCount) {
+		if (retryCount > 2) {
+			// Máximo de 2 retries para evitar loops infinitos
+			return;
+		}
+
+		new SaveMarkers(null, id)
+				.setCallback(new me.grishka.appkit.api.Callback<>(){
+					@Override
+					public void onSuccess(org.joinmastodon.android.model.TimelineMarkers result){
+						AccountSessionManager.get(accountID).setNotificationsMarker(id, true);
+						realUnreadMarker = id;
+					}
+
+					@Override
+					public void onError(me.grishka.appkit.api.ErrorResponse error){
+						// Trata especificamente erro 409 (Conflict)
+						if (error instanceof MastodonErrorResponse me && me.httpStatus == 409) {
+							// Retry após delay exponencial: 500ms, 1000ms, 2000ms
+							long delayMs = 500L * (1L << retryCount);
+							new Handler(Looper.getMainLooper()).postDelayed(() -> {
+								saveNotificationsMarkerWithRetry(id, retryCount + 1);
+							}, delayMs);
+						}
+						// Para outros erros, não fazemos nada - o usuário pode tentar novamente
+					}
+				})
+				.exec(accountID);
 	}
 
 	void resetUnreadBackground(){

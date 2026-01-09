@@ -882,4 +882,7 @@
     <string name="feed_chef_network_reach_status_loading">Loading...</string>
     <string name="feed_chef_network_reach_status_error">Error (No data)</string>
     <string name="feed_chef_network_reach_status_ready">Ready (%d accounts)</string>
+    <string name="feed_chef_pantry_history_title">Fetch History</string>
+    <string name="feed_chef_pantry_history_off">Standard (Top Posts only)</string>
+    <string name="feed_chef_pantry_fetch_fresh">Include fresh posts</string>
 </resources>

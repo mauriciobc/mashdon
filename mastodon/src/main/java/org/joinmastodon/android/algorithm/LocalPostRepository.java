@@ -18,8 +18,8 @@ import me.grishka.appkit.api.ErrorResponse;
 
 public class LocalPostRepository {
     private static final String TAG = "LocalPostRepository";
-    private static final int PAGE_SIZE = 100; // Be reasonable with memory
-    private static final int MAX_PAGES = 10; // Safety break to prevent infinite loops
+    private static final int PAGE_SIZE = 40; // Match API limit to avoid cache misses
+    private static final int MAX_PAGES = 60; // Allow deeper history (up to 2400 posts)
 
     /**
      * Fetches all cached posts from the last week asynchronously.

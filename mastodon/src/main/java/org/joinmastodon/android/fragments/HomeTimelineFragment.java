@@ -3,12 +3,15 @@ package org.joinmastodon.android.fragments;
 import android.app.Activity;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.joinmastodon.android.GlobalUserPreferences;
+import org.joinmastodon.android.api.MastodonErrorResponse;
 import org.joinmastodon.android.api.requests.markers.SaveMarkers;
 import org.joinmastodon.android.api.requests.timelines.GetHomeTimeline;
 import org.joinmastodon.android.api.session.AccountSessionManager;
@@ -100,18 +103,7 @@ public class HomeTimelineFragment extends StatusListFragment {
 			String topPostID=displayItems.get(Math.max(0, list.getChildAdapterPosition(list.getChildAt(0))-getMainAdapterOffset())).parentID;
 			if(!topPostID.equals(lastSavedMarkerID)){
 				lastSavedMarkerID=topPostID;
-				new SaveMarkers(topPostID, null)
-						.setCallback(new Callback<>(){
-							@Override
-							public void onSuccess(TimelineMarkers result){
-							}
-
-							@Override
-							public void onError(ErrorResponse error){
-								lastSavedMarkerID=null;
-							}
-						})
-						.exec(accountID);
+				saveMarkerWithRetry(topPostID, null, 0);
 			}
 		}
 	}
@@ -353,5 +345,42 @@ public class HomeTimelineFragment extends StatusListFragment {
 	@Override
 	public Uri getWebUri(Uri.Builder base) {
 		return base.path("/").build();
+	}
+
+	/**
+	 * Salva marker com retry automático em caso de erro 409 (Conflict).
+	 * O erro 409 ocorre quando há conflito de versão no servidor, indicando
+	 * que outro cliente atualizou o marker. Fazemos retry após um delay curto.
+	 */
+	private void saveMarkerWithRetry(String lastSeenHomePostID, String lastSeenNotificationID, int retryCount) {
+		if (retryCount > 2) {
+			// Máximo de 2 retries para evitar loops infinitos
+			lastSavedMarkerID = null;
+			return;
+		}
+
+		new SaveMarkers(lastSeenHomePostID, lastSeenNotificationID)
+				.setCallback(new Callback<>(){
+					@Override
+					public void onSuccess(TimelineMarkers result){
+						// Marker salvo com sucesso
+					}
+
+					@Override
+					public void onError(ErrorResponse error){
+						// Trata especificamente erro 409 (Conflict)
+						if (error instanceof MastodonErrorResponse me && me.httpStatus == 409) {
+							// Retry após delay exponencial: 500ms, 1000ms, 2000ms
+							long delayMs = 500L * (1L << retryCount);
+							new Handler(Looper.getMainLooper()).postDelayed(() -> {
+								saveMarkerWithRetry(lastSeenHomePostID, lastSeenNotificationID, retryCount + 1);
+							}, delayMs);
+						} else {
+							// Para outros erros, apenas reseta para permitir nova tentativa no próximo scroll
+							lastSavedMarkerID = null;
+						}
+					}
+				})
+				.exec(accountID);
 	}
 }

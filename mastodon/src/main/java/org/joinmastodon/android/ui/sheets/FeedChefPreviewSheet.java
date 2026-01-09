@@ -13,6 +13,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.algorithm.FeedEngine;
@@ -26,7 +27,7 @@ import java.util.List;
 
 import me.grishka.appkit.views.BottomSheet;
 
-public class FeedChefPreviewSheet extends BottomSheet {
+public class FeedChefPreviewSheet extends BottomSheet implements SwipeRefreshLayout.OnRefreshListener {
 
     private final FeedRecipe recipe;
     private final String accountID;
@@ -35,6 +36,7 @@ public class FeedChefPreviewSheet extends BottomSheet {
     private PreviewAdapter adapter;
     private TextView subtitle;
     private ProgressBar loadingProgress;
+    private SwipeRefreshLayout swipeRefreshLayout;
 
     public FeedChefPreviewSheet(@NonNull Context context, FeedRecipe recipe, String accountID) {
         super(context);
@@ -53,13 +55,15 @@ public class FeedChefPreviewSheet extends BottomSheet {
         previewRecycler = findViewById(R.id.preview_recycler);
         subtitle = findViewById(R.id.subtitle);
         loadingProgress = findViewById(R.id.loading_progress);
+        swipeRefreshLayout = findViewById(R.id.swipe_refresh_layout);
         Button closeButton = findViewById(R.id.close);
         
-        if (previewRecycler == null || subtitle == null || loadingProgress == null || closeButton == null) {
+        if (previewRecycler == null || subtitle == null || loadingProgress == null || swipeRefreshLayout == null || closeButton == null) {
             throw new IllegalStateException("Required views not found in layout");
         }
 
         closeButton.setOnClickListener(v -> dismiss());
+        swipeRefreshLayout.setOnRefreshListener(this);
 
         setupRecycler();
         showLoading();
@@ -92,6 +96,7 @@ public class FeedChefPreviewSheet extends BottomSheet {
 
     private void loadPreview() {
         subtitle.setText("Cooking your feed... (Pantry -> Diet -> Kitchen)");
+        swipeRefreshLayout.setRefreshing(true);
         engine.processFeed(recipe, new FeedEngine.FeedEngineCallback() {
             @Override
             public void onStageComplete(FeedEngine.Stage stage, List<Status> intermediate) {
@@ -105,6 +110,7 @@ public class FeedChefPreviewSheet extends BottomSheet {
                 if (subtitle != null && loadingProgress != null && previewRecycler != null) {
                     subtitle.post(() -> {
                         hideLoading();
+                        swipeRefreshLayout.setRefreshing(false);
                         if (finalFeed.isEmpty()) {
                             subtitle.setText("No posts found matching your recipe.");
                         } else {
@@ -120,6 +126,7 @@ public class FeedChefPreviewSheet extends BottomSheet {
                 if (subtitle != null && loadingProgress != null) {
                     subtitle.post(() -> {
                         hideLoading();
+                        swipeRefreshLayout.setRefreshing(false);
                         subtitle.setText("Error: " + e.getMessage());
                         Toast.makeText(getContext(), "Error processing feed", Toast.LENGTH_SHORT).show();
                     });
@@ -132,6 +139,11 @@ public class FeedChefPreviewSheet extends BottomSheet {
     public void dismiss() {
         super.dismiss();
         engine.cancel();
+    }
+
+    @Override
+    public void onRefresh() {
+        loadPreview();
     }
 
     private static class PreviewAdapter extends RecyclerView.Adapter<PreviewAdapter.ViewHolder> {
