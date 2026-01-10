@@ -180,10 +180,9 @@ public class TrendAnalyzer {
 
             // Filter noise: Need at least 2 unique people or very high heat
             // Lowered threshold slightly to allow single-person trending if VERY fresh and hot
-            // FIX: Reduced threshold from 1.5 to 0.5 to allow more tags through, especially for single-user trends
             // Also check if server context has this tag (server authority can override noise filter)
             boolean isServerTrending = serverContext.trendingHashtags.contains(tagName);
-            if (data.uniqueAccountIds.size() < 2 && data.heatScore < 0.5 && !isServerTrending) {
+            if (data.uniqueAccountIds.size() < 2 && data.heatScore < 1.5 && !isServerTrending) {
                 // #region agent log
                 tagsFilteredNoise++;
                 Log.v("TrendAnalyzer", String.format("DEBUG: Tag filtered - tag=%s, uniqueAccounts=%d, heatScore=%.2f, isServerTrending=%s", 

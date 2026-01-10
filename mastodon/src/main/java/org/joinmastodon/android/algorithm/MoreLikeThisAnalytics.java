@@ -105,7 +105,7 @@ public class MoreLikeThisAnalytics {
      * @param type The type of engagement ("favorite", "reblog", "reply")
      */
     public synchronized void trackEngagement(String statusId, String type) {
-        if (sourceStatusId != null && statusId != null) {
+        if (sourceStatusId != null && statusId != null && type != null) {
             // Ensure engaged posts are counted as impressed
             if (!statusId.equals(sourceStatusId)) {
                 impressedStatusIds.add(statusId);

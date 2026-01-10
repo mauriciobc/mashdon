@@ -413,6 +413,11 @@ public class FeedEngineImpl implements FeedEngine {
      */
     @Override
     public void processFeed(FeedRecipe recipe, String maxId, int count, FeedEngineCallback callback) {
+        processFeed(recipe, maxId, null, count, callback);
+    }
+
+    @Override
+    public void processFeed(FeedRecipe recipe, String maxId, String minId, int count, FeedEngineCallback callback) {
         if (recipe == null) {
             throw new IllegalArgumentException("recipe must not be null");
         }
@@ -420,8 +425,8 @@ public class FeedEngineImpl implements FeedEngine {
             throw new IllegalArgumentException("callback must not be null");
         }
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, String.format("processFeed entry: maxId=%s, count=%d, isRefresh=%s",
-                    maxId != null ? maxId : "null", count, maxId == null));
+            Log.d(TAG, String.format("processFeed entry: maxId=%s, minId=%s, count=%d, isRefresh=%s",
+                    maxId != null ? maxId : "null", minId != null ? minId : "null", count, maxId == null && minId == null));
         }
         logWithTrace("processFeed start for recipe: " + recipe.id);
 
@@ -429,7 +434,7 @@ public class FeedEngineImpl implements FeedEngine {
         sentimentCache.clear();
 
         cancelPreviousTask();
-        executeFeedProcessing(recipe, maxId, count, callback);
+        executeFeedProcessing(recipe, maxId, minId, count, callback);
     }
 
     /**
@@ -448,10 +453,11 @@ public class FeedEngineImpl implements FeedEngine {
      * 
      * @param recipe The feed recipe configuration
      * @param maxId Pagination token for fetching next page (null = initial load)
+     * @param minId Pagination token for fetching newer posts (refresh)
      * @param count Maximum number of posts to return
      * @param callback Callback for stage completion and final results
      */
-    private void executeFeedProcessing(FeedRecipe recipe, String maxId, int count, FeedEngineCallback callback) {
+    private void executeFeedProcessing(FeedRecipe recipe, String maxId, String minId, int count, FeedEngineCallback callback) {
         final AtomicBoolean taskCancelled = new AtomicBoolean(false);
 
         // Run on a separate executor to avoid blocking the MastodonAPIController thread
@@ -460,7 +466,7 @@ public class FeedEngineImpl implements FeedEngine {
         final Future<?> taskFuture = executor.submit(() -> {
             FeedDecisionLogger logger = createLogger(recipe.id);
             try {
-                processFeedInternal(recipe, maxId, count, logger, callback, taskCancelled);
+                processFeedInternal(recipe, maxId, minId, count, logger, callback, taskCancelled);
             } catch (InterruptedException e) {
                 // Restore interrupt status as per best practices
                 Thread.currentThread().interrupt();
@@ -480,13 +486,14 @@ public class FeedEngineImpl implements FeedEngine {
      * 
      * @param recipe The feed recipe configuration
      * @param maxId Pagination token for fetching next page (null = initial load)
+     * @param minId Pagination token for fetching newer posts (null = standard load)
      * @param count Maximum number of posts to return
      * @param logger Decision logger for tracking decisions
      * @param callback Callback for stage completion and final results
      * @param taskCancelled Cancellation signal
      * @throws InterruptedException if processing is interrupted
      */
-    private void processFeedInternal(FeedRecipe recipe, String maxId, int count, FeedDecisionLogger logger,
+    private void processFeedInternal(FeedRecipe recipe, String maxId, String minId, int count, FeedDecisionLogger logger,
             FeedEngineCallback callback, AtomicBoolean taskCancelled) throws InterruptedException {
         if (shouldCancel(taskCancelled))
             return;
@@ -503,12 +510,13 @@ public class FeedEngineImpl implements FeedEngine {
         compileKeywordPatternsIfNeeded(recipe.diet);
 
         // Check for "Extended Mode" (Refresh + fetchHoursBack > 0)
-        boolean isExtendedMode = isExtendedMode(maxId, recipe.pantry);
+        // Extended mode is only for initial load (maxId == null) and not relevant for "new posts" refresh (minId != null)
+        boolean isExtendedMode = isExtendedMode(maxId, recipe.pantry) && minId == null;
 
         if (isExtendedMode) {
             processExtendedMode(recipe, maxId, count, logger, callback, taskCancelled);
         } else {
-            processStandardMode(recipe, maxId, count, logger, callback, taskCancelled);
+            processStandardMode(recipe, maxId, minId, count, logger, callback, taskCancelled);
         }
     }
 
@@ -527,13 +535,14 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Checks if extended mode should be used (refresh + fetchHoursBack > 0).
+     * Extended mode now works with ANY scope (home, local, federated, list).
      * 
      * @param maxId Pagination token (null = initial load/refresh)
      * @param pantryConfig Pantry configuration
      * @return true if extended mode should be used
      */
     private boolean isExtendedMode(String maxId, FeedRecipe.PantryConfig pantryConfig) {
-        return maxId == null && pantryConfig.fetchHoursBack > 0 && "home".equals(pantryConfig.scope);
+        return maxId == null && pantryConfig.fetchHoursBack > 0;
     }
 
     /**
@@ -552,7 +561,7 @@ public class FeedEngineImpl implements FeedEngine {
         // PASS 1: FAST PASS (Standard Fetch)
         // Fetch only standard count (ignore extended fetch)
         logWithTrace("Starting PASS 1: FAST PASS (Standard Fetch)");
-        List<Status> fastPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, count, logger,
+        List<Status> fastPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, null, count, logger,
                 taskCancelled, true);
 
         if (shouldCancel(taskCancelled))
@@ -567,7 +576,7 @@ public class FeedEngineImpl implements FeedEngine {
         // PASS 2: BACKGROUND PASS (Extended Fetch)
         logWithTrace("Starting PASS 2: BACKGROUND PASS (Extended Fetch)");
         // Fetch full extended history
-        List<Status> extendedPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, count, logger,
+        List<Status> extendedPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, null, count, logger,
                 taskCancelled, false);
 
         if (shouldCancel(taskCancelled))
@@ -584,16 +593,17 @@ public class FeedEngineImpl implements FeedEngine {
      * 
      * @param recipe The feed recipe configuration
      * @param maxId Pagination token for fetching next page (null = initial load)
+     * @param minId Pagination token for fetching newer posts (null = standard load)
      * @param count Maximum number of posts to return
      * @param logger Decision logger
      * @param callback Callback for results
      * @param taskCancelled Cancellation signal
      * @throws InterruptedException if processing is interrupted
      */
-    private void processStandardMode(FeedRecipe recipe, String maxId, int count, FeedDecisionLogger logger,
+    private void processStandardMode(FeedRecipe recipe, String maxId, String minId, int count, FeedDecisionLogger logger,
             FeedEngineCallback callback, AtomicBoolean taskCancelled) throws InterruptedException {
         logWithTrace("Starting STANDARD SINGLE PASS");
-        List<Status> pantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, count, logger,
+        List<Status> pantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, minId, count, logger,
                 taskCancelled, false);
 
         if (shouldCancel(taskCancelled))
@@ -812,7 +822,7 @@ public class FeedEngineImpl implements FeedEngine {
     private List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedDecisionLogger logger,
             AtomicBoolean taskCancelled)
             throws InterruptedException {
-        return fetchPantry(config, null, null, 80, logger, taskCancelled, false);
+        return fetchPantry(config, null, null, null, 80, logger, taskCancelled, false);
     }
 
     /**
@@ -823,6 +833,7 @@ public class FeedEngineImpl implements FeedEngine {
      * @param config Pantry configuration (scope, hashtags, extended fetch settings)
      * @param kitchenConfig Kitchen configuration (for "More Like This" search)
      * @param maxId Pagination token (null = initial load)
+     * @param minId Refresh token (null = standard load)
      * @param count Maximum number of posts to fetch
      * @param logger Decision logger for tracking fetch decisions
      * @param taskCancelled Cancellation signal
@@ -831,10 +842,10 @@ public class FeedEngineImpl implements FeedEngine {
      * @throws InterruptedException if fetch is cancelled
      */
     protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
-            String maxId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled,
+            String maxId, String minId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled,
             boolean ignoreExtendedFetch)
             throws InterruptedException {
-        return pantryFetcher.fetchPantry(config, kitchenConfig, maxId, count, logger, taskCancelled, ignoreExtendedFetch);
+        return pantryFetcher.fetchPantry(config, kitchenConfig, maxId, minId, count, logger, taskCancelled, ignoreExtendedFetch);
     }
 
     /**
@@ -881,6 +892,12 @@ public class FeedEngineImpl implements FeedEngine {
         };
     }
 
+    /**
+     * Creates a score-based comparator for sorting statuses.
+     * When scores are equal, uses engagement (favorites, boosts, replies) as tie-breaker
+     * to ensure posts with higher engagement appear first, even if their algorithmic score
+     * was zeroed by modifiers (e.g., freshness filter).
+     */
     public static Comparator<Status> createScoreComparator(Map<String, Double> scoreMap,
             Function<Status, Double> fallback) {
         return (a, b) -> {
@@ -894,7 +911,33 @@ public class FeedEngineImpl implements FeedEngine {
             if (scoreB == null)
                 scoreB = fallback != null ? fallback.apply(b) : 0.0;
 
-            return Double.compare(scoreB, scoreA);
+            // Primary sort: by algorithmic score (descending)
+            int scoreComparison = Double.compare(scoreB, scoreA);
+            if (scoreComparison != 0) {
+                return scoreComparison;
+            }
+
+            // Tie-breaker: when scores are equal, use engagement-based ordering
+            // This ensures posts with higher engagement (favorites, boosts, replies) appear first
+            // even if their score was zeroed by modifiers (e.g., freshness filter multiplying by 0.0)
+            double engagementA = (contentA.favouritesCount * 1.0) + 
+                                 (contentA.reblogsCount * 2.5) + 
+                                 (contentA.repliesCount * 1.5);
+            double engagementB = (contentB.favouritesCount * 1.0) + 
+                                 (contentB.reblogsCount * 2.5) + 
+                                 (contentB.repliesCount * 1.5);
+            
+            int engagementComparison = Double.compare(engagementB, engagementA);
+            if (engagementComparison != 0) {
+                return engagementComparison;
+            }
+
+            // Secondary tie-breaker: most recent first when engagement is also equal
+            if (contentB.createdAt == null)
+                return -1;
+            if (contentA.createdAt == null)
+                return 1;
+            return contentB.createdAt.compareTo(contentA.createdAt);
         };
     }
 

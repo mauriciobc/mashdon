@@ -94,6 +94,7 @@ class PantryFetcher {
      * @param config Pantry configuration (scope, hashtags, extended fetch settings)
      * @param kitchenConfig Kitchen configuration (for "More Like This" search)
      * @param maxId Pagination token (null = initial load)
+     * @param minId Refresh token (null = standard load)
      * @param count Maximum number of posts to fetch
      * @param logger Decision logger for tracking fetch decisions
      * @param taskCancelled Cancellation signal
@@ -102,12 +103,12 @@ class PantryFetcher {
      * @throws InterruptedException if fetch is cancelled
      */
     List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
-                            String maxId, int count, FeedDecisionLogger logger,
+                            String maxId, String minId, int count, FeedDecisionLogger logger,
                             AtomicBoolean taskCancelled, boolean ignoreExtendedFetch)
             throws InterruptedException {
         if (BuildConfig.DEBUG) {
-            Log.d(TAG, String.format("fetchPantry entry: maxId=%s, count=%d, isRefresh=%s",
-                    maxId != null ? maxId : "null", count, maxId == null));
+            Log.d(TAG, String.format("fetchPantry entry: maxId=%s, minId=%s, count=%d, isRefresh=%s",
+                    maxId != null ? maxId : "null", minId != null ? minId : "null", count, maxId == null && minId == null));
         }
         
         // Use thread-safe lists for concurrent access
@@ -115,9 +116,10 @@ class PantryFetcher {
         List<Status> hashtagResults = new CopyOnWriteArrayList<>();
         List<Status> moreLikeThisResults = new CopyOnWriteArrayList<>();
         
-        // Check if extended fetch is enabled (only on initial load, not pagination)
+        // Check if extended fetch is enabled (only on initial load, not pagination or refresh)
+        // Extended fetch now works with ANY scope (home, local, federated, list)
         boolean extendedFetchSucceeded = false;
-        if (!ignoreExtendedFetch && config.fetchHoursBack > 0 && maxId == null && "home".equals(config.scope)) {
+        if (!ignoreExtendedFetch && config.fetchHoursBack > 0 && maxId == null && minId == null) {
             List<Status> extendedResult = fetchPantryExtended(config, kitchenConfig, count, logger, taskCancelled);
             if (!extendedResult.isEmpty()) {
                 scopeResults.addAll(extendedResult);
@@ -138,25 +140,34 @@ class PantryFetcher {
         
         // 1. Main Scope Fetch with pagination (only if extended fetch didn't already do it)
         if (!extendedFetchSucceeded) {
-            fetchScopeWithPagination(config, count, scopeResults, latch, isTimedOut, accountID, scheduledExecutor);
+            fetchScopeWithPagination(config, count, scopeResults, latch, isTimedOut, accountID, scheduledExecutor, maxId, minId);
         }
         
-        // 2. Hashtags Fetch (only on first page, not when paginating)
+        // 2. Hashtags Fetch (only on first page, not when paginating/refreshing history with maxId)
+        // Note: For refresh (minId), we might want to refresh hashtags too, but for now logic is kept to fetch on first page.
+        // Actually if minId is present (refresh), we probably want fresh hashtag results too.
+        // But the original logic was: "if (hashtagCount > 0 && maxId == null)".
+        // If we are refreshing (minId != null, maxId == null), we SHOULD fetch hashtags.
         if (hashtagCount > 0 && maxId == null) {
             for (int i = 0; i < hashtagCount; i++) {
+                // Hashtag API supports min_id/max_id too but fetchHashtag helper signature uses maxId.
+                // We should probably update fetchHashtag too if we want true refresh on invalidation.
+                // For now, let's keep basic hashtag fetch or update it if needed.
+                // Passing minId to hashtag fetch if we updated it.
+                // Assuming we just fetch latest (maxId=null) for hashtags on refresh for now.
                 MastodonAPIRequest<?> tagReq = fetchHashtag(config.hashtagsInclude.get(i), null, count, hashtagResults,
                         latch, isTimedOut, accountID, scheduledExecutor);
                 if (tagReq != null)
                     activeRequests.add(tagReq);
             }
         } else {
-            // When paginating, skip hashtag fetches and just count down
+            // When paginating (maxId != null), skip hashtag fetches and just count down
             for (int i = 0; i < hashtagCount; i++) {
                 latch.countDown();
             }
         }
         
-        // 3. More Like This Search (only on first page, not when paginating, and only if focus is active)
+        // 3. More Like This Search (only on first page/refresh, not when paginating)
         if (maxId == null && kitchenConfig != null) {
             List<String> hashtags = (kitchenConfig.activeFocusHashtags != null) ? kitchenConfig.activeFocusHashtags
                     : Collections.emptyList();
@@ -277,18 +288,38 @@ class PantryFetcher {
     }
     
     /**
-     * Fetches an extended corpus using cache-first strategy.
+     * Fetches an extended corpus using cache-first strategy for home, or API pagination for other scopes.
      * Called when PantryConfig.fetchHoursBack > 0 on initial page load.
      * 
-     * Uses LocalPostRepository.getHybridPosts() to combine:
-     * - Cached posts from the last N hours (fast, no API calls)
-     * - Fresh posts from API (if fetchFreshOnTop is enabled)
+     * For scope="home":
+     *   Uses LocalPostRepository.getHybridPosts() to combine:
+     *   - Cached posts from the last N hours (fast, no API calls)
+     *   - Fresh posts from API (if fetchFreshOnTop is enabled)
+     * 
+     * For other scopes (local, federated, list):
+     *   Uses API pagination to fetch posts until reaching the time cutoff.
      * 
      * @return List of posts, or empty list if fetch failed (caller should fallback)
      */
     private List<Status> fetchPantryExtended(FeedRecipe.PantryConfig config,
                                             FeedRecipe.KitchenConfig kitchenConfig, int count,
                                             FeedDecisionLogger logger, AtomicBoolean taskCancelled)
+            throws InterruptedException {
+        
+        // For home timeline, use the cached hybrid approach
+        if ("home".equals(config.scope)) {
+            return fetchPantryExtendedFromCache(config, count, taskCancelled);
+        }
+        
+        // For other scopes (local, federated, list), fetch via API with time-based pagination
+        return fetchPantryExtendedFromAPI(config, count, taskCancelled);
+    }
+    
+    /**
+     * Fetches extended corpus from cache (only works for home timeline).
+     */
+    private List<Status> fetchPantryExtendedFromCache(FeedRecipe.PantryConfig config, int count,
+                                                      AtomicBoolean taskCancelled)
             throws InterruptedException {
         LocalPostRepository repo = new LocalPostRepository();
         CountDownLatch latch = new CountDownLatch(1);
@@ -308,7 +339,7 @@ class PantryFetcher {
                     
                     @Override
                     public void onError(me.grishka.appkit.api.ErrorResponse error) {
-                        Log.w(TAG, "Extended fetch failed: " + error);
+                        Log.w(TAG, "Extended fetch (cache) failed: " + error);
                         latch.countDown();
                     }
                 });
@@ -321,11 +352,98 @@ class PantryFetcher {
         }
         
         if (!completed) {
-            Log.w(TAG, "Extended fetch timed out");
+            Log.w(TAG, "Extended fetch (cache) timed out");
             return new ArrayList<>();
         }
         
-        return resultRef.get();
+        List<Status> result = resultRef.get();
+        Log.d(TAG, "Extended fetch (cache) completed: " + result.size() + " posts for " + config.fetchHoursBack + "h");
+        return result;
+    }
+    
+    /**
+     * Fetches extended corpus from API with time-based pagination.
+     * Used for scopes that don't have cache support (local, federated, list).
+     */
+    private List<Status> fetchPantryExtendedFromAPI(FeedRecipe.PantryConfig config, int count,
+                                                    AtomicBoolean taskCancelled)
+            throws InterruptedException {
+        final int API_PAGE_SIZE = 40;
+        final int MAX_PAGES = 15; // Allow up to 600 posts for extended fetch
+        final long TIMEOUT_MS = 60000; // 60 seconds total timeout
+        
+        java.time.Instant cutoff = java.time.Instant.now().minus(config.fetchHoursBack, java.time.temporal.ChronoUnit.HOURS);
+        
+        List<Status> allPosts = new ArrayList<>();
+        String currentMaxId = null;
+        int pagesFetched = 0;
+        long startTime = System.currentTimeMillis();
+        boolean reachedCutoff = false;
+        
+        Log.d(TAG, "Extended fetch (API) starting for scope=" + config.scope + 
+              ", hours=" + config.fetchHoursBack + ", cutoff=" + cutoff);
+        
+        while (!reachedCutoff && pagesFetched < MAX_PAGES) {
+            // Check cancellation
+            if (taskCancelled.get() || Thread.interrupted()) {
+                throw new InterruptedException("Extended fetch cancelled");
+            }
+            
+            // Check timeout
+            if (System.currentTimeMillis() - startTime > TIMEOUT_MS) {
+                Log.w(TAG, "Extended fetch (API) timeout after " + pagesFetched + " pages, " + allPosts.size() + " posts");
+                break;
+            }
+            
+            // Fetch one page
+            List<Status> pageResult = fetchScopeSync(config.scope, config.listId, currentMaxId, null, API_PAGE_SIZE, accountID);
+            
+            if (pageResult == null || pageResult.isEmpty()) {
+                Log.d(TAG, "Extended fetch (API) reached end of timeline at page " + pagesFetched);
+                break;
+            }
+            
+            pagesFetched++;
+            
+            // Process posts and check time cutoff
+            // For boosts: use the BOOST date (status.createdAt), not the original post date
+            // A boost made 1 hour ago should be included even if the original post is old
+            for (Status status : pageResult) {
+                // Use the status createdAt (for boosts, this is when it was boosted)
+                // This is the correct behavior because we want posts that APPEARED in the
+                // timeline within the time window, not necessarily posts that were CREATED
+                java.time.Instant timelineDate = status.createdAt;
+                if (timelineDate == null) {
+                    allPosts.add(status);
+                    continue;
+                }
+                
+                if (timelineDate.isAfter(cutoff)) {
+                    allPosts.add(status);
+                } else {
+                    // Found a post older than cutoff, stop fetching
+                    reachedCutoff = true;
+                    break;
+                }
+            }
+            
+            // Get oldest ID for next page
+            currentMaxId = findOldestStatusId(pageResult);
+            if (currentMaxId == null) {
+                break;
+            }
+            
+            // Small delay between API calls to be nice to the server
+            if (!reachedCutoff && pagesFetched < MAX_PAGES) {
+                Thread.sleep(100);
+            }
+        }
+        
+        Log.d(TAG, "Extended fetch (API) completed: " + allPosts.size() + " posts in " + pagesFetched + 
+              " pages, scope=" + config.scope + ", hours=" + config.fetchHoursBack +
+              ", reachedCutoff=" + reachedCutoff);
+        
+        return allPosts;
     }
     
     /**
@@ -333,7 +451,8 @@ class PantryFetcher {
      */
     private static void fetchScopeWithPagination(FeedRecipe.PantryConfig config, int requestedCount,
                                                 List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut,
-                                                String accountID, ScheduledExecutorService scheduledExecutor) {
+                                                String accountID, ScheduledExecutorService scheduledExecutor,
+                                                String initialMaxId, String minId) {
         final int API_PAGE_SIZE = 40; // Mastodon API max is 40
         final long PAGINATION_TIMEOUT_MS = 20000; // 20 seconds max for pagination
         final int MAX_PAGES = 5; // Safety limit
@@ -342,7 +461,7 @@ class PantryFetcher {
         // Run pagination in a separate thread to not block
         scheduledExecutor.execute(() -> {
             try {
-                String currentMaxId = null;
+                String currentMaxId = initialMaxId;
                 int pagesFetched = 0;
                 long startTime = System.currentTimeMillis();
                 
@@ -358,7 +477,7 @@ class PantryFetcher {
                     }
                     
                     // Make synchronous API call
-                    List<Status> pageResult = fetchScopeSync(config.scope, config.listId, currentMaxId, API_PAGE_SIZE, accountID);
+                    List<Status> pageResult = fetchScopeSync(config.scope, config.listId, currentMaxId, minId, API_PAGE_SIZE, accountID);
                     
                     if (pageResult == null || pageResult.isEmpty()) {
                         break;
@@ -385,7 +504,7 @@ class PantryFetcher {
     /**
      * Synchronous scope fetch for pagination.
      */
-    private static List<Status> fetchScopeSync(String scope, String listId, String maxId, int count, String accountID) {
+    private static List<Status> fetchScopeSync(String scope, String listId, String maxId, String minId, int count, String accountID) {
         try {
             List<Status> result = new ArrayList<>();
             CountDownLatch innerLatch = new CountDownLatch(1);
@@ -409,12 +528,12 @@ class PantryFetcher {
             };
             
             MastodonAPIRequest<?> req = switch (scope) {
-                case "home" -> new GetHomeTimeline(maxId, null, count, null, null).setCallback(cb);
-                case "local" -> new GetPublicTimeline(true, false, maxId, null, count, null, null).setCallback(cb);
-                case "federated" -> new GetPublicTimeline(false, false, maxId, null, count, null, null).setCallback(cb);
+                case "home" -> new GetHomeTimeline(maxId, minId, count, null, null).setCallback(cb);
+                case "local" -> new GetPublicTimeline(true, false, maxId, minId, count, null, null).setCallback(cb);
+                case "federated" -> new GetPublicTimeline(false, false, maxId, minId, count, null, null).setCallback(cb);
                 case "list" -> {
                     if (listId != null) {
-                        yield new GetListTimeline(listId, maxId, null, count, null, null).setCallback(cb);
+                        yield new GetListTimeline(listId, maxId, minId, count, null, null).setCallback(cb);
                     } else {
                         innerLatch.countDown();
                         yield null;

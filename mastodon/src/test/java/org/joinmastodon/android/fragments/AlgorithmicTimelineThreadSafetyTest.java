@@ -212,7 +212,12 @@ public class AlgorithmicTimelineThreadSafetyTest {
         for (int i = 0; i < numThreads; i++) {
             executor.submit(() -> {
                 // Replace only if present
-                scoreCache.replace(key, scoreCache.get(key), scoreCache.get(key) + 1);
+                boolean replaced = false;
+                while (!replaced) {
+                    Double current = scoreCache.get(key);
+                    if (current == null) break; // Should not happen in this test
+                    replaced = scoreCache.replace(key, current, current + 1);
+                }
                 latch.countDown();
             });
         }

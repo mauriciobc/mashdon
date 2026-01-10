@@ -302,11 +302,8 @@ public class FeedEngineTest {
 
         // SEAM 2: Bypass Server Trends (Network)
         @Override
-        protected java.util.concurrent.Future<TrendAnalyzer.ServerTrendContext> startServerTrendFetch(
-                FeedRecipe.KitchenConfig config) {
-            // Return empty trends
-            return java.util.concurrent.CompletableFuture.completedFuture(
-                    new TrendAnalyzer.ServerTrendContext(Collections.emptySet(), Collections.emptySet()));
+        protected TrendAnalyzer.ServerTrendContext getCachedTrends(FeedRecipe.KitchenConfig config) {
+            return TrendAnalyzer.ServerTrendContext.EMPTY;
         }
 
         // SEAM 3: Bypass Android UI Handler

@@ -159,6 +159,12 @@ class KitchenRanker {
         // Apply heat filter if configured
         applyHeatFilter(scored, config, logger);
 
+        // Build score map from scored list BEFORE clustering (all posts that passed heat filter)
+        // This ensures all posts in currentList (after clustering) have scores in scoreMap
+        Map<String, Double> scoreMap = new HashMap<>();
+        Set<String> hotPostIds = new HashSet<>();
+        buildScoreMapAndHotPosts(scored, scoreMap, hotPostIds, p90Threshold);
+
         // Unwrap scored for clustering steps
         List<Status> currentList = unwrapScoredList(scored);
         Map<String, Double> scoreMapForClustering = buildScoreMapForClustering(scored);
@@ -166,10 +172,17 @@ class KitchenRanker {
         // Apply clustering and diversity filters
         currentList = applyClusteringAndDiversity(currentList, config, scoreMapForClustering, logger);
 
-        // Build final score map and mark hot posts
-        Map<String, Double> scoreMap = new HashMap<>();
-        Set<String> hotPostIds = new HashSet<>();
-        buildScoreMapAndHotPosts(scored, scoreMap, hotPostIds, p90Threshold);
+        // Ensure scoreMap contains ALL posts from currentList (after clustering may have reordered)
+        // Rebuild scoreMap if any posts are missing (fallback to recalculate score)
+        for (Status status : currentList) {
+            Status content = status.reblog != null ? status.reblog : status;
+            if (content.id != null && !scoreMap.containsKey(content.id)) {
+                // Post is in currentList but not in scoreMap - recalculate score
+                double recalculatedScore = calculateScore(status, config, now, trendScores,
+                        finalServerContext, trendingMod, null);
+                scoreMap.put(content.id, recalculatedScore);
+            }
+        }
 
         // Sort results
         List<Status> finalList = applySorting(currentList, config, scoreMap, now, trendScores, finalServerContext, trendingMod, logger);

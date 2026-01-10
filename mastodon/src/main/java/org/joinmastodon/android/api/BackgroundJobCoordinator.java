@@ -10,6 +10,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -51,7 +52,7 @@ public class BackgroundJobCoordinator {
         String jobId = jobType + "_" + jobCounter.incrementAndGet();
         pendingJobIds.add(jobId);
 
-        Future<?> future = backgroundExecutor.submit(() -> {
+        Runnable wrappedJob = () -> {
             if (isShutdown || Thread.currentThread().isInterrupted()) {
                 Log.d(TAG, "Job " + jobId + " skipped due to shutdown/interrupt");
                 pendingJobIds.remove(jobId);
@@ -72,10 +73,21 @@ public class BackgroundJobCoordinator {
                 pendingJobIds.remove(jobId);
                 activeJobs.remove(jobId);
             }
-        });
+        };
 
-        activeJobs.put(jobId, future);
-        Log.d(TAG, "Submitted job " + jobId + " of type " + jobType);
+        FutureTask<?> task = new FutureTask<>(wrappedJob, null);
+        activeJobs.put(jobId, task);
+
+        try {
+            backgroundExecutor.execute(task);
+            Log.d(TAG, "Submitted job " + jobId + " of type " + jobType);
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to submit job " + jobId, e);
+            pendingJobIds.remove(jobId);
+            activeJobs.remove(jobId);
+            return null;
+        }
+
         return jobId;
     }
 
@@ -144,6 +156,10 @@ public class BackgroundJobCoordinator {
         activeJobs.clear();
         pendingJobIds.clear();
         Log.d(TAG, "BackgroundJobCoordinator shutdown complete");
+
+        synchronized (BackgroundJobCoordinator.class) {
+            instance = null;
+        }
     }
 
     public void cleanupCompletedJobs() {

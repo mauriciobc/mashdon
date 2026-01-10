@@ -201,8 +201,8 @@ public class FeedEngineConcurrencyTest {
         }
 
         @Override
-        protected Future<TrendAnalyzer.ServerTrendContext> startServerTrendFetch(FeedRecipe.KitchenConfig config) {
-            return java.util.concurrent.CompletableFuture.completedFuture(TrendAnalyzer.ServerTrendContext.EMPTY);
+        protected TrendAnalyzer.ServerTrendContext getCachedTrends(FeedRecipe.KitchenConfig config) {
+            return TrendAnalyzer.ServerTrendContext.EMPTY;
         }
 
         @Override

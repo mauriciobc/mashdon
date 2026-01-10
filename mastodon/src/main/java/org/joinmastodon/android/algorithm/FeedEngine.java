@@ -23,6 +23,17 @@ public interface FeedEngine {
      */
     void processFeed(FeedRecipe recipe, String maxId, int count, FeedEngineCallback callback);
 
+    /**
+     * Processes a feed recipe with pagination and refresh support.
+     *
+     * @param recipe   The feed recipe configuration to process
+     * @param maxId    The maximum status ID to fetch (exclusive) - for fetching older posts (history).
+     * @param minId    The minimum status ID to fetch (exclusive) - for fetching newer posts (refresh).
+     * @param count    Maximum number of statuses to return.
+     * @param callback Callback to receive stage updates and final results
+     */
+    void processFeed(FeedRecipe recipe, String maxId, String minId, int count, FeedEngineCallback callback);
+
     void cancel();
 
     NetworkReachCalculator getNetworkReachCalculator();

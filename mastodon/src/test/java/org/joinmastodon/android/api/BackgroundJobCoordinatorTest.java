@@ -77,19 +77,32 @@ public class BackgroundJobCoordinatorTest {
         // Submit multiple jobs of the same type
         for (int i = 0; i < 3; i++) {
             coordinator.submitBackgroundJob(() -> {
-                executionCount.incrementAndGet();
+                try {
+                    Thread.sleep(500);
+                    executionCount.incrementAndGet();
+                } catch (InterruptedException e) {
+                    // Job cancelled
+                }
                 latch.countDown();
             }, "same_type");
         }
 
         // Submit a job of different type
-        coordinator.submitBackgroundJob(() -> latch.countDown(), "different_type");
+        coordinator.submitBackgroundJob(() -> {
+            try {
+                Thread.sleep(500);
+                executionCount.incrementAndGet();
+            } catch (InterruptedException e) {
+                // Should not happen
+            }
+            latch.countDown();
+        }, "different_type");
 
         // Cancel all jobs of "same_type"
         coordinator.cancelAllJobsOfType("same_type");
 
         // Wait a bit
-        Thread.sleep(200);
+        Thread.sleep(1000);
 
         // Only the different_type job should execute
         assertEquals("Only different_type job should execute", 1, executionCount.get());
@@ -156,10 +169,22 @@ public class BackgroundJobCoordinatorTest {
     public void testActiveJobCount() {
         assertEquals("No jobs should be active initially", 0, coordinator.getActiveJobCount());
 
-        coordinator.submitBackgroundJob(() -> {}, "type_1");
+        coordinator.submitBackgroundJob(() -> {
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                // Ignore
+            }
+        }, "type_1");
         assertEquals("One job should be active", 1, coordinator.getActiveJobCount());
 
-        coordinator.submitBackgroundJob(() -> {}, "type_2");
+        coordinator.submitBackgroundJob(() -> {
+            try {
+                Thread.sleep(500);
+            } catch (InterruptedException e) {
+                // Ignore
+            }
+        }, "type_2");
         assertEquals("Two jobs should be active", 2, coordinator.getActiveJobCount());
     }
 
@@ -168,18 +193,28 @@ public class BackgroundJobCoordinatorTest {
         AtomicInteger executionCount = new AtomicInteger(0);
 
         String jobId1 = coordinator.submitBackgroundJob(() -> {
-            executionCount.incrementAndGet();
+            try {
+                Thread.sleep(500);
+                executionCount.incrementAndGet();
+            } catch (InterruptedException e) {
+                // Cancelled
+            }
         }, "test");
 
         String jobId2 = coordinator.submitBackgroundJob(() -> {
-            executionCount.incrementAndGet();
+            try {
+                Thread.sleep(500);
+                executionCount.incrementAndGet();
+            } catch (InterruptedException e) {
+                // Should not happen
+            }
         }, "test");
 
         // Cancel the first job
         coordinator.cancelJob(jobId1);
 
         // Wait for execution
-        Thread.sleep(500);
+        Thread.sleep(1000);
 
         // Only the second job should have executed
         assertEquals("Only one job should execute", 1, executionCount.get());

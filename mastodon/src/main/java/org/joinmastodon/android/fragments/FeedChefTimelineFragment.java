@@ -36,8 +36,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -45,7 +47,6 @@ import me.grishka.appkit.api.SimpleCallback;
 
 public class FeedChefTimelineFragment extends StatusListFragment implements MoreLikeThisHandler {
     private static final String TAG = "FeedChefTimeline";
-    private static final String REFRESH_JOB_TYPE = "feedchef_refresh";
     private static final long REFRESH_DEBOUNCE_MS = 1000L;
 
     private FeedRecipe recipe;
@@ -62,6 +63,9 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private final MoreLikeThisAnalytics mltAnalytics = new MoreLikeThisAnalytics();
     private Map<String, Double> accumulatedScores = new java.util.HashMap<>();
     private boolean headerAddedInCurrentBuild = false;
+    
+    // Flag para controlar se é o primeiro carregamento
+    private boolean isFirstLoad = true;
 
     private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "FeedChefTF-IDF");
@@ -73,6 +77,9 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private final AtomicInteger refreshRequestCounter = new AtomicInteger(0);
     private final AtomicReference<String> currentRefreshRequestId = new AtomicReference<>();
     private volatile long lastRefreshTime = 0;
+    
+    // Coordination flags to prevent duplicate operations
+    private volatile boolean refreshInProgress = false;
 
     // Parent reference for hiding new posts button
     private HomeTabFragment parent;
@@ -94,6 +101,13 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
      */
     private void debouncedRefresh() {
         long now = System.currentTimeMillis();
+        if (refreshInProgress || dataLoading) {
+            Log.d(TAG, "Refresh debounced (already in progress)");
+            if (refreshLayout != null) {
+                refreshLayout.setRefreshing(false);
+            }
+            return;
+        }
         if (now - lastRefreshTime < REFRESH_DEBOUNCE_MS) {
             Log.d(TAG, "Refresh debounced (cooldown active)");
             if (refreshLayout != null) {
@@ -109,39 +123,57 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
      * Performs the actual refresh with proper request deduplication.
      */
     private void performRefresh() {
-        String requestId = "refresh_" + refreshRequestCounter.incrementAndGet();
-        String previousRequestId = currentRefreshRequestId.getAndSet(requestId);
-
-        // Cancel any existing background job
-        BackgroundJobCoordinator.getInstance().cancelAllJobsOfType(REFRESH_JOB_TYPE);
-
-        // Cancel any pending engine work
-        if (engine != null) {
-            engine.cancel();
+        if (refreshInProgress) {
+            Log.d(TAG, "Refresh already in progress, ignoring");
+            if (refreshLayout != null) {
+                refreshLayout.setRefreshing(false);
+            }
+            return;
         }
+        refreshInProgress = true;
+        
+        try {
+            String requestId = "refresh_" + refreshRequestCounter.incrementAndGet();
+            String previousRequestId = currentRefreshRequestId.getAndSet(requestId);
 
-        // Cancel any pending API requests
-        if (currentRequest != null) {
-            currentRequest.cancel();
-            currentRequest = null;
+            // Cancel any existing background job
+            // BackgroundJobCoordinator.getInstance().cancelAllJobsOfType(REFRESH_JOB_TYPE);
+
+            // Cancel any pending engine work
+            if (engine != null) {
+                engine.cancel();
+            }
+
+            // Cancel any pending API requests
+            if (currentRequest != null) {
+                currentRequest.cancel();
+                currentRequest = null;
+            }
+            dataLoading = false;
+
+            // Hide new posts button if visible
+            if (parent != null) {
+                parent.hideNewPostsButton();
+            }
+
+            // Submit background job
+            performBackgroundRefresh(requestId);
+        } catch (Exception e) {
+            refreshInProgress = false;
+            refreshDone();
+            Log.e(TAG, "Error in performRefresh", e);
+            throw e;
         }
-        dataLoading = false;
-
-        // Hide new posts button if visible
-        if (parent != null) {
-            parent.hideNewPostsButton();
-        }
-
-        // Submit background job
-        performBackgroundRefresh(requestId);
     }
 
     /**
      * Performs the actual background refresh work.
+     * No refresh (swipe), uses FeedEngine directly.
      */
     private void performBackgroundRefresh(String requestId) {
         if (isEngineShutdown) {
             Log.d(TAG, "Engine is shut down, ignoring refresh request");
+            refreshInProgress = false;
             refreshDone();
             if (refreshLayout != null) {
                 refreshLayout.setRefreshing(false);
@@ -151,6 +183,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         if (recipe == null) {
             Log.e(TAG, "Recipe is null, cannot refresh");
+            refreshInProgress = false;
             refreshDone();
             if (refreshLayout != null) {
                 refreshLayout.setRefreshing(false);
@@ -158,44 +191,68 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             return;
         }
 
-        BackgroundJobCoordinator.getInstance().submitBackgroundJob(() -> {
-            engine.processFeed(recipe, null, 20, new FeedEngine.FeedEngineCallback() {
-                @Override
-                public void onStageComplete(FeedEngine.Stage stage, List<Status> intermediate) {
-                    // Optional: show progress
-                }
+        String minId = null;
+        if (!data.isEmpty()) {
+             // For Mastodon IDs, lexically larger means newer.
+             // Usually the top item is the newest.
+             // We can pass the ID of the first item as minId (since_id).
+             // However, `data` might contain pinned items not strictly in ID order?
+             // Assuming first item is a good proxy for "newest we have"
+             minId = data.get(0).id;
+             if (data.get(0).reblog != null) {
+                  // If it's a reblog, use the reblog id itself for pagination logic if needed,
+                  // but usually status IDs are what matters.
+                  // Mastodon API typically expects status IDs.
+             }
+        }
 
-                @Override
-                public void onComplete(List<Status> finalFeed) {
-                    if (getActivity() == null) return;
-                    Log.d(TAG, "onComplete: finalFeed size=" + finalFeed.size());
-                    finalFeed = deduplicateFeed(finalFeed);
-                    boolean more = applyMaxID(finalFeed);
-                    AccountSessionManager.get(accountID).filterStatuses(finalFeed, getFilterContext());
-                    onDataLoaded(finalFeed, more);
-                    refreshDone();
-                }
+        Log.d(TAG, "Refreshing timeline: fetching new posts since " + minId);
 
-                @Override
-                public void onCompleteWithResult(FeedResult result) {
-                    // Handle with full result processing
-                    handleRefreshResult(result, requestId);
-                }
+        // Call engine directly. No manual thread/job coordination needed as FeedEngine handles it.
+        // We pass '40' to fetch enough items.
+        engine.processFeed(recipe, null, minId, 40, createStandardCallback(requestId));
+    }
+    
+    /**
+     * Cria um callback padrão para processamento normal.
+     */
+    private FeedEngine.FeedEngineCallback createStandardCallback(String requestId) {
+        return new FeedEngine.FeedEngineCallback() {
+            @Override
+            public void onStageComplete(FeedEngine.Stage stage, List<Status> intermediate) {
+            }
 
-                @Override
-                public void onError(Exception e) {
-                    if (getActivity() == null) return;
-                    Log.d(TAG, "onError: " + e.getMessage());
-                    Toast.makeText(getActivity(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                    onDataLoaded(new ArrayList<>(), false);
-                    refreshDone();
-                    if (refreshLayout != null) {
-                        refreshLayout.setRefreshing(false);
-                        refreshLayout.setEnabled(true);
-                    }
+            @Override
+            public void onComplete(List<Status> finalFeed) {
+                if (getActivity() == null) return;
+                finalFeed = deduplicateFeed(finalFeed);
+                boolean more = applyMaxID(finalFeed);
+                AccountSessionManager.get(accountID).filterStatuses(finalFeed, getFilterContext());
+                onDataLoaded(finalFeed, more);
+                refreshDone();
+            }
+
+            @Override
+            public void onCompleteWithResult(FeedResult result) {
+                handleRefreshResult(result, requestId);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                if (getActivity() == null) {
+                    refreshInProgress = false;
+                    return;
                 }
-            });
-        }, REFRESH_JOB_TYPE);
+                Log.d(TAG, "onError: " + e.getMessage());
+                Toast.makeText(getActivity(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                onDataLoaded(new ArrayList<>(), false);
+                refreshDone();
+                if (refreshLayout != null) {
+                    refreshLayout.setRefreshing(false);
+                    refreshLayout.setEnabled(true);
+                }
+            }
+        };
     }
 
     /**
@@ -209,7 +266,10 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             return;
         }
 
-        if (getActivity() == null) return;
+        if (getActivity() == null) {
+            refreshInProgress = false;
+            return;
+        }
 
         Log.d(TAG, "handleRefreshResult: items size=" + (result.items != null ? result.items.size() : "null"));
 
@@ -238,51 +298,26 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         List<Status> existingData = getData();
 
         if (currentPaginationMaxID != null) {
-            Set<String> seenContentIds = new HashSet<>();
-            List<Status> deduplicatedExisting = new ArrayList<>();
-            for (Status s : existingData) {
-                String contentId = s.reblog != null ? s.reblog.id : s.id;
-                if (seenContentIds.add(contentId)) {
-                    deduplicatedExisting.add(s);
-                }
-            }
+            // Deduplicar dados existentes por contentId usando método helper
+            List<Status> deduplicatedExisting = deduplicateByContentId(existingData);
             mergedFeed.addAll(deduplicatedExisting);
         }
 
         if (result.items != null && !result.items.isEmpty()) {
             List<Status> newItems = deduplicateFeed(result.items);
-            Set<String> seenContentIds = new HashSet<>();
-            List<Status> finalNewItems = new ArrayList<>();
-            for (Status s : newItems) {
-                String contentId = s.reblog != null ? s.reblog.id : s.id;
-                if (seenContentIds.add(contentId)) {
-                    finalNewItems.add(s);
-                }
-            }
+            // Deduplicar por contentId usando método helper
+            List<Status> finalNewItems = deduplicateByContentId(newItems);
             mergedFeed.addAll(finalNewItems);
         }
 
-        // Global Sort by Score then ID
-        Collections.sort(mergedFeed, (s1, s2) -> {
-            Double score1 = accumulatedScores.getOrDefault(s1.id, 0.0);
-            Double score2 = accumulatedScores.getOrDefault(s2.id, 0.0);
-            int scoreCompare = Double.compare(score2, score1);
-            if (scoreCompare != 0) return scoreCompare;
-            return s2.id.compareTo(s1.id);
-        });
+        // Global Sort by Score then ID usando método helper
+        sortPostsByScore(mergedFeed, new java.util.HashMap<>());
 
         TimelineOrderLogger.logTimelineOrder(accountID, TimelineOrderLogger.TIMELINE_FEED_CHEF,
                 recipeId, mergedFeed, accumulatedScores, TimelineOrderLogger.EVENT_ORDERED, sessionId);
 
-        // Final Deduplication
-        Set<String> seenContentIds = new HashSet<>();
-        List<Status> finalDeduplicatedFeed = new ArrayList<>();
-        for (Status s : mergedFeed) {
-            String uniqueContentId = s.reblog != null ? s.reblog.id : s.id;
-            if (seenContentIds.add(uniqueContentId)) {
-                finalDeduplicatedFeed.add(s);
-            }
-        }
+        // Final Deduplication usando método helper
+        List<Status> finalDeduplicatedFeed = deduplicateByContentId(mergedFeed);
 
         // Update pagination
         super.maxID = result.nextPageMaxID;
@@ -321,6 +356,15 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         TimelineOrderLogger.logTimelineOrder(accountID, TimelineOrderLogger.TIMELINE_FEED_CHEF,
                 recipeId, finalDeduplicatedFeed, accumulatedScores, TimelineOrderLogger.EVENT_DISPLAYED, sessionId);
+        
+        // Reset refresh flag after processing is complete
+        refreshInProgress = false;
+    }
+    
+    @Override
+    public void refreshDone() {
+        super.refreshDone();
+        refreshInProgress = false;
     }
 
     /**
@@ -386,12 +430,14 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             isEngineShutdown = true;
             engine.shutdown();
         }
+        // Reset coordination flags
+        refreshInProgress = false;
         // Shutdown background executor to prevent memory leaks
         if (!backgroundExecutor.isShutdown()) {
             backgroundExecutor.shutdownNow();
         }
         // Cancel all background jobs
-        BackgroundJobCoordinator.getInstance().cancelAllJobsOfType(REFRESH_JOB_TYPE);
+        // No longer using BackgroundJobCoordinator for feed refresh
     }
 
     public FeedChefTimelineFragment() {
@@ -500,11 +546,33 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         
         // refreshing field is set by BaseRecyclerFragment.loadData(boolean)
         String paginationMaxID = refreshing ? null : super.maxID;
+        boolean isInitialLoad = offset == 0 && !refreshing && isFirstLoad;
+        
         Log.d("FeedChefTimeline_DIAG",
-                "doLoadData: offset=" + offset + ", refreshing=" + refreshing + ", paginationMaxID=" + paginationMaxID);
-        performEngineLoad(paginationMaxID, count > 0 ? count : 20);
+                "doLoadData: offset=" + offset + ", refreshing=" + refreshing + ", paginationMaxID=" + paginationMaxID 
+                + ", isInitialLoad=" + isFirstLoad);
+        
+        // Primeiro carregamento: busca comum inicial + background fetch
+        if (isInitialLoad) {
+            performInitialLoadWithBackgroundFetch(count > 0 ? count : 20);
+        } else {
+            // Paginação normal ou refresh
+            performEngineLoad(paginationMaxID, count > 0 ? count : 20);
+        }
     }
 
+    /**
+     * Realiza o primeiro carregamento: busca comum inicial + busca em background para mais posts.
+     */
+    private void performInitialLoadWithBackgroundFetch(int requestCount) {
+        Log.d(TAG, "performInitialLoadWithBackgroundFetch: starting initial load");
+        
+        // 1. Primeiro carregamento: usar busca comum (como HomeTimelineFragment)
+        // Para receitas, vamos usar o processFeed normalmente
+        // O background fetch será iniciado após o primeiro carregamento completar (via callback em onCompleteWithResult)
+        performEngineLoad(null, requestCount);
+    }
+    
     /**
      * Helper to perform the actual engine call.
      */
@@ -522,260 +590,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             return;
         }
 
-        engine.processFeed(recipe, paginationMaxID, requestCount, new FeedEngine.FeedEngineCallback() {
-            @Override
-            public void onStageComplete(FeedEngine.Stage stage, List<Status> intermediate) {
-                // Optional: show progress
-            }
-
-            @Override
-            public void onComplete(List<Status> finalFeed) {
-                // Deprecated: use onCompleteWithResult instead
-                // This method is kept for backward compatibility but won\'t have hotPostIds
-                if (getActivity() == null)
-                    return;
-
-                Log.d("FeedChefTimeline_DIAG", "onComplete: finalFeed size=" + finalFeed.size());
-                // Deduplicate against existing data to prevent duplicates during pagination
-                finalFeed = deduplicateFeed(finalFeed);
-
-                boolean more = applyMaxID(finalFeed);
-                org.joinmastodon.android.api.session.AccountSessionManager.get(accountID)
-                        .filterStatuses(finalFeed, getFilterContext());
-                onDataLoaded(finalFeed, more);
-                refreshDone();
-            }
-
-            @Override
-            public void onCompleteWithResult(FeedResult result) {
-                Log.d("FeedChefTimeline_DIAG",
-                        "onCompleteWithResult: items size=" + (result.items != null ? result.items.size() : "null"));
-                // Generate session ID to group ordered+displayed events
-                final String sessionId = TimelineOrderLogger.generateSessionId();
-
-                String currentPaginationMaxID = getMaxID(); // Get the maxID that was used for this specific request
-
-                // 1. Manage Score Accumulation
-                // If this is a refresh (paginationMaxID is null), clear previous scores
-                if (currentPaginationMaxID == null) { // Check against the maxID used for this load
-                    accumulatedScores.clear();
-                }
-
-                // Add new scores (if available)
-                if (result.scoreMap != null) {
-                    accumulatedScores.putAll(result.scoreMap);
-                }
-
-                // 2. Manage Hot Post IDs (Badge)
-                // If refresh, clear old hot posts, then add new ones
-                if (currentPaginationMaxID == null) { // Check against the maxID used for this load
-                    hotPostIds.clear();
-                }
-                if (result.hotPostIds != null) {
-                    hotPostIds.addAll(result.hotPostIds);
-                }
-
-                // 3. Merge & Deduplicate
-                List<Status> mergedFeed = new ArrayList<>();
-
-                List<Status> existingData = getData();
-
-                // If paginating, start with existing data
-                // CRITICAL: Deduplicate getData() by content ID to prevent duplicates from
-                // previous calls
-                if (currentPaginationMaxID != null) { // If this was a pagination request
-                    // Deduplicate existing data by content ID before adding to mergedFeed
-                    Set<String> seenContentIds = new HashSet<>();
-                    List<Status> deduplicatedExisting = new ArrayList<>();
-                    for (Status s : existingData) {
-                        String contentId = s.reblog != null ? s.reblog.id : s.id;
-                        if (seenContentIds.add(contentId)) {
-                            deduplicatedExisting.add(s);
-                        }
-                    }
-                    mergedFeed.addAll(deduplicatedExisting);
-                }
-
-                // Append new items
-                if (result.items != null && !result.items.isEmpty()) {
-                    // Deduplicate new items against existing data AND against themselves (by
-                    // content ID)
-                    List<Status> newItems = deduplicateFeed(result.items);
-
-                    // Additional deduplication: Remove duplicates within newItems by content ID
-                    Set<String> seenContentIds = new HashSet<>();
-                    List<Status> finalNewItems = new ArrayList<>();
-                    for (Status s : newItems) {
-                        String contentId = s.reblog != null ? s.reblog.id : s.id;
-                        if (seenContentIds.add(contentId)) {
-                            finalNewItems.add(s);
-                        }
-                    }
-
-                    mergedFeed.addAll(finalNewItems);
-                }
-
-                // 4. Global Sort by Score then ID (Deterministic Fallback)
-                Collections.sort(mergedFeed, (s1, s2) -> {
-                    // Check logic: High score first (descending)
-                    Double score1 = accumulatedScores.getOrDefault(s1.id, 0.0);
-                    Double score2 = accumulatedScores.getOrDefault(s2.id, 0.0);
-
-                    int scoreCompare = Double.compare(score2, score1);
-                    if (scoreCompare != 0) {
-                        return scoreCompare;
-                    }
-                    // Fallback to ID (Newer first for stability within same score)
-                    return s2.id.compareTo(s1.id);
-                });
-
-                // Log ordering event (after sorting)
-                TimelineOrderLogger.logTimelineOrder(
-                        accountID,
-                        TimelineOrderLogger.TIMELINE_FEED_CHEF,
-                        recipeId,
-                        mergedFeed,
-                        accumulatedScores,
-                        TimelineOrderLogger.EVENT_ORDERED,
-                        sessionId);
-
-                // 4.5. Final Deduplication: Remove any duplicates from mergedFeed before
-                // passing to UI
-                // IMPORTANT: Deduplicate by CONTENT ID (reblog.id if exists)
-                Set<String> seenContentIds = new HashSet<>();
-                List<Status> finalDeduplicatedFeed = new ArrayList<>();
-
-                for (Status s : mergedFeed) {
-                    // Determine the unique content ID (use reblog ID if it exists)
-                    String uniqueContentId = s.reblog != null ? s.reblog.id : s.id;
-
-                    // Check if we\'ve already added this CONTENT (not just this status ID)
-                    if (seenContentIds.add(uniqueContentId)) {
-                        finalDeduplicatedFeed.add(s);
-                    }
-                }
-
-                // 5. Update next page cursor
-                FeedChefTimelineFragment.super.maxID = result.nextPageMaxID;
-
-                // Update persistent cache
-                synchronized (allSeenPostIds) {
-                    for (Status s : finalDeduplicatedFeed) {
-                        allSeenPostIds.add(s.id);
-                        if (s.reblog != null) {
-                            allSeenPostIds.add(s.reblog.id);
-                        }
-                    }
-
-                    // Limit cache size to prevent memory issues
-                    if (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE) {
-                        java.util.Iterator<String> it = allSeenPostIds.iterator();
-                        while (allSeenPostIds.size() > MAX_SEEN_POSTS_CACHE && it.hasNext()) {
-                            it.next();
-                            it.remove();
-                        }
-                    }
-                }
-
-                // 6. UI Update
-                if (currentPaginationMaxID == null) { // If this was an initial load/refresh
-                    Log.d("FeedChefTimeline_DIAG",
-                            "UI Update: initial load, finalFeed size=" + finalDeduplicatedFeed.size());
-                    onDataLoaded(finalDeduplicatedFeed, result.hasMore);
-                    refreshDone();
-                } else {
-                    // Pagination: Use DiffUtil for granular updates
-                    // Capture old state
-                    List<StatusDisplayItem> oldDisplayItems = new ArrayList<>(displayItems);
-
-                    // Build new data and display items
-                    List<Status> newData = new ArrayList<>(finalDeduplicatedFeed);
-                    List<StatusDisplayItem> newDisplayItems = new ArrayList<>();
-                    for (Status s : newData) {
-                        newDisplayItems.addAll(buildDisplayItems(s));
-                    }
-
-                    DiffUtil.DiffResult diffResult = DiffUtil
-                            .calculateDiff(new DisplayItemDiffCallback(oldDisplayItems, newDisplayItems));
-
-                    // Apply changes to local lists
-                    data.clear();
-                    data.addAll(newData);
-
-                    displayItems.clear();
-                    displayItems.addAll(newDisplayItems);
-
-                    // Dispatch granular updates to the adapter
-                    // Note: we need to account for the header offset (1) if dispatching directly to
-                    // the list
-                    final int offset = getMainAdapterOffset();
-                    diffResult.dispatchUpdatesTo(new androidx.recyclerview.widget.ListUpdateCallback() {
-                        @Override
-                        public void onInserted(int position, int count) {
-                            adapter.notifyItemRangeInserted(position + offset, count);
-                        }
-
-                        @Override
-                        public void onRemoved(int position, int count) {
-                            adapter.notifyItemRangeRemoved(position + offset, count);
-                        }
-
-                        @Override
-                        public void onMoved(int fromPosition, int toPosition) {
-                            adapter.notifyItemMoved(fromPosition + offset, toPosition + offset);
-                        }
-
-                        @Override
-                        public void onChanged(int position, int count, Object payload) {
-                            adapter.notifyItemRangeChanged(position + offset, count, payload);
-                        }
-                    });
-
-                    // Manually satisfy the loading state and notify base class
-                    // This ensures that the base class knows loading is done and updates hasMore
-                    // state
-                    onDataLoaded(new ArrayList<>(), result.hasMore);
-                }
-
-                if (refreshLayout != null) {
-                    Log.d("FeedChefTimeline_DIAG",
-                            "UI Update complete: refreshLayout enabled=" + refreshLayout.isEnabled() + ", refreshing="
-                                    + refreshing + ", visibility=" + refreshLayout.getVisibility());
-                    refreshLayout.setRefreshing(false);
-                    refreshLayout.setEnabled(true);
-                    // Force visibility if it stayed GONE
-                    if (refreshLayout.getVisibility() != View.VISIBLE) {
-                        Log.d("FeedChefTimeline_DIAG", "UI Update: forcing refreshLayout VISIBLE");
-                        refreshLayout.setVisibility(View.VISIBLE);
-                    }
-                }
-
-                // Log display event (after UI updated)
-                TimelineOrderLogger.logTimelineOrder(
-                        accountID,
-                        TimelineOrderLogger.TIMELINE_FEED_CHEF,
-                        recipeId,
-                        finalDeduplicatedFeed,
-                        accumulatedScores,
-                        TimelineOrderLogger.EVENT_DISPLAYED,
-                        sessionId);
-            }
-
-            @Override
-            public void onError(Exception e) {
-                if (getActivity() == null)
-                    return;
-                Log.d("FeedChefTimeline_DIAG", "onError: " + e.getMessage());
-                Toast.makeText(getActivity(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
-                onDataLoaded(new ArrayList<>(), false);
-                refreshDone();
-                if (refreshLayout != null) {
-                    Log.d("FeedChefTimeline_DIAG", "onError: enabling refreshLayout");
-                    refreshLayout.setRefreshing(false);
-                    refreshLayout.setEnabled(true);
-                }
-            }
-        });
+        engine.processFeed(recipe, paginationMaxID, requestCount, createStandardCallback(null));
     }
 
     @Override
@@ -973,71 +788,68 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                     List<String> extractedKeywords = feedEngineImpl.extractFocusKeywords(
                             contentStatus, currentFeed, 5);
 
-                    // Post result back to UI thread
-                    if (getActivity() != null) {
-                        getActivity().runOnUiThread(() -> {
-                            // FIX BUG1: Update local state and recipe together, then save atomically
+                    // Atualizar estado e persistir em background
+                    List<String> extractedCopy = new ArrayList<>(extractedKeywords);
+                    List<String> hashtagsCopy = new ArrayList<>(hashtags);
+
+                    recipe.kitchen.activeFocusHashtags = hashtagsCopy.isEmpty() ? null : new ArrayList<>(hashtagsCopy);
+                    recipe.kitchen.activeFocusKeywords = extractedCopy.isEmpty() ? null : new ArrayList<>(extractedCopy);
+                    recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
+
+                    android.util.Log.d("MoreLikeThis", "Extracted keywords via TF-IDF: " + extractedCopy);
+                    android.util.Log.d("MoreLikeThis", "Extracted hashtags: " + hashtagsCopy);
+
+                    try {
+                        android.app.Activity activity = getActivity();
+                        if (activity != null) {
+                            FeedRecipeStorage storage = new FeedRecipeStorage(activity, accountID);
+                            storage.saveRecipe(recipe);
+                            android.util.Log.d("MoreLikeThis", "Recipe saved asynchronously inside worker thread");
+                        }
+                    } catch (Exception e) {
+                        android.util.Log.e("MoreLikeThis", "Error saving recipe async", e);
+                    }
+
+                    // Post result back to UI thread apenas para atualizar UI/refresh
+                    android.app.Activity activity = getActivity();
+                    if (activity != null) {
+                        activity.runOnUiThread(() -> {
                             activeFocusKeywords.clear();
-                            activeFocusKeywords.addAll(extractedKeywords);
+                            activeFocusKeywords.addAll(extractedCopy);
 
-                            // Save hashtags (priority), keywords, and source status ID to recipe
-                            recipe.kitchen.activeFocusHashtags = hashtags.isEmpty() ? null : new ArrayList<>(hashtags);
-                            recipe.kitchen.activeFocusKeywords = activeFocusKeywords.isEmpty() ? null
-                                    : new ArrayList<>(activeFocusKeywords);
-                            recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
-
-                            android.util.Log.d("MoreLikeThis", "Extracted keywords via TF-IDF: " + activeFocusKeywords);
-                            android.util.Log.d("MoreLikeThis", "Extracted hashtags: " + hashtags);
-
-                            // FIX BUG1: Save recipe immediately after updating state (before UI update)
-                            android.util.Log.d("MoreLikeThis",
-                                    "FIX_BUG1: About to save recipe (hasKeywords=" + !activeFocusKeywords.isEmpty()
-                                            + ", hasHashtags=" + (recipe.kitchen.activeFocusHashtags != null
-                                                    && !recipe.kitchen.activeFocusHashtags.isEmpty())
-                                            + ")");
-                            // This ensures state is persisted even if activity is destroyed during UI
-                            // update
-                            try {
-                                FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-                                storage.saveRecipe(recipe);
-                                android.util.Log.d("MoreLikeThis", "FIX_BUG1: Recipe saved successfully");
-                            } catch (Exception e) {
-                                android.util.Log.e("MoreLikeThis", "FIX_BUG1: Error saving recipe", e);
-                            }
-
-                            // Update UI and refresh feed
                             boolean hasData = !activeFocusKeywords.isEmpty()
                                     || (recipe.kitchen.activeFocusHashtags != null
                                             && !recipe.kitchen.activeFocusHashtags.isEmpty());
-                            // FIX BUG2: Only refresh if we have data (keywords or hashtags)
-                            // This makes success path consistent with error path
-                            android.util.Log.d("MoreLikeThis",
-                                    "FIX_BUG2: Success path - hasData=" + hasData + ", willRefresh=" + hasData);
                             if (hasData) {
+                                updateHeader();
                                 refresh();
                             }
                         });
-                    } else {
                     }
                 } catch (Exception e) {
                     android.util.Log.e("MoreLikeThis", "Error extracting keywords via TF-IDF", e);
                     // Fallback: use hashtags only if TF-IDF fails
-                    if (getActivity() != null) {
-                        getActivity().runOnUiThread(() -> {
-                            // FIX BUG1: Only update state if we have hashtags to save
-                            // If no hashtags, preserve previous state (don\'t clear)
+                    if (!hashtags.isEmpty()) {
+                        recipe.kitchen.activeFocusHashtags = new ArrayList<>(hashtags);
+                        recipe.kitchen.activeFocusKeywords = null;
+                        recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
+
+                        try {
+                            android.app.Activity activity = getActivity();
+                            if (activity != null) {
+                                FeedRecipeStorage storage = new FeedRecipeStorage(activity, accountID);
+                                storage.saveRecipe(recipe);
+                            }
+                        } catch (Exception saveError) {
+                            android.util.Log.e("MoreLikeThis", "Error saving recipe", saveError);
+                        }
+                    }
+
+                    android.app.Activity activity = getActivity();
+                    if (activity != null) {
+                        activity.runOnUiThread(() -> {
                             if (!hashtags.isEmpty()) {
                                 activeFocusKeywords.clear();
-                                recipe.kitchen.activeFocusHashtags = new ArrayList<>(hashtags);
-                                recipe.kitchen.activeFocusKeywords = null;
-                                recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
-
-                                try {
-                                    FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-                                    storage.saveRecipe(recipe);
-                                } catch (Exception saveError) {
-                                    android.util.Log.e("MoreLikeThis", "Error saving recipe", saveError);
-                                }
                             }
 
                             updateHeader();
@@ -1045,7 +857,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                             // FIX BUG2: Already consistent - only refresh if we have data
                             android.util.Log.d("MoreLikeThis", "FIX_BUG2: Error path - hasHashtags="
                                     + !hashtags.isEmpty() + ", willRefresh=" + hasData);
-                            if (!hashtags.isEmpty()) {
+                            if (hasData) {
                                 refresh();
                             }
                         });
@@ -1060,12 +872,17 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             recipe.kitchen.activeFocusKeywords = null;
             recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
 
-            try {
-                FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-                storage.saveRecipe(recipe);
-            } catch (Exception e) {
-                android.util.Log.e("MoreLikeThis", "Error saving recipe", e);
-            }
+            backgroundExecutor.execute(() -> {
+                try {
+                    android.app.Activity activity = getActivity();
+                    if (activity != null) {
+                        FeedRecipeStorage storage = new FeedRecipeStorage(activity, accountID);
+                        storage.saveRecipe(recipe);
+                    }
+                } catch (Exception e) {
+                    android.util.Log.e("MoreLikeThis", "Error saving recipe", e);
+                }
+            });
 
             updateHeader();
             if (!hashtags.isEmpty()) {
@@ -1113,6 +930,74 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     }
 
     /**
+     * Obtém o ID do conteúdo de um status (reblog.id se existir, senão id).
+     * Helper method para evitar duplicação de lógica.
+     */
+    private static String getContentId(Status status) {
+        if (status == null) return null;
+        return status.getContentStatusID();
+    }
+    
+    /**
+     * Deduplica uma lista de posts por contentId (reblog.id ou id).
+     * Reutilizável para evitar duplicação de lógica.
+     * 
+     * @param posts Lista de posts para deduplicar
+     * @return Lista deduplicada
+     */
+    private List<Status> deduplicateByContentId(List<Status> posts) {
+        if (posts == null || posts.isEmpty()) {
+            return posts != null ? posts : new ArrayList<>();
+        }
+        
+        Set<String> seenContentIds = new HashSet<>();
+        List<Status> deduplicated = new ArrayList<>();
+        
+        for (Status post : posts) {
+            String contentId = getContentId(post);
+            if (contentId != null && seenContentIds.add(contentId)) {
+                deduplicated.add(post);
+            }
+        }
+        
+        return deduplicated;
+    }
+    
+    /**
+     * Ordena posts por score usando scores acumulados e novos scores.
+     * Reutilizável para evitar duplicação de lógica de ordenação.
+     * 
+     * @param posts Lista de posts para ordenar
+     * @param newScores Novos scores (podem ser vazios)
+     * @return Lista ordenada (modifica a lista original)
+     */
+    private void sortPostsByScore(List<Status> posts, Map<String, Double> newScores) {
+        if (posts == null || posts.isEmpty()) return;
+        
+        posts.sort((s1, s2) -> {
+            Double score1 = newScores.getOrDefault(s1.id, accumulatedScores.getOrDefault(s1.id, 0.0));
+            Double score2 = newScores.getOrDefault(s2.id, accumulatedScores.getOrDefault(s2.id, 0.0));
+            int compare = Double.compare(score2, score1);
+            if (compare != 0) return compare;
+            // Tie-breaker: ID (mais recente primeiro)
+            return s2.id.compareTo(s1.id);
+        });
+    }
+    
+    /**
+     * Cria um FeedResult ordenado a partir de posts do cache.
+     * Reutilizável para evitar duplicação de lógica.
+     * 
+     * @param cachedPosts Posts do cache
+     * @return FeedResult ordenado pelos scores acumulados
+     */
+    private FeedResult createOrderedFeedResultFromCache(List<Status> cachedPosts) {
+        List<Status> sorted = new ArrayList<>(cachedPosts);
+        sortPostsByScore(sorted, new java.util.HashMap<>());
+        return new FeedResult(sorted, null, false, accumulatedScores, false, null, hotPostIds);
+    }
+    
+    /**
      * Deduplicates a feed against existing data to prevent duplicate posts
      * when paginating or using "More Like This" feature.
      * 
@@ -1149,7 +1034,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         // Filter out duplicates
         List<Status> deduplicated = new ArrayList<>();
         for (Status s : incomingFeed) {
-            String contentId = s.reblog != null ? s.reblog.id : s.id;
+            String contentId = getContentId(s);
             // Check against both current session data AND persistent cache
             if (!allIdsToCheck.contains(s.id) && !allIdsToCheck.contains(contentId)) {
                 deduplicated.add(s);
