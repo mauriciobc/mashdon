@@ -67,6 +67,55 @@ public class FeedRecipe extends BaseModel {
          */
         @SerializedName("fetch_fresh_on_top")
         public boolean fetchFreshOnTop = true;
+
+        /**
+         * Whether to use boost date (when post was boosted) or original post date for
+         * time filtering.
+         * If true (default): Uses boost date - posts appear in timeline when they were
+         * boosted
+         * If false: Uses original post date - only shows posts created within time
+         * window
+         * 
+         * Example: If you boosted a 1-year-old post 2 minutes ago:
+         * - useBoostDate=true: Post appears (boost is recent)
+         * - useBoostDate=false: Post filtered out (original post is old)
+         */
+        @SerializedName("use_boost_date")
+        public boolean useBoostDate = true;
+
+        /**
+         * Whether to include posts with null createdAt date in extended fetch.
+         * If false (default): Posts without date are filtered out
+         * If true: Posts without date are included (may include very old posts)
+         */
+        @SerializedName("include_null_dated_posts")
+        public boolean includeNullDatedPosts = false;
+
+        /**
+         * Maximum posts to fetch in extended mode.
+         * Default 0 = no limit (rely on time cutoff only).
+         * Set to 500-1000 for memory-constrained devices.
+         */
+        @SerializedName("max_extended_posts")
+        public int maxExtendedPosts = 0;
+
+        /**
+         * Multiplier for extended fetch count limit.
+         * Pass 2 will fetch up to (count * multiplier) posts.
+         * Default 4 (e.g., count=40 -> extendedCount=160).
+         */
+        @SerializedName("extended_fetch_multiplier")
+        public int extendedFetchMultiplier = 4;
+
+        /**
+         * Whether to mix server trending posts into the feed.
+         * When enabled, trending posts are fetched and merged with
+         * the main timeline, ensuring viral content isn't missed.
+         * Duplicates are automatically removed during merge.
+         * Default is false.
+         */
+        @SerializedName("include_server_trends")
+        public boolean includeServerTrends = false;
     }
 
     public static class NetworkReachConfig {
@@ -217,11 +266,13 @@ public class FeedRecipe extends BaseModel {
     }
 
     /**
-     * Migrates legacy recipe fields to the current schema.
+     * Migrates legacy recipe fields to the current schema and validates
+     * configuration.
      * 
      * Handles:
      * - Legacy diet.min_content_length -> diet.hardFilters.minContentLength
      * - Ensures diet.hardFilters is never null when diet exists
+     * - Validates fetchHoursBack is within reasonable limits (0-168 hours = 1 week)
      */
     public void migrate() {
         // Ensure hardFilters is never null when diet exists
@@ -238,6 +289,21 @@ public class FeedRecipe extends BaseModel {
             }
             // Clear legacy field after migration
             diet.legacyMinContentLength = null;
+        }
+
+        // Validate fetchHoursBack: clamp to reasonable range (0-168 hours = 1 week)
+        if (pantry != null) {
+            final int MAX_FETCH_HOURS_BACK = 168; // 1 week
+            if (pantry.fetchHoursBack < 0) {
+                android.util.Log.w("FeedRecipe", String.format(
+                        "fetchHoursBack is negative (%d), clamping to 0", pantry.fetchHoursBack));
+                pantry.fetchHoursBack = 0;
+            } else if (pantry.fetchHoursBack > MAX_FETCH_HOURS_BACK) {
+                android.util.Log.w("FeedRecipe", String.format(
+                        "fetchHoursBack exceeds maximum (%d > %d), clamping to %d",
+                        pantry.fetchHoursBack, MAX_FETCH_HOURS_BACK, MAX_FETCH_HOURS_BACK));
+                pantry.fetchHoursBack = MAX_FETCH_HOURS_BACK;
+            }
         }
     }
 }

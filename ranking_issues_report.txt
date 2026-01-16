@@ -2,114 +2,168 @@
 ANÁLISE DE PROBLEMAS NOS RANKINGS
 ================================================================================
 
-Sessão: 0b64566d-1948-462a-9a69-b98888ca1174
-Receita: 9b7a9b4b-4666-4965-bd98-1260251af07e
-Timestamp: 2025-11-26T17:32:02.010Z
+Sessão: d9013531-d019-4f5a-95a9-0ffae6eaaaff
+Receita: 4ced2788-a74a-490e-b367-e37f61f1efe9
+Timestamp: 2026-01-13T17:03:55.845Z
 
 ────────────────────────────────────────────────────────────────────────────────
 ESTATÍSTICAS DE SCORE BREAKDOWN
 ────────────────────────────────────────────────────────────────────────────────
-Total de decisões: 40
-Com freshness_factor: 0 (0.0%)
-Com sentiment_boost: 0 (0.0%)
-Com trend_boost: 0 (0.0%)
+Total de decisões: 398
+Com freshness_factor: 398 (100.0%)
+Com sentiment_boost: 94 (23.6%)
+Com trend_boost: 52 (13.1%)
 
+Freshness Factor: min=0.705, max=1.000, avg=0.983, median=0.993
+Sentiment Boost: min=1.004, max=1.096, avg=1.057, median=1.055
+Trend Boost: min=1.138, max=1.411, avg=1.285, median=1.274
 
-Base Score: min=0.00, max=68.50, avg=5.97
-Final Score: min=0.00, max=68.50, avg=5.97
+Base Score: min=0.08, max=23.45, avg=1.32
+Final Score: min=0.06, max=31.34, avg=1.45
 
 ────────────────────────────────────────────────────────────────────────────────
 PROBLEMAS DE RANKING
 ────────────────────────────────────────────────────────────────────────────────
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 8 e 9: score 5.00
+⚠️  [ALTA] Rank 16 tem score menor que rank 16
+   Post 11588884...: score 4.43
+   Post 11588884...: score 6.26
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 11 e 12: score 2.50
+⚠️  [ALTA] Rank 113 tem score menor que rank 113
+   Post 11588884...: score 0.45
+   Post 11588884...: score 0.53
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 12 e 13: score 2.50
+⚠️  [ALTA] Rank 210 tem score menor que rank 211
+   Post 11588885...: score 0.45
+   Post 11588885...: score 0.45
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 13 e 14: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 8.3231
+   Ranks: 7 - 8 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 14 e 15: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 4.3876
+   Ranks: 27 - 28 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 15 e 16: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 3.0929
+   Ranks: 52 - 52 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 16 e 17: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 5 posts com score 2.9491
+   Ranks: 58 - 62 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 17 e 18: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 2.9463
+   Ranks: 63 - 64 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 18 e 19: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 3 posts com score 2.9409
+   Ranks: 65 - 66 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 19 e 20: score 2.50
+ℹ️  [INFO] Grupo de scores idênticos: 3 posts com score 2.9381
+   Ranks: 66 - 68 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 22 e 23: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 2.9103
+   Ranks: 69 - 70 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 23 e 24: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 2.8928
+   Ranks: 72 - 73 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 24 e 25: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 2.7424
+   Ranks: 75 - 75 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 25 e 26: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 4 posts com score 1.9491
+   Ranks: 84 - 87 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 26 e 27: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 1.9437
+   Ranks: 89 - 89 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 27 e 28: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 3 posts com score 1.9351
+   Ranks: 90 - 92 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 28 e 29: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 1.9030
+   Ranks: 94 - 95 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 29 e 30: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.5366
+   Ranks: 109 - 110 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 30 e 31: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.5171
+   Ranks: 114 - 115 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 31 e 32: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.4752
+   Ranks: 131 - 131 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 32 e 33: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.4620
+   Ranks: 142 - 142 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 33 e 34: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 10 posts com score 0.4545
+   Ranks: 143 - 152 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 34 e 35: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 10 posts com score 0.4541
+   Ranks: 153 - 162 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 35 e 36: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 13 posts com score 0.4537
+   Ranks: 163 - 175 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 36 e 37: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 19 posts com score 0.4533
+   Ranks: 176 - 194 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 37 e 38: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 18 posts com score 0.4529
+   Ranks: 195 - 210 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 38 e 39: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 7 posts com score 0.4524
+   Ranks: 211 - 214 (Verificar tie-breakers)
 
-⚠️  [MÉDIA] Scores idênticos em ranks diferentes
-   Rank 39 e 40: score 0.00
+ℹ️  [INFO] Grupo de scores idênticos: 8 posts com score 0.4520
+   Ranks: 215 - 218 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 7 posts com score 0.4449
+   Ranks: 221 - 227 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 12 posts com score 0.4379
+   Ranks: 229 - 240 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 10 posts com score 0.4312
+   Ranks: 243 - 252 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 9 posts com score 0.4246
+   Ranks: 255 - 263 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 6 posts com score 0.4182
+   Ranks: 264 - 269 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 9 posts com score 0.4120
+   Ranks: 270 - 278 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 6 posts com score 0.4060
+   Ranks: 279 - 284 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 3 posts com score 0.3321
+   Ranks: 287 - 288 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.3238
+   Ranks: 290 - 290 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 4 posts com score 0.3202
+   Ranks: 291 - 293 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.3164
+   Ranks: 294 - 294 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.3091
+   Ranks: 295 - 296 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.3047
+   Ranks: 297 - 297 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.2914
+   Ranks: 302 - 302 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.2889
+   Ranks: 303 - 303 (Verificar tie-breakers)
+
+ℹ️  [INFO] Grupo de scores idênticos: 2 posts com score 0.2382
+   Ranks: 311 - 311 (Verificar tie-breakers)
 
 ────────────────────────────────────────────────────────────────────────────────
 ANÁLISE DE MODIFICADORES
 ────────────────────────────────────────────────────────────────────────────────
-Freshness: ✗ Não aplicado
+Freshness: ✓ Aplicado
 
-Sentiment: ✗ Não aplicado
+Sentiment: ✓ Aplicado
 
-Trend: ✗ Não aplicado
+Trend: ✓ Aplicado

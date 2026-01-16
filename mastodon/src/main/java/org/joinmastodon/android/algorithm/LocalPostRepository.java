@@ -20,6 +20,7 @@ public class LocalPostRepository {
     private static final String TAG = "LocalPostRepository";
     private static final int PAGE_SIZE = 40; // Match API limit to avoid cache misses
     private static final int MAX_PAGES = 60; // Allow deeper history (up to 2400 posts)
+    private static final int CHUNK_SIZE = 200; // Process in chunks to avoid OOM
 
     /**
      * Fetches all cached posts from the last week asynchronously.
@@ -301,7 +302,42 @@ public class LocalPostRepository {
     }
 
     /**
-     * Recursive cache fetch for hybrid mode.
+     * Checks if enough memory is available to continue fetching.
+     * Returns false if memory usage would exceed dynamic safety limit.
+     * 
+     * Uses a dynamic threshold (5% of max memory) instead of a fixed limit to
+     * allow larger fetches on devices with more available memory, while still
+     * maintaining a safety net for low-memory devices.
+     */
+    private boolean isMemoryAvailable() {
+        Runtime runtime = Runtime.getRuntime();
+        long usedMemory = runtime.totalMemory() - runtime.freeMemory();
+        long maxMemory = runtime.maxMemory();
+        long availableMemory = maxMemory - usedMemory;
+        
+        // Dynamic threshold: 5% of max memory (e.g., 12MB on 256MB heap)
+        // In a 4GB RAM device (app heap ~256MB+), this reserves ~12MB of buffer
+        // Android kills the app if it exceeds the heap, but a fixed 50MB was too conservative
+        long dynamicThreshold = (long) (maxMemory * 0.05);
+        
+        // Safety floor: never less than 50MB (allows dynamic threshold to work on most devices)
+        // Still protects very low-memory devices while being less restrictive than 10MB
+        long finalThreshold = Math.max(dynamicThreshold, 50 * 1024 * 1024);
+        
+        boolean available = availableMemory > finalThreshold;
+        if (!available) {
+            Log.w(TAG, String.format("Memory check failed: available=%dMB, threshold=%dMB, used=%dMB, max=%dMB",
+                    availableMemory / (1024 * 1024),
+                    finalThreshold / (1024 * 1024),
+                    usedMemory / (1024 * 1024),
+                    maxMemory / (1024 * 1024)));
+        }
+        return available;
+    }
+
+    /**
+     * Recursive cache fetch for hybrid mode with memory-aware chunking.
+     * Processes posts in chunks and checks memory availability to prevent OOM.
      */
     private void fetchRecursiveForHybrid(CacheController cache,
             String maxId,
@@ -309,11 +345,22 @@ public class LocalPostRepository {
             List<Status> accumulator,
             int pageCount,
             Callback<List<Status>> finalCallback) {
-        // Safety Break
+        // Safety Break: Max pages limit
         if (pageCount >= MAX_PAGES) {
             Log.w(TAG, "Hybrid fetch: hit max page limit (" + MAX_PAGES + ")");
             finalCallback.onSuccess(accumulator);
             return;
+        }
+        
+        // Memory check: Stop if we're running low on memory
+        // Check every chunk (every 5 pages = ~200 posts)
+        if (pageCount > 0 && pageCount % 5 == 0) {
+            if (!isMemoryAvailable()) {
+                Log.w(TAG, "Hybrid fetch: stopping due to low memory after " + pageCount + 
+                        " pages, " + accumulator.size() + " posts");
+                finalCallback.onSuccess(accumulator);
+                return;
+            }
         }
 
         cache.getHomeTimeline(maxId, PAGE_SIZE, false, new Callback<>() {
@@ -332,6 +379,16 @@ public class LocalPostRepository {
 
                     if (status.createdAt.isAfter(cutoff)) {
                         accumulator.add(status);
+                        
+                        // Check memory after each chunk of posts
+                        if (accumulator.size() % CHUNK_SIZE == 0) {
+                            if (!isMemoryAvailable()) {
+                                Log.w(TAG, "Hybrid fetch: stopping due to low memory after " + 
+                                        accumulator.size() + " posts");
+                                finalCallback.onSuccess(accumulator);
+                                return;
+                            }
+                        }
                     } else {
                         hitCutoff = true;
                         break;

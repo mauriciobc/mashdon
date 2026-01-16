@@ -1,0 +1,914 @@
+01-13 11:19:58.244 V/KitchenRanker( 1037): KITCHEN base_score: id=115888219905622522 ageHours=0,32 timeBonus=15,19 interactionScore=0,00 rawScore=15,19 decayFactor=0,982 baseScore=14,91
+01-13 11:19:58.244 V/KitchenRanker( 1037): KITCHEN base_score: id=115888205771880377 ageHours=0,22 timeBonus=16,44 interactionScore=0,00 rawScore=16,44 decayFactor=0,988 baseScore=16,23
+01-13 11:19:58.245 V/KitchenRanker( 1037): KITCHEN base_score: id=115888204750219747 ageHours=0,28 timeBonus=15,58 interactionScore=0,00 rawScore=15,58 decayFactor=0,984 baseScore=15,33
+01-13 11:19:58.246 V/KitchenRanker( 1037): KITCHEN base_score: id=115888203697013208 ageHours=0,35 timeBonus=14,81 interactionScore=0,00 rawScore=14,81 decayFactor=0,980 baseScore=14,52
+01-13 11:19:58.246 V/KitchenRanker( 1037): KITCHEN base_score: id=115888193090123358 ageHours=0,82 timeBonus=11,01 interactionScore=0,00 rawScore=11,01 decayFactor=0,954 baseScore=10,50
+01-13 11:19:58.246 V/KitchenRanker( 1037): KITCHEN base_score: id=115888190963811476 ageHours=1,42 timeBonus=8,28 interactionScore=0,00 rawScore=8,28 decayFactor=0,921 baseScore=7,63
+01-13 11:19:58.247 V/KitchenRanker( 1037): KITCHEN base_score: id=115888190882877524 ageHours=1,32 timeBonus=8,63 interactionScore=0,00 rawScore=8,63 decayFactor=0,927 baseScore=8,00
+01-13 11:19:58.247 V/KitchenRanker( 1037): KITCHEN base_score: id=115888183399869404 ageHours=0,50 timeBonus=13,33 interactionScore=5,00 rawScore=18,33 decayFactor=0,972 baseScore=17,81
+01-13 11:19:58.247 V/KitchenRanker( 1037): KITCHEN base_score: id=115888182147919243 ageHours=0,57 timeBonus=12,77 interactionScore=5,00 rawScore=17,77 decayFactor=0,968 baseScore=17,19
+01-13 11:19:58.248 V/KitchenRanker( 1037): KITCHEN base_score: id=115888176491295605 ageHours=0,82 timeBonus=11,01 interactionScore=0,00 rawScore=11,01 decayFactor=0,954 baseScore=10,50
+01-13 11:19:58.248 V/KitchenRanker( 1037): KITCHEN base_score: id=115888169622069930 ageHours=0,32 timeBonus=15,19 interactionScore=0,00 rawScore=15,19 decayFactor=0,982 baseScore=14,91
+01-13 11:24:20.828 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.837 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.852 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.868 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.873 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.877 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.881 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.885 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.889 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242655822327 ageHours=0,23 timeBonus=0,41 interactionScore=0,00 rawScore=0,41 decayFactor=1,000 baseScore=0,41
+01-13 11:24:20.893 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.894 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.897 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242287613729 ageHours=0,38 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:20.902 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.906 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.913 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.916 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.918 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.920 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240980625789 ageHours=0,50 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:24:20.926 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:20.928 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.933 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240358286021 ageHours=0,28 timeBonus=0,39 interactionScore=0,00 rawScore=0,39 decayFactor=1,000 baseScore=0,39
+01-13 11:24:20.945 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.950 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:20.957 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240079798386 ageHours=1,17 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:24:20.960 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.971 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239733714864 ageHours=0,85 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:20.975 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.981 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.984 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:20.993 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239020425098 ageHours=0,75 timeBonus=0,29 interactionScore=0,00 rawScore=0,29 decayFactor=1,000 baseScore=0,29
+01-13 11:24:20.997 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238998178871 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:21.009 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238944537370 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.010 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238904737083 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.013 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238785766916 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.027 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238740922570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.032 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238541329065 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.038 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238525171273 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:21.042 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238516754509 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.044 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238442359464 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:24:21.048 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237699815356 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.050 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237104860173 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:21.052 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236793551715 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.056 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236366712534 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:21.065 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235831868009 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.068 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240980625789 ageHours=0,50 timeBonus=13,33 interactionScore=0,00 rawScore=13,33 decayFactor=0,972 baseScore=12,95
+01-13 11:24:21.069 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240358286021 ageHours=0,28 timeBonus=15,58 interactionScore=0,00 rawScore=15,58 decayFactor=0,984 baseScore=15,33
+01-13 11:24:21.069 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239733714864 ageHours=0,85 timeBonus=10,81 interactionScore=0,00 rawScore=10,81 decayFactor=0,952 baseScore=10,29
+01-13 11:24:21.070 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239020425098 ageHours=0,75 timeBonus=11,43 interactionScore=0,00 rawScore=11,43 decayFactor=0,958 baseScore=10,94
+01-13 11:24:21.070 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234590813755 ageHours=0,17 timeBonus=17,14 interactionScore=2,50 rawScore=19,64 decayFactor=0,990 baseScore=19,45
+01-13 11:24:21.070 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234168889927 ageHours=0,22 timeBonus=16,44 interactionScore=2,50 rawScore=18,94 decayFactor=0,988 baseScore=18,70
+01-13 11:24:21.071 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233248334484 ageHours=0,55 timeBonus=12,90 interactionScore=2,50 rawScore=15,40 decayFactor=0,969 baseScore=14,92
+01-13 11:24:21.071 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230575763795 ageHours=1,08 timeBonus=9,60 interactionScore=2,50 rawScore=12,10 decayFactor=0,939 baseScore=11,37
+01-13 11:24:21.071 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230302633313 ageHours=1,42 timeBonus=8,28 interactionScore=2,50 rawScore=10,78 decayFactor=0,921 baseScore=9,93
+01-13 11:24:21.072 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230190595925 ageHours=1,38 timeBonus=8,39 interactionScore=2,50 rawScore=10,89 decayFactor=0,923 baseScore=10,06
+01-13 11:24:21.072 V/KitchenRanker( 6720): KITCHEN base_score: id=115888227144321648 ageHours=1,75 timeBonus=7,27 interactionScore=2,50 rawScore=9,77 decayFactor=0,904 baseScore=8,83
+01-13 11:24:21.072 V/KitchenRanker( 6720): KITCHEN base_score: id=115888219905622522 ageHours=0,40 timeBonus=14,29 interactionScore=0,00 rawScore=14,29 decayFactor=0,977 baseScore=13,96
+01-13 11:24:21.073 V/KitchenRanker( 6720): KITCHEN base_score: id=115888205771880377 ageHours=0,30 timeBonus=15,38 interactionScore=0,00 rawScore=15,38 decayFactor=0,983 baseScore=15,12
+01-13 11:24:21.073 V/KitchenRanker( 6720): KITCHEN base_score: id=115888204750219747 ageHours=0,37 timeBonus=14,63 interactionScore=0,00 rawScore=14,63 decayFactor=0,979 baseScore=14,33
+01-13 11:24:21.073 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235416164978 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.073 V/KitchenRanker( 6720): KITCHEN base_score: id=115888203697013208 ageHours=0,43 timeBonus=13,95 interactionScore=0,00 rawScore=13,95 decayFactor=0,975 baseScore=13,61
+01-13 11:24:21.074 V/KitchenRanker( 6720): KITCHEN base_score: id=115888193090123358 ageHours=0,90 timeBonus=10,53 interactionScore=0,00 rawScore=10,53 decayFactor=0,949 baseScore=9,99
+01-13 11:24:21.074 V/KitchenRanker( 6720): KITCHEN base_score: id=115888190963811476 ageHours=1,48 timeBonus=8,05 interactionScore=0,00 rawScore=8,05 decayFactor=0,918 baseScore=7,39
+01-13 11:24:21.074 V/KitchenRanker( 6720): KITCHEN base_score: id=115888190882877524 ageHours=1,40 timeBonus=8,33 interactionScore=0,00 rawScore=8,33 decayFactor=0,922 baseScore=7,69
+01-13 11:24:21.075 V/KitchenRanker( 6720): KITCHEN base_score: id=115888183399869404 ageHours=0,58 timeBonus=12,63 interactionScore=5,00 rawScore=17,63 decayFactor=0,967 baseScore=17,05
+01-13 11:24:21.075 V/KitchenRanker( 6720): KITCHEN base_score: id=115888182147919243 ageHours=0,63 timeBonus=12,24 interactionScore=5,00 rawScore=17,24 decayFactor=0,964 baseScore=16,63
+01-13 11:24:21.075 V/KitchenRanker( 6720): KITCHEN base_score: id=115888176491295605 ageHours=0,90 timeBonus=10,53 interactionScore=0,00 rawScore=10,53 decayFactor=0,949 baseScore=9,99
+01-13 11:24:21.076 V/KitchenRanker( 6720): KITCHEN base_score: id=115888169622069930 ageHours=0,40 timeBonus=14,29 interactionScore=0,00 rawScore=14,29 decayFactor=0,977 baseScore=13,96
+01-13 11:24:21.076 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235204973604 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.076 V/KitchenRanker( 6720): KITCHEN base_score: id=115888169092652442 ageHours=0,40 timeBonus=14,29 interactionScore=2,50 rawScore=16,79 decayFactor=0,977 baseScore=16,40
+01-13 11:24:21.077 V/KitchenRanker( 6720): KITCHEN base_score: id=115888164944276281 ageHours=0,38 timeBonus=14,46 interactionScore=2,50 rawScore=16,96 decayFactor=0,978 baseScore=16,59
+01-13 11:24:21.077 V/KitchenRanker( 6720): KITCHEN base_score: id=115888162626371904 ageHours=0,40 timeBonus=14,29 interactionScore=0,00 rawScore=14,29 decayFactor=0,977 baseScore=13,96
+01-13 11:24:21.078 V/KitchenRanker( 6720): KITCHEN base_score: id=115888161085298738 ageHours=0,42 timeBonus=14,12 interactionScore=5,00 rawScore=19,12 decayFactor=0,976 baseScore=18,66
+01-13 11:24:21.078 V/KitchenRanker( 6720): KITCHEN base_score: id=115888154523345811 ageHours=0,37 timeBonus=14,63 interactionScore=0,00 rawScore=14,63 decayFactor=0,979 baseScore=14,33
+01-13 11:24:21.079 V/KitchenRanker( 6720): KITCHEN base_score: id=115888153227250772 ageHours=69,38 timeBonus=0,28 interactionScore=2,50 rawScore=2,78 decayFactor=0,018 baseScore=0,05
+01-13 11:24:21.079 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235133055669 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.080 V/KitchenRanker( 6720): KITCHEN base_score: id=115888142294594767 ageHours=0,85 timeBonus=10,81 interactionScore=0,00 rawScore=10,81 decayFactor=0,952 baseScore=10,29
+01-13 11:24:21.082 V/KitchenRanker( 6720): KITCHEN base_score: id=115888126249143755 ageHours=0,88 timeBonus=10,62 interactionScore=0,00 rawScore=10,62 decayFactor=0,950 baseScore=10,09
+01-13 11:24:21.082 V/KitchenRanker( 6720): KITCHEN base_score: id=115888106737251555 ageHours=0,87 timeBonus=10,71 interactionScore=5,00 rawScore=15,71 decayFactor=0,951 baseScore=14,95
+01-13 11:24:21.083 V/KitchenRanker( 6720): KITCHEN base_score: id=115888102531321868 ageHours=1,07 timeBonus=9,68 interactionScore=2,50 rawScore=12,18 decayFactor=0,940 baseScore=11,45
+01-13 11:24:21.083 V/KitchenRanker( 6720): KITCHEN base_score: id=115888101028917367 ageHours=0,90 timeBonus=10,53 interactionScore=7,50 rawScore=18,03 decayFactor=0,949 baseScore=17,11
+01-13 11:24:21.084 V/KitchenRanker( 6720): KITCHEN base_score: id=115888098720464893 ageHours=0,83 timeBonus=10,91 interactionScore=2,50 rawScore=13,41 decayFactor=0,953 baseScore=12,78
+01-13 11:24:21.084 V/KitchenRanker( 6720): KITCHEN base_score: id=115888092546265320 ageHours=0,82 timeBonus=11,01 interactionScore=2,50 rawScore=13,51 decayFactor=0,954 baseScore=12,89
+01-13 11:24:21.086 V/KitchenRanker( 6720): KITCHEN base_score: id=115888090562724822 ageHours=3,37 timeBonus=4,58 interactionScore=0,00 rawScore=4,58 decayFactor=0,823 baseScore=3,77
+01-13 11:24:21.086 V/KitchenRanker( 6720): KITCHEN base_score: id=115888084376213749 ageHours=0,80 timeBonus=11,11 interactionScore=2,50 rawScore=13,61 decayFactor=0,955 baseScore=13,00
+01-13 11:24:21.087 V/KitchenRanker( 6720): KITCHEN base_score: id=115888082997107892 ageHours=0,98 timeBonus=10,08 interactionScore=0,00 rawScore=10,08 decayFactor=0,945 baseScore=9,53
+01-13 11:24:21.087 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235070433963 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.090 V/KitchenRanker( 6720): KITCHEN base_score: id=115888075233005328 ageHours=0,80 timeBonus=11,11 interactionScore=0,00 rawScore=11,11 decayFactor=0,955 baseScore=10,61
+01-13 11:24:21.090 V/KitchenRanker( 6720): KITCHEN base_score: id=115888074114805776 ageHours=0,88 timeBonus=10,62 interactionScore=0,00 rawScore=10,62 decayFactor=0,950 baseScore=10,09
+01-13 11:24:21.090 V/KitchenRanker( 6720): KITCHEN base_score: id=115888066620010909 ageHours=1,38 timeBonus=8,39 interactionScore=0,00 rawScore=8,39 decayFactor=0,923 baseScore=7,75
+01-13 11:24:21.091 V/KitchenRanker( 6720): KITCHEN base_score: id=115888065221691872 ageHours=0,90 timeBonus=10,53 interactionScore=2,50 rawScore=13,03 decayFactor=0,949 baseScore=12,37
+01-13 11:24:21.091 V/KitchenRanker( 6720): KITCHEN base_score: id=115888064317995772 ageHours=0,90 timeBonus=10,53 interactionScore=0,00 rawScore=10,53 decayFactor=0,949 baseScore=9,99
+01-13 11:24:21.091 V/KitchenRanker( 6720): KITCHEN base_score: id=115888063991035166 ageHours=1,40 timeBonus=8,33 interactionScore=0,00 rawScore=8,33 decayFactor=0,922 baseScore=7,69
+01-13 11:24:21.092 V/KitchenRanker( 6720): KITCHEN base_score: id=115888062256537450 ageHours=1,40 timeBonus=8,33 interactionScore=0,00 rawScore=8,33 decayFactor=0,922 baseScore=7,69
+01-13 11:24:21.092 V/KitchenRanker( 6720): KITCHEN base_score: id=115888061853288026 ageHours=2,40 timeBonus=5,88 interactionScore=0,00 rawScore=5,88 decayFactor=0,871 baseScore=5,12
+01-13 11:24:21.093 V/KitchenRanker( 6720): KITCHEN base_score: id=115888055145965653 ageHours=1,40 timeBonus=8,33 interactionScore=0,00 rawScore=8,33 decayFactor=0,922 baseScore=7,69
+01-13 11:24:21.093 V/KitchenRanker( 6720): KITCHEN base_score: id=115888048934817342 ageHours=1,57 timeBonus=7,79 interactionScore=0,00 rawScore=7,79 decayFactor=0,913 baseScore=7,12
+01-13 11:24:21.094 V/KitchenRanker( 6720): KITCHEN base_score: id=115888048229633121 ageHours=0,82 timeBonus=11,01 interactionScore=0,00 rawScore=11,01 decayFactor=0,954 baseScore=10,50
+01-13 11:24:21.094 V/KitchenRanker( 6720): KITCHEN base_score: id=115888048133210048 ageHours=1,78 timeBonus=7,19 interactionScore=0,00 rawScore=7,19 decayFactor=0,902 baseScore=6,48
+01-13 11:24:21.094 V/KitchenRanker( 6720): KITCHEN base_score: id=115888047713215651 ageHours=1,93 timeBonus=6,82 interactionScore=0,00 rawScore=6,82 decayFactor=0,894 baseScore=6,10
+01-13 11:24:21.095 V/KitchenRanker( 6720): KITCHEN base_score: id=115888044164126376 ageHours=1,70 timeBonus=7,41 interactionScore=2,50 rawScore=9,91 decayFactor=0,906 baseScore=8,98
+01-13 11:24:21.095 V/KitchenRanker( 6720): KITCHEN base_score: id=115888043392898275 ageHours=1,00 timeBonus=10,00 interactionScore=2,50 rawScore=12,50 decayFactor=0,944 baseScore=11,80
+01-13 11:24:21.095 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234904079152 ageHours=0,37 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:24:21.096 V/KitchenRanker( 6720): KITCHEN base_score: id=115888037023084356 ageHours=2,40 timeBonus=5,88 interactionScore=0,00 rawScore=5,88 decayFactor=0,871 baseScore=5,12
+01-13 11:24:21.097 V/KitchenRanker( 6720): KITCHEN base_score: id=115888034135881066 ageHours=0,90 timeBonus=10,53 interactionScore=0,00 rawScore=10,53 decayFactor=0,949 baseScore=9,99
+01-13 11:24:21.098 V/KitchenRanker( 6720): KITCHEN base_score: id=115888031252753271 ageHours=1,12 timeBonus=9,45 interactionScore=2,50 rawScore=11,95 decayFactor=0,938 baseScore=11,20
+01-13 11:24:21.098 V/KitchenRanker( 6720): KITCHEN base_score: id=115888028387617743 ageHours=1,13 timeBonus=9,38 interactionScore=2,50 rawScore=11,88 decayFactor=0,937 baseScore=11,12
+01-13 11:24:21.099 V/KitchenRanker( 6720): KITCHEN base_score: id=115888026423124800 ageHours=2,30 timeBonus=6,06 interactionScore=2,50 rawScore=8,56 decayFactor=0,876 baseScore=7,50
+01-13 11:24:21.100 V/KitchenRanker( 6720): KITCHEN base_score: id=115888025386466453 ageHours=1,27 timeBonus=8,82 interactionScore=5,00 rawScore=13,82 decayFactor=0,929 baseScore=12,85
+01-13 11:24:21.100 V/KitchenRanker( 6720): KITCHEN base_score: id=115888022053335001 ageHours=0,95 timeBonus=10,26 interactionScore=0,00 rawScore=10,26 decayFactor=0,947 baseScore=9,71
+01-13 11:24:21.101 V/KitchenRanker( 6720): KITCHEN base_score: id=115888021070637073 ageHours=1,12 timeBonus=9,45 interactionScore=0,00 rawScore=9,45 decayFactor=0,938 baseScore=8,86
+01-13 11:24:21.101 V/KitchenRanker( 6720): KITCHEN base_score: id=115888017097765753 ageHours=1,25 timeBonus=8,89 interactionScore=0,00 rawScore=8,89 decayFactor=0,930 baseScore=8,27
+01-13 11:24:21.102 V/KitchenRanker( 6720): KITCHEN base_score: id=115888016620170657 ageHours=1,45 timeBonus=8,16 interactionScore=0,00 rawScore=8,16 decayFactor=0,920 baseScore=7,51
+01-13 11:24:21.103 V/KitchenRanker( 6720): KITCHEN base_score: id=115888016523365359 ageHours=1,33 timeBonus=8,57 interactionScore=0,00 rawScore=8,57 decayFactor=0,926 baseScore=7,94
+01-13 11:24:21.103 V/KitchenRanker( 6720): KITCHEN base_score: id=115888015981304015 ageHours=1,80 timeBonus=7,14 interactionScore=0,00 rawScore=7,14 decayFactor=0,901 baseScore=6,44
+01-13 11:24:21.103 V/KitchenRanker( 6720): KITCHEN base_score: id=115888015976242515 ageHours=1,52 timeBonus=7,95 interactionScore=0,00 rawScore=7,95 decayFactor=0,916 baseScore=7,28
+01-13 11:24:21.105 V/KitchenRanker( 6720): KITCHEN base_score: id=115888015680137045 ageHours=1,17 timeBonus=9,23 interactionScore=0,00 rawScore=9,23 decayFactor=0,935 baseScore=8,63
+01-13 11:24:21.105 V/KitchenRanker( 6720): KITCHEN base_score: id=115888015258966155 ageHours=1,95 timeBonus=6,78 interactionScore=0,00 rawScore=6,78 decayFactor=0,893 baseScore=6,06
+01-13 11:24:21.106 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234593164052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.111 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234590813755 ageHours=0,17 timeBonus=0,43 interactionScore=2,50 rawScore=2,93 decayFactor=1,000 baseScore=2,93
+01-13 11:24:21.123 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234587786730 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:21.127 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234306905890 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:21.132 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234168889927 ageHours=0,22 timeBonus=0,41 interactionScore=2,50 rawScore=2,91 decayFactor=1,000 baseScore=2,91
+01-13 11:24:21.141 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234147467934 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.150 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233720272545 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.152 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233693875849 ageHours=0,17 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:24:21.156 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233476216326 ageHours=0,48 timeBonus=0,34 interactionScore=0,00 rawScore=0,34 decayFactor=1,000 baseScore=0,34
+01-13 11:24:21.161 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233248334484 ageHours=0,55 timeBonus=0,32 interactionScore=2,50 rawScore=2,82 decayFactor=1,000 baseScore=2,82
+01-13 11:24:21.166 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233142975698 ageHours=0,93 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:24:21.170 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233136045215 ageHours=0,55 timeBonus=0,32 interactionScore=0,00 rawScore=0,32 decayFactor=1,000 baseScore=0,32
+01-13 11:24:21.174 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233129347248 ageHours=0,83 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:21.177 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233075844727 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:21.182 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232776052265 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.075 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.076 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.076 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.077 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.078 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.078 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.079 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.079 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.080 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242655822327 ageHours=0,23 timeBonus=0,41 interactionScore=0,00 rawScore=0,41 decayFactor=1,000 baseScore=0,41
+01-13 11:24:25.080 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.081 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.081 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242287613729 ageHours=0,38 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:25.082 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.082 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.083 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.083 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.084 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.084 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240980625789 ageHours=0,50 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:24:25.085 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.085 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.086 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240358286021 ageHours=0,28 timeBonus=0,39 interactionScore=0,00 rawScore=0,39 decayFactor=1,000 baseScore=0,39
+01-13 11:24:25.086 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.087 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.087 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240079798386 ageHours=1,17 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:24:25.088 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.088 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239733714864 ageHours=0,85 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:25.089 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.089 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.090 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.090 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239020425098 ageHours=0,75 timeBonus=0,29 interactionScore=0,00 rawScore=0,29 decayFactor=1,000 baseScore=0,29
+01-13 11:24:25.091 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238998178871 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:25.092 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238944537370 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.092 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238904737083 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.092 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238785766916 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.093 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238740922570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.094 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238541329065 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.094 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238525171273 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.095 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238516754509 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.095 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238442359464 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:24:25.096 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237699815356 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.096 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237104860173 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.096 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236793551715 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.097 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236366712534 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.099 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235831868009 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.101 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235416164978 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.102 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235204973604 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.102 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235133055669 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.103 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235070433963 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.103 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234904079152 ageHours=0,37 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:24:25.104 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234593164052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.104 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234590813755 ageHours=0,17 timeBonus=0,43 interactionScore=2,50 rawScore=2,93 decayFactor=1,000 baseScore=2,93
+01-13 11:24:25.104 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234587786730 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.105 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234306905890 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:25.106 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234168889927 ageHours=0,22 timeBonus=0,41 interactionScore=2,50 rawScore=2,91 decayFactor=1,000 baseScore=2,91
+01-13 11:24:25.106 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234147467934 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.107 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233720272545 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.107 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233693875849 ageHours=0,17 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:24:25.108 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233476216326 ageHours=0,48 timeBonus=0,34 interactionScore=0,00 rawScore=0,34 decayFactor=1,000 baseScore=0,34
+01-13 11:24:25.108 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233248334484 ageHours=0,55 timeBonus=0,32 interactionScore=2,50 rawScore=2,82 decayFactor=1,000 baseScore=2,82
+01-13 11:24:25.108 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233142975698 ageHours=0,93 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:24:25.109 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233136045215 ageHours=0,55 timeBonus=0,32 interactionScore=0,00 rawScore=0,32 decayFactor=1,000 baseScore=0,32
+01-13 11:24:25.110 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233129347248 ageHours=0,83 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:25.111 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233075844727 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.111 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232776052265 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.112 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232735754107 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.113 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232652340616 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:25.116 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232472716483 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.121 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232470021588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.125 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232442135226 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.127 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232183450841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.130 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232080771290 ageHours=1,40 timeBonus=0,21 interactionScore=0,00 rawScore=0,21 decayFactor=1,000 baseScore=0,21
+01-13 11:24:25.137 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231947429081 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.139 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231730589415 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.142 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231722067375 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.143 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231499609263 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.150 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231455049410 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.153 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231218863054 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.156 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231147380759 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.159 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230649747230 ageHours=1,72 timeBonus=0,18 interactionScore=0,00 rawScore=0,18 decayFactor=1,000 baseScore=0,18
+01-13 11:24:25.162 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230586569745 ageHours=2,53 timeBonus=0,14 interactionScore=0,00 rawScore=0,14 decayFactor=1,000 baseScore=0,14
+01-13 11:24:25.166 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230575763795 ageHours=1,08 timeBonus=0,24 interactionScore=2,50 rawScore=2,74 decayFactor=1,000 baseScore=2,74
+01-13 11:24:25.169 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230500160859 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:25.172 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230302633313 ageHours=1,42 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:24:25.174 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230252786184 ageHours=0,33 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:24:25.177 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230239256256 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.183 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230198070224 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:25.185 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230190595925 ageHours=1,38 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:24:25.187 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230189336124 ageHours=1,98 timeBonus=0,17 interactionScore=0,00 rawScore=0,17 decayFactor=1,000 baseScore=0,17
+01-13 11:24:25.190 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230156175041 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.192 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230068806619 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.195 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230037099373 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.197 V/KitchenRanker( 6720): KITCHEN base_score: id=115888229349692489 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:25.199 V/KitchenRanker( 6720): KITCHEN base_score: id=115888229268504634 ageHours=1,30 timeBonus=0,22 interactionScore=0,00 rawScore=0,22 decayFactor=1,000 baseScore=0,22
+01-13 11:24:25.202 V/KitchenRanker( 6720): KITCHEN base_score: id=115888229088665544 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.204 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228994829276 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.206 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228846495120 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:25.209 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228835333024 ageHours=0,83 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:25.211 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228568671899 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.213 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228493224616 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.215 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228450424362 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.217 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228379662781 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.218 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228359643603 ageHours=0,88 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:25.221 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228305992585 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.225 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228250810665 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:25.227 V/KitchenRanker( 6720): KITCHEN base_score: id=115888227961010266 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:25.230 V/KitchenRanker( 6720): KITCHEN base_score: id=115888227903621008 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.382 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244997098884 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:50.384 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244892240052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.385 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244712888320 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.387 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244587269408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.390 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244586681239 ageHours=0,38 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:50.392 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244487079570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.394 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244357599175 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.395 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243647217052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.397 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243533667319 ageHours=0,15 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:24:50.399 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.400 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.402 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.404 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.407 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.409 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.411 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.414 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.417 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242655822327 ageHours=0,23 timeBonus=0,41 interactionScore=0,00 rawScore=0,41 decayFactor=1,000 baseScore=0,41
+01-13 11:24:50.419 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.420 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.421 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242287613729 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:50.424 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.426 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.430 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:50.432 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.433 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.435 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240980625789 ageHours=0,50 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:24:50.437 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:50.438 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.440 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240358286021 ageHours=0,28 timeBonus=0,39 interactionScore=0,00 rawScore=0,39 decayFactor=1,000 baseScore=0,39
+01-13 11:24:50.442 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.443 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:50.445 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240079798386 ageHours=1,17 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:24:50.447 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.450 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239733714864 ageHours=0,85 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:50.451 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.453 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.455 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.456 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239020425098 ageHours=0,75 timeBonus=0,29 interactionScore=0,00 rawScore=0,29 decayFactor=1,000 baseScore=0,29
+01-13 11:24:50.458 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238998178871 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:50.462 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238944537370 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.463 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238904737083 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.465 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238785766916 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.468 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238740922570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.469 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238541329065 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.472 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238525171273 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:50.475 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238516754509 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.476 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238442359464 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:24:50.478 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237699815356 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.480 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237104860173 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:50.482 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236793551715 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.483 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236366712534 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:50.485 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235831868009 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.487 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235416164978 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.489 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235204973604 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.491 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235133055669 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.493 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235070433963 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.495 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234904079152 ageHours=0,37 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:24:50.498 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234593164052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.500 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234590813755 ageHours=0,18 timeBonus=0,42 interactionScore=2,50 rawScore=2,92 decayFactor=1,000 baseScore=2,92
+01-13 11:24:50.502 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234587786730 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:50.505 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234306905890 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:50.507 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234168889927 ageHours=0,22 timeBonus=0,41 interactionScore=2,50 rawScore=2,91 decayFactor=1,000 baseScore=2,91
+01-13 11:24:50.510 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234147467934 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.511 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233720272545 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.513 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233693875849 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:24:50.515 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233476216326 ageHours=0,48 timeBonus=0,34 interactionScore=0,00 rawScore=0,34 decayFactor=1,000 baseScore=0,34
+01-13 11:24:50.518 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233248334484 ageHours=0,55 timeBonus=0,32 interactionScore=2,50 rawScore=2,82 decayFactor=1,000 baseScore=2,82
+01-13 11:24:50.520 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233142975698 ageHours=0,93 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:24:50.522 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233136045215 ageHours=0,55 timeBonus=0,32 interactionScore=0,00 rawScore=0,32 decayFactor=1,000 baseScore=0,32
+01-13 11:24:50.524 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233129347248 ageHours=0,83 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:50.526 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233075844727 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:50.528 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232776052265 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.976 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244997098884 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:53.976 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244892240052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.977 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244712888320 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.977 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244587269408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.978 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244586681239 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:53.978 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244487079570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.979 V/KitchenRanker( 6720): KITCHEN base_score: id=115888244357599175 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.979 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243647217052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.980 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243533667319 ageHours=0,15 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:24:53.980 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.980 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.981 V/KitchenRanker( 6720): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.982 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.982 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.983 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.983 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.984 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.984 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242655822327 ageHours=0,23 timeBonus=0,41 interactionScore=0,00 rawScore=0,41 decayFactor=1,000 baseScore=0,41
+01-13 11:24:53.985 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.985 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.986 V/KitchenRanker( 6720): KITCHEN base_score: id=115888242287613729 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:53.986 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.987 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.987 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:53.988 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.988 V/KitchenRanker( 6720): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.989 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240980625789 ageHours=0,50 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:24:53.989 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:53.990 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.991 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240358286021 ageHours=0,28 timeBonus=0,39 interactionScore=0,00 rawScore=0,39 decayFactor=1,000 baseScore=0,39
+01-13 11:24:53.991 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.992 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:53.993 V/KitchenRanker( 6720): KITCHEN base_score: id=115888240079798386 ageHours=1,17 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:24:53.994 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.995 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239733714864 ageHours=0,85 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:53.995 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.996 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.996 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.997 V/KitchenRanker( 6720): KITCHEN base_score: id=115888239020425098 ageHours=0,75 timeBonus=0,29 interactionScore=0,00 rawScore=0,29 decayFactor=1,000 baseScore=0,29
+01-13 11:24:53.998 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238998178871 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:53.999 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238944537370 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:53.999 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238904737083 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.000 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238785766916 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.000 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238740922570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.001 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238541329065 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.002 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238525171273 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.002 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238516754509 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.003 V/KitchenRanker( 6720): KITCHEN base_score: id=115888238442359464 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:24:54.003 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237699815356 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.004 V/KitchenRanker( 6720): KITCHEN base_score: id=115888237104860173 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.004 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236793551715 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.005 V/KitchenRanker( 6720): KITCHEN base_score: id=115888236366712534 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.005 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235831868009 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.006 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235416164978 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.006 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235204973604 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.007 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235133055669 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.007 V/KitchenRanker( 6720): KITCHEN base_score: id=115888235070433963 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.008 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234904079152 ageHours=0,37 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:24:54.008 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234593164052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.009 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234590813755 ageHours=0,18 timeBonus=0,42 interactionScore=2,50 rawScore=2,92 decayFactor=1,000 baseScore=2,92
+01-13 11:24:54.010 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234587786730 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.010 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234306905890 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:24:54.011 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234168889927 ageHours=0,22 timeBonus=0,41 interactionScore=2,50 rawScore=2,91 decayFactor=1,000 baseScore=2,91
+01-13 11:24:54.011 V/KitchenRanker( 6720): KITCHEN base_score: id=115888234147467934 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.012 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233720272545 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.012 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233693875849 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:24:54.013 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233476216326 ageHours=0,48 timeBonus=0,34 interactionScore=0,00 rawScore=0,34 decayFactor=1,000 baseScore=0,34
+01-13 11:24:54.013 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233248334484 ageHours=0,57 timeBonus=0,32 interactionScore=2,50 rawScore=2,82 decayFactor=1,000 baseScore=2,82
+01-13 11:24:54.014 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233142975698 ageHours=0,93 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:24:54.014 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233136045215 ageHours=0,55 timeBonus=0,32 interactionScore=0,00 rawScore=0,32 decayFactor=1,000 baseScore=0,32
+01-13 11:24:54.015 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233129347248 ageHours=0,83 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:54.015 V/KitchenRanker( 6720): KITCHEN base_score: id=115888233075844727 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.016 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232776052265 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.017 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232735754107 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.018 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232652340616 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:54.020 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232472716483 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.022 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232470021588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.025 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232442135226 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.026 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232183450841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.028 V/KitchenRanker( 6720): KITCHEN base_score: id=115888232080771290 ageHours=1,40 timeBonus=0,21 interactionScore=0,00 rawScore=0,21 decayFactor=1,000 baseScore=0,21
+01-13 11:24:54.031 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231947429081 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.033 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231730589415 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.035 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231722067375 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.037 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231499609263 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.040 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231455049410 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.042 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231218863054 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.044 V/KitchenRanker( 6720): KITCHEN base_score: id=115888231147380759 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.046 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230649747230 ageHours=1,72 timeBonus=0,18 interactionScore=0,00 rawScore=0,18 decayFactor=1,000 baseScore=0,18
+01-13 11:24:54.047 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230586569745 ageHours=2,53 timeBonus=0,14 interactionScore=0,00 rawScore=0,14 decayFactor=1,000 baseScore=0,14
+01-13 11:24:54.050 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230575763795 ageHours=1,08 timeBonus=0,24 interactionScore=2,50 rawScore=2,74 decayFactor=1,000 baseScore=2,74
+01-13 11:24:54.051 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230500160859 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:54.053 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230302633313 ageHours=1,42 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:24:54.055 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230252786184 ageHours=0,35 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:24:54.058 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230239256256 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.061 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230198070224 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:54.062 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230190595925 ageHours=1,40 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:24:54.065 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230189336124 ageHours=1,98 timeBonus=0,17 interactionScore=0,00 rawScore=0,17 decayFactor=1,000 baseScore=0,17
+01-13 11:24:54.067 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230156175041 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.068 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230068806619 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.070 V/KitchenRanker( 6720): KITCHEN base_score: id=115888230037099373 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.072 V/KitchenRanker( 6720): KITCHEN base_score: id=115888229349692489 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:54.074 V/KitchenRanker( 6720): KITCHEN base_score: id=115888229268504634 ageHours=1,32 timeBonus=0,22 interactionScore=0,00 rawScore=0,22 decayFactor=1,000 baseScore=0,22
+01-13 11:24:54.076 V/KitchenRanker( 6720): KITCHEN base_score: id=115888229088665544 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.078 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228994829276 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.079 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228846495120 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:24:54.081 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228835333024 ageHours=0,83 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:24:54.083 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228568671899 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.085 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228493224616 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.086 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228450424362 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.088 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228379662781 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.090 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228359643603 ageHours=0,90 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:24:54.092 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228305992585 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.096 V/KitchenRanker( 6720): KITCHEN base_score: id=115888228250810665 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:24:54.097 V/KitchenRanker( 6720): KITCHEN base_score: id=115888227961010266 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:24:54.099 V/KitchenRanker( 6720): KITCHEN base_score: id=115888227903621008 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.831 V/KitchenRanker(10553): KITCHEN base_score: id=115888249680169308 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.838 V/KitchenRanker(10553): KITCHEN base_score: id=115888249519102243 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.844 V/KitchenRanker(10553): KITCHEN base_score: id=115888249377976783 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.852 V/KitchenRanker(10553): KITCHEN base_score: id=115888249282186529 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.860 V/KitchenRanker(10553): KITCHEN base_score: id=115888248918993438 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.865 V/KitchenRanker(10553): KITCHEN base_score: id=115888248437016372 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.870 V/KitchenRanker(10553): KITCHEN base_score: id=115888248290080197 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.874 V/KitchenRanker(10553): KITCHEN base_score: id=115888248260769094 ageHours=0,30 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:25:58.877 V/KitchenRanker(10553): KITCHEN base_score: id=115888248088123951 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.879 V/KitchenRanker(10553): KITCHEN base_score: id=115888248003062588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.882 V/KitchenRanker(10553): KITCHEN base_score: id=115888247642840081 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.886 V/KitchenRanker(10553): KITCHEN base_score: id=115888247609351061 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:25:58.894 V/KitchenRanker(10553): KITCHEN base_score: id=115888247575502294 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.900 V/KitchenRanker(10553): KITCHEN base_score: id=115888247316406242 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.905 V/KitchenRanker(10553): KITCHEN base_score: id=115888247296005385 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:25:58.911 V/KitchenRanker(10553): KITCHEN base_score: id=115888247101497820 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:25:58.921 V/KitchenRanker(10553): KITCHEN base_score: id=115888247019964166 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.923 V/KitchenRanker(10553): KITCHEN base_score: id=115888246910287599 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:25:58.930 V/KitchenRanker(10553): KITCHEN base_score: id=115888246894768425 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.934 V/KitchenRanker(10553): KITCHEN base_score: id=115888246836781345 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.938 V/KitchenRanker(10553): KITCHEN base_score: id=115888246766710844 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.941 V/KitchenRanker(10553): KITCHEN base_score: id=115888246728627778 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:25:58.945 V/KitchenRanker(10553): KITCHEN base_score: id=115888246638102857 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:25:58.950 V/KitchenRanker(10553): KITCHEN base_score: id=115888246581355809 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.954 V/KitchenRanker(10553): KITCHEN base_score: id=115888246421392489 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.967 V/KitchenRanker(10553): KITCHEN base_score: id=115888245983314189 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.971 V/KitchenRanker(10553): KITCHEN base_score: id=115888244997098884 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:25:58.975 V/KitchenRanker(10553): KITCHEN base_score: id=115888244892240052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.977 V/KitchenRanker(10553): KITCHEN base_score: id=115888244712888320 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.980 V/KitchenRanker(10553): KITCHEN base_score: id=115888244587269408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.986 V/KitchenRanker(10553): KITCHEN base_score: id=115888244586681239 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:25:58.989 V/KitchenRanker(10553): KITCHEN base_score: id=115888244487079570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.992 V/KitchenRanker(10553): KITCHEN base_score: id=115888244357599175 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:58.993 V/KitchenRanker(10553): KITCHEN base_score: id=115888243647217052 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:25:58.997 V/KitchenRanker(10553): KITCHEN base_score: id=115888243533667319 ageHours=0,17 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:25:58.999 V/KitchenRanker(10553): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.001 V/KitchenRanker(10553): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.004 V/KitchenRanker(10553): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.008 V/KitchenRanker(10553): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.014 V/KitchenRanker(10553): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.018 V/KitchenRanker(10553): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.022 V/KitchenRanker(10553): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.025 V/KitchenRanker(10553): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.032 V/KitchenRanker(10553): KITCHEN base_score: id=115888242655822327 ageHours=0,25 timeBonus=0,40 interactionScore=0,00 rawScore=0,40 decayFactor=1,000 baseScore=0,40
+01-13 11:25:59.038 V/KitchenRanker(10553): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:25:59.040 V/KitchenRanker(10553): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.046 V/KitchenRanker(10553): KITCHEN base_score: id=115888242287613729 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:25:59.052 V/KitchenRanker(10553): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.055 V/KitchenRanker(10553): KITCHEN base_score: id=115888244997098884 ageHours=0,42 timeBonus=14,12 interactionScore=0,00 rawScore=14,12 decayFactor=0,976 baseScore=13,78
+01-13 11:25:59.056 V/KitchenRanker(10553): KITCHEN base_score: id=115888244586681239 ageHours=0,42 timeBonus=14,12 interactionScore=0,00 rawScore=14,12 decayFactor=0,976 baseScore=13,78
+01-13 11:25:59.057 V/KitchenRanker(10553): KITCHEN base_score: id=115888243533667319 ageHours=0,17 timeBonus=17,14 interactionScore=0,00 rawScore=17,14 decayFactor=0,990 baseScore=16,98
+01-13 11:25:59.058 V/KitchenRanker(10553): KITCHEN base_score: id=115888240980625789 ageHours=0,52 timeBonus=13,19 interactionScore=0,00 rawScore=13,19 decayFactor=0,971 baseScore=12,80
+01-13 11:25:59.059 V/KitchenRanker(10553): KITCHEN base_score: id=115888240358286021 ageHours=0,30 timeBonus=15,38 interactionScore=0,00 rawScore=15,38 decayFactor=0,983 baseScore=15,12
+01-13 11:25:59.060 V/KitchenRanker(10553): KITCHEN base_score: id=115888239733714864 ageHours=0,87 timeBonus=10,71 interactionScore=0,00 rawScore=10,71 decayFactor=0,951 baseScore=10,19
+01-13 11:25:59.060 V/KitchenRanker(10553): KITCHEN base_score: id=115888239020425098 ageHours=0,77 timeBonus=11,32 interactionScore=0,00 rawScore=11,32 decayFactor=0,957 baseScore=10,83
+01-13 11:25:59.060 V/KitchenRanker(10553): KITCHEN base_score: id=115888234590813755 ageHours=0,20 timeBonus=16,67 interactionScore=2,50 rawScore=19,17 decayFactor=0,989 baseScore=18,95
+01-13 11:25:59.061 V/KitchenRanker(10553): KITCHEN base_score: id=115888234168889927 ageHours=0,23 timeBonus=16,22 interactionScore=2,50 rawScore=18,72 decayFactor=0,987 baseScore=18,47
+01-13 11:25:59.063 V/KitchenRanker(10553): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.066 V/KitchenRanker(10553): KITCHEN base_score: id=115888233248334484 ageHours=0,58 timeBonus=12,63 interactionScore=2,50 rawScore=15,13 decayFactor=0,967 baseScore=14,63
+01-13 11:25:59.066 V/KitchenRanker(10553): KITCHEN base_score: id=115888230575763795 ageHours=1,12 timeBonus=9,45 interactionScore=2,50 rawScore=11,95 decayFactor=0,938 baseScore=11,20
+01-13 11:25:59.067 V/KitchenRanker(10553): KITCHEN base_score: id=115888230302633313 ageHours=1,43 timeBonus=8,22 interactionScore=2,50 rawScore=10,72 decayFactor=0,921 baseScore=9,87
+01-13 11:25:59.067 V/KitchenRanker(10553): KITCHEN base_score: id=115888230190595925 ageHours=1,42 timeBonus=8,28 interactionScore=2,50 rawScore=10,78 decayFactor=0,921 baseScore=9,93
+01-13 11:25:59.067 V/KitchenRanker(10553): KITCHEN base_score: id=115888227144321648 ageHours=1,78 timeBonus=7,19 interactionScore=2,50 rawScore=9,69 decayFactor=0,902 baseScore=8,74
+01-13 11:25:59.068 V/KitchenRanker(10553): KITCHEN base_score: id=115888219905622522 ageHours=0,42 timeBonus=14,12 interactionScore=0,00 rawScore=14,12 decayFactor=0,976 baseScore=13,78
+01-13 11:25:59.068 V/KitchenRanker(10553): KITCHEN base_score: id=115888205771880377 ageHours=0,32 timeBonus=15,19 interactionScore=0,00 rawScore=15,19 decayFactor=0,982 baseScore=14,91
+01-13 11:25:59.068 V/KitchenRanker(10553): KITCHEN base_score: id=115888204750219747 ageHours=0,38 timeBonus=14,46 interactionScore=0,00 rawScore=14,46 decayFactor=0,978 baseScore=14,14
+01-13 11:25:59.069 V/KitchenRanker(10553): KITCHEN base_score: id=115888203697013208 ageHours=0,45 timeBonus=13,79 interactionScore=0,00 rawScore=13,79 decayFactor=0,974 baseScore=13,44
+01-13 11:25:59.069 V/KitchenRanker(10553): KITCHEN base_score: id=115888193090123358 ageHours=0,92 timeBonus=10,43 interactionScore=0,00 rawScore=10,43 decayFactor=0,948 baseScore=9,90
+01-13 11:25:59.070 V/KitchenRanker(10553): KITCHEN base_score: id=115888190963811476 ageHours=1,52 timeBonus=7,95 interactionScore=0,00 rawScore=7,95 decayFactor=0,916 baseScore=7,28
+01-13 11:25:59.070 V/KitchenRanker(10553): KITCHEN base_score: id=115888190882877524 ageHours=1,42 timeBonus=8,28 interactionScore=0,00 rawScore=8,28 decayFactor=0,921 baseScore=7,63
+01-13 11:25:59.070 V/KitchenRanker(10553): KITCHEN base_score: id=115888183399869404 ageHours=0,60 timeBonus=12,50 interactionScore=5,00 rawScore=17,50 decayFactor=0,966 baseScore=16,90
+01-13 11:25:59.073 V/KitchenRanker(10553): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:25:59.077 V/KitchenRanker(10553): KITCHEN base_score: id=115888182147919243 ageHours=0,67 timeBonus=12,00 interactionScore=5,00 rawScore=17,00 decayFactor=0,962 baseScore=16,36
+01-13 11:25:59.078 V/KitchenRanker(10553): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.078 V/KitchenRanker(10553): KITCHEN base_score: id=115888176491295605 ageHours=0,92 timeBonus=10,43 interactionScore=0,00 rawScore=10,43 decayFactor=0,948 baseScore=9,90
+01-13 11:25:59.078 V/KitchenRanker(10553): KITCHEN base_score: id=115888169622069930 ageHours=0,42 timeBonus=14,12 interactionScore=0,00 rawScore=14,12 decayFactor=0,976 baseScore=13,78
+01-13 11:25:59.079 V/KitchenRanker(10553): KITCHEN base_score: id=115888169092652442 ageHours=0,42 timeBonus=14,12 interactionScore=2,50 rawScore=16,62 decayFactor=0,976 baseScore=16,22
+01-13 11:25:59.079 V/KitchenRanker(10553): KITCHEN base_score: id=115888164944276281 ageHours=0,42 timeBonus=14,12 interactionScore=2,50 rawScore=16,62 decayFactor=0,976 baseScore=16,22
+01-13 11:25:59.079 V/KitchenRanker(10553): KITCHEN base_score: id=115888162626371904 ageHours=0,42 timeBonus=14,12 interactionScore=0,00 rawScore=14,12 decayFactor=0,976 baseScore=13,78
+01-13 11:25:59.079 V/KitchenRanker(10553): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.080 V/KitchenRanker(10553): KITCHEN base_score: id=115888161085298738 ageHours=0,45 timeBonus=13,79 interactionScore=5,00 rawScore=18,79 decayFactor=0,974 baseScore=18,31
+01-13 11:25:59.080 V/KitchenRanker(10553): KITCHEN base_score: id=115888154523345811 ageHours=0,40 timeBonus=14,29 interactionScore=0,00 rawScore=14,29 decayFactor=0,977 baseScore=13,96
+01-13 11:25:59.080 V/KitchenRanker(10553): KITCHEN base_score: id=115888153227250772 ageHours=69,42 timeBonus=0,28 interactionScore=2,50 rawScore=2,78 decayFactor=0,018 baseScore=0,05
+01-13 11:25:59.081 V/KitchenRanker(10553): KITCHEN base_score: id=115888142294594767 ageHours=0,87 timeBonus=10,71 interactionScore=0,00 rawScore=10,71 decayFactor=0,951 baseScore=10,19
+01-13 11:25:59.081 V/KitchenRanker(10553): KITCHEN base_score: id=115888126249143755 ageHours=0,92 timeBonus=10,43 interactionScore=0,00 rawScore=10,43 decayFactor=0,948 baseScore=9,90
+01-13 11:25:59.081 V/KitchenRanker(10553): KITCHEN base_score: id=115888106737251555 ageHours=0,88 timeBonus=10,62 interactionScore=5,00 rawScore=15,62 decayFactor=0,950 baseScore=14,84
+01-13 11:25:59.082 V/KitchenRanker(10553): KITCHEN base_score: id=115888240980625789 ageHours=0,52 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:25:59.085 V/KitchenRanker(10553): KITCHEN base_score: id=115888102531321868 ageHours=1,08 timeBonus=9,60 interactionScore=2,50 rawScore=12,10 decayFactor=0,939 baseScore=11,37
+01-13 11:25:59.085 V/KitchenRanker(10553): KITCHEN base_score: id=115888101028917367 ageHours=0,92 timeBonus=10,43 interactionScore=7,50 rawScore=17,93 decayFactor=0,948 baseScore=17,01
+01-13 11:25:59.086 V/KitchenRanker(10553): KITCHEN base_score: id=115888098720464893 ageHours=0,87 timeBonus=10,71 interactionScore=2,50 rawScore=13,21 decayFactor=0,951 baseScore=12,57
+01-13 11:25:59.086 V/KitchenRanker(10553): KITCHEN base_score: id=115888092546265320 ageHours=0,83 timeBonus=10,91 interactionScore=2,50 rawScore=13,41 decayFactor=0,953 baseScore=12,78
+01-13 11:25:59.087 V/KitchenRanker(10553): KITCHEN base_score: id=115888090562724822 ageHours=3,40 timeBonus=4,55 interactionScore=0,00 rawScore=4,55 decayFactor=0,822 baseScore=3,73
+01-13 11:25:59.088 V/KitchenRanker(10553): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:25:59.090 V/KitchenRanker(10553): KITCHEN base_score: id=115888084376213749 ageHours=0,83 timeBonus=10,91 interactionScore=2,50 rawScore=13,41 decayFactor=0,953 baseScore=12,78
+01-13 11:25:59.090 V/KitchenRanker(10553): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.091 V/KitchenRanker(10553): KITCHEN base_score: id=115888082997107892 ageHours=1,00 timeBonus=10,00 interactionScore=0,00 rawScore=10,00 decayFactor=0,944 baseScore=9,44
+01-13 11:25:59.092 V/KitchenRanker(10553): KITCHEN base_score: id=115888075233005328 ageHours=0,83 timeBonus=10,91 interactionScore=0,00 rawScore=10,91 decayFactor=0,953 baseScore=10,40
+01-13 11:25:59.093 V/KitchenRanker(10553): KITCHEN base_score: id=115888074114805776 ageHours=0,92 timeBonus=10,43 interactionScore=0,00 rawScore=10,43 decayFactor=0,948 baseScore=9,90
+01-13 11:25:59.093 V/KitchenRanker(10553): KITCHEN base_score: id=115888066620010909 ageHours=1,42 timeBonus=8,28 interactionScore=0,00 rawScore=8,28 decayFactor=0,921 baseScore=7,63
+01-13 11:25:59.094 V/KitchenRanker(10553): KITCHEN base_score: id=115888065221691872 ageHours=0,92 timeBonus=10,43 interactionScore=2,50 rawScore=12,93 decayFactor=0,948 baseScore=12,27
+01-13 11:25:59.094 V/KitchenRanker(10553): KITCHEN base_score: id=115888064317995772 ageHours=0,92 timeBonus=10,43 interactionScore=0,00 rawScore=10,43 decayFactor=0,948 baseScore=9,90
+01-13 11:25:59.096 V/KitchenRanker(10553): KITCHEN base_score: id=115888240358286021 ageHours=0,30 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:25:59.098 V/KitchenRanker(10553): KITCHEN base_score: id=115888063991035166 ageHours=1,42 timeBonus=8,28 interactionScore=0,00 rawScore=8,28 decayFactor=0,921 baseScore=7,63
+01-13 11:25:59.099 V/KitchenRanker(10553): KITCHEN base_score: id=115888062256537450 ageHours=1,42 timeBonus=8,28 interactionScore=0,00 rawScore=8,28 decayFactor=0,921 baseScore=7,63
+01-13 11:25:59.099 V/KitchenRanker(10553): KITCHEN base_score: id=115888061853288026 ageHours=2,42 timeBonus=5,85 interactionScore=0,00 rawScore=5,85 decayFactor=0,870 baseScore=5,09
+01-13 11:25:59.100 V/KitchenRanker(10553): KITCHEN base_score: id=115888055145965653 ageHours=1,42 timeBonus=8,28 interactionScore=0,00 rawScore=8,28 decayFactor=0,921 baseScore=7,63
+01-13 11:25:59.100 V/KitchenRanker(10553): KITCHEN base_score: id=115888048934817342 ageHours=1,58 timeBonus=7,74 interactionScore=0,00 rawScore=7,74 decayFactor=0,913 baseScore=7,07
+01-13 11:25:59.100 V/KitchenRanker(10553): KITCHEN base_score: id=115888048229633121 ageHours=0,85 timeBonus=10,81 interactionScore=0,00 rawScore=10,81 decayFactor=0,952 baseScore=10,29
+01-13 11:25:59.101 V/KitchenRanker(10553): KITCHEN base_score: id=115888048133210048 ageHours=1,80 timeBonus=7,14 interactionScore=0,00 rawScore=7,14 decayFactor=0,901 baseScore=6,44
+01-13 11:25:59.101 V/KitchenRanker(10553): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.101 V/KitchenRanker(10553): KITCHEN base_score: id=115888047713215651 ageHours=1,97 timeBonus=6,74 interactionScore=0,00 rawScore=6,74 decayFactor=0,893 baseScore=6,02
+01-13 11:25:59.102 V/KitchenRanker(10553): KITCHEN base_score: id=115888044164126376 ageHours=1,73 timeBonus=7,32 interactionScore=2,50 rawScore=9,82 decayFactor=0,905 baseScore=8,88
+01-13 11:25:59.102 V/KitchenRanker(10553): KITCHEN base_score: id=115888043392898275 ageHours=1,03 timeBonus=9,84 interactionScore=2,50 rawScore=12,34 decayFactor=0,942 baseScore=11,62
+01-13 11:25:59.102 V/KitchenRanker(10553): KITCHEN base_score: id=115888037023084356 ageHours=2,42 timeBonus=5,85 interactionScore=0,00 rawScore=5,85 decayFactor=0,870 baseScore=5,09
+01-13 11:25:59.102 V/KitchenRanker(10553): KITCHEN base_score: id=115888034135881066 ageHours=0,92 timeBonus=10,43 interactionScore=0,00 rawScore=10,43 decayFactor=0,948 baseScore=9,90
+01-13 11:25:59.103 V/KitchenRanker(10553): KITCHEN base_score: id=115888031252753271 ageHours=1,13 timeBonus=9,38 interactionScore=2,50 rawScore=11,88 decayFactor=0,937 baseScore=11,12
+01-13 11:25:59.103 V/KitchenRanker(10553): KITCHEN base_score: id=115888028387617743 ageHours=1,17 timeBonus=9,23 interactionScore=2,50 rawScore=11,73 decayFactor=0,935 baseScore=10,97
+01-13 11:25:59.104 V/KitchenRanker(10553): KITCHEN base_score: id=115888026423124800 ageHours=2,33 timeBonus=6,00 interactionScore=2,50 rawScore=8,50 decayFactor=0,874 baseScore=7,43
+01-13 11:25:59.104 V/KitchenRanker(10553): KITCHEN base_score: id=115888025386466453 ageHours=1,30 timeBonus=8,70 interactionScore=5,00 rawScore=13,70 decayFactor=0,928 baseScore=12,70
+01-13 11:25:59.105 V/KitchenRanker(10553): KITCHEN base_score: id=115888022053335001 ageHours=0,98 timeBonus=10,08 interactionScore=0,00 rawScore=10,08 decayFactor=0,945 baseScore=9,53
+01-13 11:25:59.106 V/KitchenRanker(10553): KITCHEN base_score: id=115888021070637073 ageHours=1,15 timeBonus=9,30 interactionScore=0,00 rawScore=9,30 decayFactor=0,936 baseScore=8,70
+01-13 11:25:59.107 V/KitchenRanker(10553): KITCHEN base_score: id=115888017097765753 ageHours=1,28 timeBonus=8,76 interactionScore=0,00 rawScore=8,76 decayFactor=0,929 baseScore=8,13
+01-13 11:25:59.107 V/KitchenRanker(10553): KITCHEN base_score: id=115888016620170657 ageHours=1,48 timeBonus=8,05 interactionScore=0,00 rawScore=8,05 decayFactor=0,918 baseScore=7,39
+01-13 11:25:59.107 V/KitchenRanker(10553): KITCHEN base_score: id=115888016523365359 ageHours=1,37 timeBonus=8,45 interactionScore=0,00 rawScore=8,45 decayFactor=0,924 baseScore=7,81
+01-13 11:25:59.108 V/KitchenRanker(10553): KITCHEN base_score: id=115888015981304015 ageHours=1,82 timeBonus=7,10 interactionScore=0,00 rawScore=7,10 decayFactor=0,900 baseScore=6,39
+01-13 11:25:59.108 V/KitchenRanker(10553): KITCHEN base_score: id=115888015976242515 ageHours=1,53 timeBonus=7,89 interactionScore=0,00 rawScore=7,89 decayFactor=0,915 baseScore=7,23
+01-13 11:25:59.111 V/KitchenRanker(10553): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:25:59.113 V/KitchenRanker(10553): KITCHEN base_score: id=115888015680137045 ageHours=1,18 timeBonus=9,16 interactionScore=0,00 rawScore=9,16 decayFactor=0,934 baseScore=8,56
+01-13 11:25:59.113 V/KitchenRanker(10553): KITCHEN base_score: id=115888240079798386 ageHours=1,18 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:25:59.114 V/KitchenRanker(10553): KITCHEN base_score: id=115888015258966155 ageHours=1,98 timeBonus=6,70 interactionScore=0,00 rawScore=6,70 decayFactor=0,892 baseScore=5,98
+01-13 11:25:59.126 V/KitchenRanker(10553): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.130 V/KitchenRanker(10553): KITCHEN base_score: id=115888239733714864 ageHours=0,87 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:25:59.143 V/KitchenRanker(10553): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.145 V/KitchenRanker(10553): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:25:59.151 V/KitchenRanker(10553): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.292 V/KitchenRanker(10553): KITCHEN base_score: id=115888249934864815 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.295 V/KitchenRanker(10553): KITCHEN base_score: id=115888249900425026 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:04.297 V/KitchenRanker(10553): KITCHEN base_score: id=115888249680169308 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.298 V/KitchenRanker(10553): KITCHEN base_score: id=115888249519102243 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.298 V/KitchenRanker(10553): KITCHEN base_score: id=115888249377976783 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.299 V/KitchenRanker(10553): KITCHEN base_score: id=115888249282186529 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.299 V/KitchenRanker(10553): KITCHEN base_score: id=115888248918993438 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.300 V/KitchenRanker(10553): KITCHEN base_score: id=115888248604456188 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.303 V/KitchenRanker(10553): KITCHEN base_score: id=115888248437016372 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.303 V/KitchenRanker(10553): KITCHEN base_score: id=115888248290080197 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.304 V/KitchenRanker(10553): KITCHEN base_score: id=115888248260769094 ageHours=0,30 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:26:04.304 V/KitchenRanker(10553): KITCHEN base_score: id=115888248088123951 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.305 V/KitchenRanker(10553): KITCHEN base_score: id=115888248003062588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.305 V/KitchenRanker(10553): KITCHEN base_score: id=115888247642840081 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.306 V/KitchenRanker(10553): KITCHEN base_score: id=115888247609351061 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.306 V/KitchenRanker(10553): KITCHEN base_score: id=115888247575502294 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.307 V/KitchenRanker(10553): KITCHEN base_score: id=115888247316406242 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.307 V/KitchenRanker(10553): KITCHEN base_score: id=115888247296005385 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.308 V/KitchenRanker(10553): KITCHEN base_score: id=115888247101497820 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.308 V/KitchenRanker(10553): KITCHEN base_score: id=115888247019964166 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.309 V/KitchenRanker(10553): KITCHEN base_score: id=115888246910287599 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.309 V/KitchenRanker(10553): KITCHEN base_score: id=115888246894768425 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.310 V/KitchenRanker(10553): KITCHEN base_score: id=115888246836781345 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.310 V/KitchenRanker(10553): KITCHEN base_score: id=115888246766710844 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.311 V/KitchenRanker(10553): KITCHEN base_score: id=115888246728627778 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:04.311 V/KitchenRanker(10553): KITCHEN base_score: id=115888246638102857 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.312 V/KitchenRanker(10553): KITCHEN base_score: id=115888246581355809 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.312 V/KitchenRanker(10553): KITCHEN base_score: id=115888246421392489 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.313 V/KitchenRanker(10553): KITCHEN base_score: id=115888245983314189 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.313 V/KitchenRanker(10553): KITCHEN base_score: id=115888244997098884 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:04.314 V/KitchenRanker(10553): KITCHEN base_score: id=115888244892240052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.314 V/KitchenRanker(10553): KITCHEN base_score: id=115888244712888320 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.314 V/KitchenRanker(10553): KITCHEN base_score: id=115888244587269408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.315 V/KitchenRanker(10553): KITCHEN base_score: id=115888244586681239 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:04.316 V/KitchenRanker(10553): KITCHEN base_score: id=115888244487079570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.316 V/KitchenRanker(10553): KITCHEN base_score: id=115888244357599175 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.317 V/KitchenRanker(10553): KITCHEN base_score: id=115888243647217052 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.317 V/KitchenRanker(10553): KITCHEN base_score: id=115888243533667319 ageHours=0,17 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:26:04.318 V/KitchenRanker(10553): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.318 V/KitchenRanker(10553): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.319 V/KitchenRanker(10553): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.319 V/KitchenRanker(10553): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.320 V/KitchenRanker(10553): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.320 V/KitchenRanker(10553): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.321 V/KitchenRanker(10553): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.321 V/KitchenRanker(10553): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.322 V/KitchenRanker(10553): KITCHEN base_score: id=115888242655822327 ageHours=0,25 timeBonus=0,40 interactionScore=0,00 rawScore=0,40 decayFactor=1,000 baseScore=0,40
+01-13 11:26:04.323 V/KitchenRanker(10553): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.323 V/KitchenRanker(10553): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.324 V/KitchenRanker(10553): KITCHEN base_score: id=115888242287613729 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:04.324 V/KitchenRanker(10553): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.325 V/KitchenRanker(10553): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.325 V/KitchenRanker(10553): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.326 V/KitchenRanker(10553): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.327 V/KitchenRanker(10553): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.327 V/KitchenRanker(10553): KITCHEN base_score: id=115888240980625789 ageHours=0,53 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:26:04.328 V/KitchenRanker(10553): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.328 V/KitchenRanker(10553): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.329 V/KitchenRanker(10553): KITCHEN base_score: id=115888240358286021 ageHours=0,30 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:26:04.329 V/KitchenRanker(10553): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.330 V/KitchenRanker(10553): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.330 V/KitchenRanker(10553): KITCHEN base_score: id=115888240079798386 ageHours=1,20 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:26:04.331 V/KitchenRanker(10553): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.331 V/KitchenRanker(10553): KITCHEN base_score: id=115888239733714864 ageHours=0,87 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:26:04.332 V/KitchenRanker(10553): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.333 V/KitchenRanker(10553): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.334 V/KitchenRanker(10553): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.334 V/KitchenRanker(10553): KITCHEN base_score: id=115888239020425098 ageHours=0,77 timeBonus=0,28 interactionScore=0,00 rawScore=0,28 decayFactor=1,000 baseScore=0,28
+01-13 11:26:04.338 V/KitchenRanker(10553): KITCHEN base_score: id=115888238998178871 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.344 V/KitchenRanker(10553): KITCHEN base_score: id=115888238944537370 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.345 V/KitchenRanker(10553): KITCHEN base_score: id=115888238904737083 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.347 V/KitchenRanker(10553): KITCHEN base_score: id=115888238785766916 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.350 V/KitchenRanker(10553): KITCHEN base_score: id=115888238740922570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.353 V/KitchenRanker(10553): KITCHEN base_score: id=115888238541329065 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.356 V/KitchenRanker(10553): KITCHEN base_score: id=115888238525171273 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.360 V/KitchenRanker(10553): KITCHEN base_score: id=115888238516754509 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.361 V/KitchenRanker(10553): KITCHEN base_score: id=115888238442359464 ageHours=0,22 timeBonus=0,41 interactionScore=0,00 rawScore=0,41 decayFactor=1,000 baseScore=0,41
+01-13 11:26:04.364 V/KitchenRanker(10553): KITCHEN base_score: id=115888237699815356 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.366 V/KitchenRanker(10553): KITCHEN base_score: id=115888237104860173 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.367 V/KitchenRanker(10553): KITCHEN base_score: id=115888236793551715 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.370 V/KitchenRanker(10553): KITCHEN base_score: id=115888236366712534 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.372 V/KitchenRanker(10553): KITCHEN base_score: id=115888235831868009 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.375 V/KitchenRanker(10553): KITCHEN base_score: id=115888235416164978 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.377 V/KitchenRanker(10553): KITCHEN base_score: id=115888235204973604 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.379 V/KitchenRanker(10553): KITCHEN base_score: id=115888235133055669 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.383 V/KitchenRanker(10553): KITCHEN base_score: id=115888235070433963 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.385 V/KitchenRanker(10553): KITCHEN base_score: id=115888234904079152 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:26:04.388 V/KitchenRanker(10553): KITCHEN base_score: id=115888234593164052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.390 V/KitchenRanker(10553): KITCHEN base_score: id=115888234590813755 ageHours=0,20 timeBonus=0,42 interactionScore=2,50 rawScore=2,92 decayFactor=1,000 baseScore=2,92
+01-13 11:26:04.393 V/KitchenRanker(10553): KITCHEN base_score: id=115888234587786730 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.395 V/KitchenRanker(10553): KITCHEN base_score: id=115888234428960499 ageHours=0,10 timeBonus=0,45 interactionScore=1,00 rawScore=1,45 decayFactor=1,000 baseScore=1,45
+01-13 11:26:04.397 V/KitchenRanker(10553): KITCHEN base_score: id=115888234306905890 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:04.400 V/KitchenRanker(10553): KITCHEN base_score: id=115888234168889927 ageHours=0,23 timeBonus=0,41 interactionScore=2,50 rawScore=2,91 decayFactor=1,000 baseScore=2,91
+01-13 11:26:04.402 V/KitchenRanker(10553): KITCHEN base_score: id=115888234147467934 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.404 V/KitchenRanker(10553): KITCHEN base_score: id=115888233720272545 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.406 V/KitchenRanker(10553): KITCHEN base_score: id=115888233693875849 ageHours=0,20 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:26:04.409 V/KitchenRanker(10553): KITCHEN base_score: id=115888233476216326 ageHours=0,52 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:26:04.411 V/KitchenRanker(10553): KITCHEN base_score: id=115888233248334484 ageHours=0,58 timeBonus=0,32 interactionScore=2,50 rawScore=2,82 decayFactor=1,000 baseScore=2,82
+01-13 11:26:04.414 V/KitchenRanker(10553): KITCHEN base_score: id=115888233142975698 ageHours=0,97 timeBonus=0,25 interactionScore=0,00 rawScore=0,25 decayFactor=1,000 baseScore=0,25
+01-13 11:26:04.416 V/KitchenRanker(10553): KITCHEN base_score: id=115888233136045215 ageHours=0,58 timeBonus=0,32 interactionScore=0,00 rawScore=0,32 decayFactor=1,000 baseScore=0,32
+01-13 11:26:04.419 V/KitchenRanker(10553): KITCHEN base_score: id=115888233129347248 ageHours=0,87 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:26:04.421 V/KitchenRanker(10553): KITCHEN base_score: id=115888233075844727 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.423 V/KitchenRanker(10553): KITCHEN base_score: id=115888232776052265 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.426 V/KitchenRanker(10553): KITCHEN base_score: id=115888232735754107 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.427 V/KitchenRanker(10553): KITCHEN base_score: id=115888232652340616 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.429 V/KitchenRanker(10553): KITCHEN base_score: id=115888232472716483 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.431 V/KitchenRanker(10553): KITCHEN base_score: id=115888232470021588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.434 V/KitchenRanker(10553): KITCHEN base_score: id=115888232442135226 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.436 V/KitchenRanker(10553): KITCHEN base_score: id=115888232183450841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.438 V/KitchenRanker(10553): KITCHEN base_score: id=115888232080771290 ageHours=1,43 timeBonus=0,21 interactionScore=0,00 rawScore=0,21 decayFactor=1,000 baseScore=0,21
+01-13 11:26:04.440 V/KitchenRanker(10553): KITCHEN base_score: id=115888231947429081 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.443 V/KitchenRanker(10553): KITCHEN base_score: id=115888231730589415 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.445 V/KitchenRanker(10553): KITCHEN base_score: id=115888231722067375 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.446 V/KitchenRanker(10553): KITCHEN base_score: id=115888231499609263 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.450 V/KitchenRanker(10553): KITCHEN base_score: id=115888231455049410 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.452 V/KitchenRanker(10553): KITCHEN base_score: id=115888231218863054 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.454 V/KitchenRanker(10553): KITCHEN base_score: id=115888231147380759 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.457 V/KitchenRanker(10553): KITCHEN base_score: id=115888230649747230 ageHours=1,73 timeBonus=0,18 interactionScore=0,00 rawScore=0,18 decayFactor=1,000 baseScore=0,18
+01-13 11:26:04.459 V/KitchenRanker(10553): KITCHEN base_score: id=115888230586569745 ageHours=2,55 timeBonus=0,14 interactionScore=0,00 rawScore=0,14 decayFactor=1,000 baseScore=0,14
+01-13 11:26:04.462 V/KitchenRanker(10553): KITCHEN base_score: id=115888230575763795 ageHours=1,12 timeBonus=0,24 interactionScore=2,50 rawScore=2,74 decayFactor=1,000 baseScore=2,74
+01-13 11:26:04.464 V/KitchenRanker(10553): KITCHEN base_score: id=115888230500160859 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.466 V/KitchenRanker(10553): KITCHEN base_score: id=115888230302633313 ageHours=1,43 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:26:04.468 V/KitchenRanker(10553): KITCHEN base_score: id=115888230252786184 ageHours=0,37 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:26:04.471 V/KitchenRanker(10553): KITCHEN base_score: id=115888230239256256 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.474 V/KitchenRanker(10553): KITCHEN base_score: id=115888230198070224 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.476 V/KitchenRanker(10553): KITCHEN base_score: id=115888230190595925 ageHours=1,42 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:26:04.478 V/KitchenRanker(10553): KITCHEN base_score: id=115888230189336124 ageHours=2,00 timeBonus=0,17 interactionScore=0,00 rawScore=0,17 decayFactor=1,000 baseScore=0,17
+01-13 11:26:04.480 V/KitchenRanker(10553): KITCHEN base_score: id=115888230156175041 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.482 V/KitchenRanker(10553): KITCHEN base_score: id=115888230068806619 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.485 V/KitchenRanker(10553): KITCHEN base_score: id=115888230037099373 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.487 V/KitchenRanker(10553): KITCHEN base_score: id=115888229349692489 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.489 V/KitchenRanker(10553): KITCHEN base_score: id=115888229268504634 ageHours=1,33 timeBonus=0,21 interactionScore=0,00 rawScore=0,21 decayFactor=1,000 baseScore=0,21
+01-13 11:26:04.491 V/KitchenRanker(10553): KITCHEN base_score: id=115888229088665544 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.493 V/KitchenRanker(10553): KITCHEN base_score: id=115888228994829276 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.495 V/KitchenRanker(10553): KITCHEN base_score: id=115888228846495120 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:04.497 V/KitchenRanker(10553): KITCHEN base_score: id=115888228835333024 ageHours=0,85 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:26:04.499 V/KitchenRanker(10553): KITCHEN base_score: id=115888228568671899 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.501 V/KitchenRanker(10553): KITCHEN base_score: id=115888228493224616 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.503 V/KitchenRanker(10553): KITCHEN base_score: id=115888228450424362 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.504 V/KitchenRanker(10553): KITCHEN base_score: id=115888228379662781 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.506 V/KitchenRanker(10553): KITCHEN base_score: id=115888228359643603 ageHours=0,92 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:26:04.508 V/KitchenRanker(10553): KITCHEN base_score: id=115888228305992585 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.513 V/KitchenRanker(10553): KITCHEN base_score: id=115888228250810665 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:04.515 V/KitchenRanker(10553): KITCHEN base_score: id=115888227961010266 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:04.518 V/KitchenRanker(10553): KITCHEN base_score: id=115888227903621008 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:15.060 V/KitchenRanker(10553): KITCHEN base_score: id=115888250840309890 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.063 V/KitchenRanker(10553): KITCHEN base_score: id=115888250760189359 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.065 V/KitchenRanker(10553): KITCHEN base_score: id=115888250648699962 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:26:15.067 V/KitchenRanker(10553): KITCHEN base_score: id=115888250240366053 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.069 V/KitchenRanker(10553): KITCHEN base_score: id=115888249934864815 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.071 V/KitchenRanker(10553): KITCHEN base_score: id=115888249900425026 ageHours=0,43 timeBonus=0,35 interactionScore=2,50 rawScore=2,85 decayFactor=1,000 baseScore=2,85
+01-13 11:26:15.073 V/KitchenRanker(10553): KITCHEN base_score: id=115888249680169308 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.076 V/KitchenRanker(10553): KITCHEN base_score: id=115888249525156795 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:15.079 V/KitchenRanker(10553): KITCHEN base_score: id=115888249519102243 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.081 V/KitchenRanker(10553): KITCHEN base_score: id=115888249377976783 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.083 V/KitchenRanker(10553): KITCHEN base_score: id=115888249282186529 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.085 V/KitchenRanker(10553): KITCHEN base_score: id=115888248918993438 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.088 V/KitchenRanker(10553): KITCHEN base_score: id=115888248604456188 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.091 V/KitchenRanker(10553): KITCHEN base_score: id=115888248437016372 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.093 V/KitchenRanker(10553): KITCHEN base_score: id=115888248290080197 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.095 V/KitchenRanker(10553): KITCHEN base_score: id=115888248260769094 ageHours=0,30 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:26:15.096 V/KitchenRanker(10553): KITCHEN base_score: id=115888248088123951 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.098 V/KitchenRanker(10553): KITCHEN base_score: id=115888248003062588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.100 V/KitchenRanker(10553): KITCHEN base_score: id=115888247642840081 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.102 V/KitchenRanker(10553): KITCHEN base_score: id=115888247609351061 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:15.107 V/KitchenRanker(10553): KITCHEN base_score: id=115888247575502294 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.109 V/KitchenRanker(10553): KITCHEN base_score: id=115888247316406242 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.111 V/KitchenRanker(10553): KITCHEN base_score: id=115888247296005385 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:15.115 V/KitchenRanker(10553): KITCHEN base_score: id=115888247101497820 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:15.119 V/KitchenRanker(10553): KITCHEN base_score: id=115888247019964166 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.121 V/KitchenRanker(10553): KITCHEN base_score: id=115888246910287599 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:15.125 V/KitchenRanker(10553): KITCHEN base_score: id=115888246894768425 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.127 V/KitchenRanker(10553): KITCHEN base_score: id=115888246836781345 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.129 V/KitchenRanker(10553): KITCHEN base_score: id=115888246766710844 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.131 V/KitchenRanker(10553): KITCHEN base_score: id=115888246728627778 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:15.134 V/KitchenRanker(10553): KITCHEN base_score: id=115888246638102857 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:15.136 V/KitchenRanker(10553): KITCHEN base_score: id=115888246581355809 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.138 V/KitchenRanker(10553): KITCHEN base_score: id=115888246421392489 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.143 V/KitchenRanker(10553): KITCHEN base_score: id=115888245983314189 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.144 V/KitchenRanker(10553): KITCHEN base_score: id=115888244997098884 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:15.147 V/KitchenRanker(10553): KITCHEN base_score: id=115888244892240052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.148 V/KitchenRanker(10553): KITCHEN base_score: id=115888244712888320 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.150 V/KitchenRanker(10553): KITCHEN base_score: id=115888244587269408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.154 V/KitchenRanker(10553): KITCHEN base_score: id=115888244586681239 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:15.156 V/KitchenRanker(10553): KITCHEN base_score: id=115888244487079570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.158 V/KitchenRanker(10553): KITCHEN base_score: id=115888244357599175 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.159 V/KitchenRanker(10553): KITCHEN base_score: id=115888243647217052 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:15.162 V/KitchenRanker(10553): KITCHEN base_score: id=115888243533667319 ageHours=0,17 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:26:15.164 V/KitchenRanker(10553): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.166 V/KitchenRanker(10553): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:15.168 V/KitchenRanker(10553): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.753 V/KitchenRanker(10553): KITCHEN base_score: id=115888250925913476 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.755 V/KitchenRanker(10553): KITCHEN base_score: id=115888250840309890 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.756 V/KitchenRanker(10553): KITCHEN base_score: id=115888250760189359 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.756 V/KitchenRanker(10553): KITCHEN base_score: id=115888250648699962 ageHours=0,18 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:26:19.757 V/KitchenRanker(10553): KITCHEN base_score: id=115888250240366053 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.757 V/KitchenRanker(10553): KITCHEN base_score: id=115888249934864815 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.758 V/KitchenRanker(10553): KITCHEN base_score: id=115888249900425026 ageHours=0,43 timeBonus=0,35 interactionScore=2,50 rawScore=2,85 decayFactor=1,000 baseScore=2,85
+01-13 11:26:19.758 V/KitchenRanker(10553): KITCHEN base_score: id=115888249680169308 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.759 V/KitchenRanker(10553): KITCHEN base_score: id=115888249525156795 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.759 V/KitchenRanker(10553): KITCHEN base_score: id=115888249519102243 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.760 V/KitchenRanker(10553): KITCHEN base_score: id=115888249377976783 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.760 V/KitchenRanker(10553): KITCHEN base_score: id=115888249282186529 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.761 V/KitchenRanker(10553): KITCHEN base_score: id=115888248918993438 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.761 V/KitchenRanker(10553): KITCHEN base_score: id=115888248604456188 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.762 V/KitchenRanker(10553): KITCHEN base_score: id=115888248437016372 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.762 V/KitchenRanker(10553): KITCHEN base_score: id=115888248290080197 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.763 V/KitchenRanker(10553): KITCHEN base_score: id=115888248260769094 ageHours=0,30 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:26:19.763 V/KitchenRanker(10553): KITCHEN base_score: id=115888248088123951 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.764 V/KitchenRanker(10553): KITCHEN base_score: id=115888248003062588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.764 V/KitchenRanker(10553): KITCHEN base_score: id=115888247642840081 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.764 V/KitchenRanker(10553): KITCHEN base_score: id=115888247609351061 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.765 V/KitchenRanker(10553): KITCHEN base_score: id=115888247575502294 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.765 V/KitchenRanker(10553): KITCHEN base_score: id=115888247316406242 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.766 V/KitchenRanker(10553): KITCHEN base_score: id=115888247296005385 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.766 V/KitchenRanker(10553): KITCHEN base_score: id=115888247101497820 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.767 V/KitchenRanker(10553): KITCHEN base_score: id=115888247019964166 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.767 V/KitchenRanker(10553): KITCHEN base_score: id=115888246910287599 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.768 V/KitchenRanker(10553): KITCHEN base_score: id=115888246894768425 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.768 V/KitchenRanker(10553): KITCHEN base_score: id=115888246836781345 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.769 V/KitchenRanker(10553): KITCHEN base_score: id=115888246766710844 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.769 V/KitchenRanker(10553): KITCHEN base_score: id=115888246728627778 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:19.770 V/KitchenRanker(10553): KITCHEN base_score: id=115888246638102857 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.770 V/KitchenRanker(10553): KITCHEN base_score: id=115888246581355809 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.770 V/KitchenRanker(10553): KITCHEN base_score: id=115888246421392489 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.771 V/KitchenRanker(10553): KITCHEN base_score: id=115888245983314189 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.771 V/KitchenRanker(10553): KITCHEN base_score: id=115888244997098884 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:19.772 V/KitchenRanker(10553): KITCHEN base_score: id=115888244892240052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.772 V/KitchenRanker(10553): KITCHEN base_score: id=115888244712888320 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.773 V/KitchenRanker(10553): KITCHEN base_score: id=115888244587269408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.773 V/KitchenRanker(10553): KITCHEN base_score: id=115888244586681239 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:19.774 V/KitchenRanker(10553): KITCHEN base_score: id=115888244487079570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.774 V/KitchenRanker(10553): KITCHEN base_score: id=115888244357599175 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.775 V/KitchenRanker(10553): KITCHEN base_score: id=115888243647217052 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.775 V/KitchenRanker(10553): KITCHEN base_score: id=115888243533667319 ageHours=0,17 timeBonus=0,43 interactionScore=0,00 rawScore=0,43 decayFactor=1,000 baseScore=0,43
+01-13 11:26:19.776 V/KitchenRanker(10553): KITCHEN base_score: id=115888243273714234 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.776 V/KitchenRanker(10553): KITCHEN base_score: id=115888243267544696 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.777 V/KitchenRanker(10553): KITCHEN base_score: id=115888243194668528 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.777 V/KitchenRanker(10553): KITCHEN base_score: id=115888242991331350 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.780 V/KitchenRanker(10553): KITCHEN base_score: id=115888242840996443 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.782 V/KitchenRanker(10553): KITCHEN base_score: id=115888242787806286 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.783 V/KitchenRanker(10553): KITCHEN base_score: id=115888242701540383 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.785 V/KitchenRanker(10553): KITCHEN base_score: id=115888242676624275 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.787 V/KitchenRanker(10553): KITCHEN base_score: id=115888242655822327 ageHours=0,25 timeBonus=0,40 interactionScore=0,00 rawScore=0,40 decayFactor=1,000 baseScore=0,40
+01-13 11:26:19.790 V/KitchenRanker(10553): KITCHEN base_score: id=115888242452848697 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.790 V/KitchenRanker(10553): KITCHEN base_score: id=115888242324783729 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.792 V/KitchenRanker(10553): KITCHEN base_score: id=115888242287613729 ageHours=0,42 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:19.794 V/KitchenRanker(10553): KITCHEN base_score: id=115888241841248503 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.796 V/KitchenRanker(10553): KITCHEN base_score: id=115888241679769156 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.799 V/KitchenRanker(10553): KITCHEN base_score: id=115888241339599227 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.801 V/KitchenRanker(10553): KITCHEN base_score: id=115888241280208925 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.803 V/KitchenRanker(10553): KITCHEN base_score: id=115888241260446209 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.804 V/KitchenRanker(10553): KITCHEN base_score: id=115888240980625789 ageHours=0,53 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:26:19.807 V/KitchenRanker(10553): KITCHEN base_score: id=115888240809485365 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.808 V/KitchenRanker(10553): KITCHEN base_score: id=115888240633171070 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.810 V/KitchenRanker(10553): KITCHEN base_score: id=115888240358286021 ageHours=0,32 timeBonus=0,38 interactionScore=0,00 rawScore=0,38 decayFactor=1,000 baseScore=0,38
+01-13 11:26:19.812 V/KitchenRanker(10553): KITCHEN base_score: id=115888240349584467 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.813 V/KitchenRanker(10553): KITCHEN base_score: id=115888240257374467 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.815 V/KitchenRanker(10553): KITCHEN base_score: id=115888240079798386 ageHours=1,20 timeBonus=0,23 interactionScore=0,00 rawScore=0,23 decayFactor=1,000 baseScore=0,23
+01-13 11:26:19.816 V/KitchenRanker(10553): KITCHEN base_score: id=115888239851626741 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.819 V/KitchenRanker(10553): KITCHEN base_score: id=115888239733714864 ageHours=0,88 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:26:19.820 V/KitchenRanker(10553): KITCHEN base_score: id=115888239246468835 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.822 V/KitchenRanker(10553): KITCHEN base_score: id=115888239219449841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.823 V/KitchenRanker(10553): KITCHEN base_score: id=115888239064744408 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.825 V/KitchenRanker(10553): KITCHEN base_score: id=115888239020425098 ageHours=0,78 timeBonus=0,28 interactionScore=0,00 rawScore=0,28 decayFactor=1,000 baseScore=0,28
+01-13 11:26:19.827 V/KitchenRanker(10553): KITCHEN base_score: id=115888238998178871 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.831 V/KitchenRanker(10553): KITCHEN base_score: id=115888238944537370 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.832 V/KitchenRanker(10553): KITCHEN base_score: id=115888238904737083 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.834 V/KitchenRanker(10553): KITCHEN base_score: id=115888238785766916 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.836 V/KitchenRanker(10553): KITCHEN base_score: id=115888238740922570 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.839 V/KitchenRanker(10553): KITCHEN base_score: id=115888238541329065 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.841 V/KitchenRanker(10553): KITCHEN base_score: id=115888238525171273 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.844 V/KitchenRanker(10553): KITCHEN base_score: id=115888238516754509 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.846 V/KitchenRanker(10553): KITCHEN base_score: id=115888238442359464 ageHours=0,22 timeBonus=0,41 interactionScore=0,00 rawScore=0,41 decayFactor=1,000 baseScore=0,41
+01-13 11:26:19.848 V/KitchenRanker(10553): KITCHEN base_score: id=115888237699815356 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.849 V/KitchenRanker(10553): KITCHEN base_score: id=115888237104860173 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.851 V/KitchenRanker(10553): KITCHEN base_score: id=115888236793551715 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.853 V/KitchenRanker(10553): KITCHEN base_score: id=115888236366712534 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.855 V/KitchenRanker(10553): KITCHEN base_score: id=115888235831868009 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.858 V/KitchenRanker(10553): KITCHEN base_score: id=115888235416164978 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.859 V/KitchenRanker(10553): KITCHEN base_score: id=115888235204973604 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.861 V/KitchenRanker(10553): KITCHEN base_score: id=115888235133055669 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.864 V/KitchenRanker(10553): KITCHEN base_score: id=115888235070433963 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.866 V/KitchenRanker(10553): KITCHEN base_score: id=115888234904079152 ageHours=0,40 timeBonus=0,36 interactionScore=0,00 rawScore=0,36 decayFactor=1,000 baseScore=0,36
+01-13 11:26:19.868 V/KitchenRanker(10553): KITCHEN base_score: id=115888234593164052 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.869 V/KitchenRanker(10553): KITCHEN base_score: id=115888234590813755 ageHours=0,20 timeBonus=0,42 interactionScore=2,50 rawScore=2,92 decayFactor=1,000 baseScore=2,92
+01-13 11:26:19.872 V/KitchenRanker(10553): KITCHEN base_score: id=115888234587786730 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.874 V/KitchenRanker(10553): KITCHEN base_score: id=115888234428960499 ageHours=0,10 timeBonus=0,45 interactionScore=1,00 rawScore=1,45 decayFactor=1,000 baseScore=1,45
+01-13 11:26:19.875 V/KitchenRanker(10553): KITCHEN base_score: id=115888234306905890 ageHours=0,43 timeBonus=0,35 interactionScore=0,00 rawScore=0,35 decayFactor=1,000 baseScore=0,35
+01-13 11:26:19.877 V/KitchenRanker(10553): KITCHEN base_score: id=115888234168889927 ageHours=0,25 timeBonus=0,40 interactionScore=2,50 rawScore=2,90 decayFactor=1,000 baseScore=2,90
+01-13 11:26:19.879 V/KitchenRanker(10553): KITCHEN base_score: id=115888234147467934 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.880 V/KitchenRanker(10553): KITCHEN base_score: id=115888233720272545 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.882 V/KitchenRanker(10553): KITCHEN base_score: id=115888233693875849 ageHours=0,20 timeBonus=0,42 interactionScore=0,00 rawScore=0,42 decayFactor=1,000 baseScore=0,42
+01-13 11:26:19.884 V/KitchenRanker(10553): KITCHEN base_score: id=115888233476216326 ageHours=0,52 timeBonus=0,33 interactionScore=0,00 rawScore=0,33 decayFactor=1,000 baseScore=0,33
+01-13 11:26:19.886 V/KitchenRanker(10553): KITCHEN base_score: id=115888233248334484 ageHours=0,58 timeBonus=0,32 interactionScore=2,50 rawScore=2,82 decayFactor=1,000 baseScore=2,82
+01-13 11:26:19.888 V/KitchenRanker(10553): KITCHEN base_score: id=115888233142975698 ageHours=0,97 timeBonus=0,25 interactionScore=0,00 rawScore=0,25 decayFactor=1,000 baseScore=0,25
+01-13 11:26:19.890 V/KitchenRanker(10553): KITCHEN base_score: id=115888233136045215 ageHours=0,58 timeBonus=0,32 interactionScore=0,00 rawScore=0,32 decayFactor=1,000 baseScore=0,32
+01-13 11:26:19.892 V/KitchenRanker(10553): KITCHEN base_score: id=115888233129347248 ageHours=0,87 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:26:19.894 V/KitchenRanker(10553): KITCHEN base_score: id=115888233075844727 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.896 V/KitchenRanker(10553): KITCHEN base_score: id=115888232776052265 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.897 V/KitchenRanker(10553): KITCHEN base_score: id=115888232735754107 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.899 V/KitchenRanker(10553): KITCHEN base_score: id=115888232652340616 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.900 V/KitchenRanker(10553): KITCHEN base_score: id=115888232472716483 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.902 V/KitchenRanker(10553): KITCHEN base_score: id=115888232470021588 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.906 V/KitchenRanker(10553): KITCHEN base_score: id=115888232442135226 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.907 V/KitchenRanker(10553): KITCHEN base_score: id=115888232183450841 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.909 V/KitchenRanker(10553): KITCHEN base_score: id=115888232080771290 ageHours=1,43 timeBonus=0,21 interactionScore=0,00 rawScore=0,21 decayFactor=1,000 baseScore=0,21
+01-13 11:26:19.912 V/KitchenRanker(10553): KITCHEN base_score: id=115888231947429081 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.913 V/KitchenRanker(10553): KITCHEN base_score: id=115888231730589415 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.915 V/KitchenRanker(10553): KITCHEN base_score: id=115888231722067375 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.917 V/KitchenRanker(10553): KITCHEN base_score: id=115888231499609263 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.919 V/KitchenRanker(10553): KITCHEN base_score: id=115888231455049410 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.921 V/KitchenRanker(10553): KITCHEN base_score: id=115888231218863054 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.923 V/KitchenRanker(10553): KITCHEN base_score: id=115888231147380759 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.925 V/KitchenRanker(10553): KITCHEN base_score: id=115888230649747230 ageHours=1,75 timeBonus=0,18 interactionScore=0,00 rawScore=0,18 decayFactor=1,000 baseScore=0,18
+01-13 11:26:19.927 V/KitchenRanker(10553): KITCHEN base_score: id=115888230586569745 ageHours=2,55 timeBonus=0,14 interactionScore=0,00 rawScore=0,14 decayFactor=1,000 baseScore=0,14
+01-13 11:26:19.929 V/KitchenRanker(10553): KITCHEN base_score: id=115888230575763795 ageHours=1,12 timeBonus=0,24 interactionScore=2,50 rawScore=2,74 decayFactor=1,000 baseScore=2,74
+01-13 11:26:19.931 V/KitchenRanker(10553): KITCHEN base_score: id=115888230500160859 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.933 V/KitchenRanker(10553): KITCHEN base_score: id=115888230302633313 ageHours=1,45 timeBonus=0,20 interactionScore=2,50 rawScore=2,70 decayFactor=1,000 baseScore=2,70
+01-13 11:26:19.935 V/KitchenRanker(10553): KITCHEN base_score: id=115888230252786184 ageHours=0,37 timeBonus=0,37 interactionScore=0,00 rawScore=0,37 decayFactor=1,000 baseScore=0,37
+01-13 11:26:19.936 V/KitchenRanker(10553): KITCHEN base_score: id=115888230239256256 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.939 V/KitchenRanker(10553): KITCHEN base_score: id=115888230198070224 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.940 V/KitchenRanker(10553): KITCHEN base_score: id=115888230190595925 ageHours=1,42 timeBonus=0,21 interactionScore=2,50 rawScore=2,71 decayFactor=1,000 baseScore=2,71
+01-13 11:26:19.942 V/KitchenRanker(10553): KITCHEN base_score: id=115888230189336124 ageHours=2,00 timeBonus=0,17 interactionScore=0,00 rawScore=0,17 decayFactor=1,000 baseScore=0,17
+01-13 11:26:19.944 V/KitchenRanker(10553): KITCHEN base_score: id=115888230156175041 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.946 V/KitchenRanker(10553): KITCHEN base_score: id=115888230068806619 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.947 V/KitchenRanker(10553): KITCHEN base_score: id=115888230037099373 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.949 V/KitchenRanker(10553): KITCHEN base_score: id=115888229349692489 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.950 V/KitchenRanker(10553): KITCHEN base_score: id=115888229268504634 ageHours=1,33 timeBonus=0,21 interactionScore=0,00 rawScore=0,21 decayFactor=1,000 baseScore=0,21
+01-13 11:26:19.952 V/KitchenRanker(10553): KITCHEN base_score: id=115888229088665544 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.955 V/KitchenRanker(10553): KITCHEN base_score: id=115888228994829276 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.956 V/KitchenRanker(10553): KITCHEN base_score: id=115888228846495120 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95
+01-13 11:26:19.958 V/KitchenRanker(10553): KITCHEN base_score: id=115888228835333024 ageHours=0,85 timeBonus=0,27 interactionScore=0,00 rawScore=0,27 decayFactor=1,000 baseScore=0,27
+01-13 11:26:19.960 V/KitchenRanker(10553): KITCHEN base_score: id=115888228568671899 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.962 V/KitchenRanker(10553): KITCHEN base_score: id=115888228493224616 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.963 V/KitchenRanker(10553): KITCHEN base_score: id=115888228450424362 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.965 V/KitchenRanker(10553): KITCHEN base_score: id=115888228379662781 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.966 V/KitchenRanker(10553): KITCHEN base_score: id=115888228359643603 ageHours=0,92 timeBonus=0,26 interactionScore=0,00 rawScore=0,26 decayFactor=1,000 baseScore=0,26
+01-13 11:26:19.968 V/KitchenRanker(10553): KITCHEN base_score: id=115888228305992585 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.971 V/KitchenRanker(10553): KITCHEN base_score: id=115888228250810665 ageHours=0,10 timeBonus=0,45 interactionScore=0,00 rawScore=0,45 decayFactor=1,000 baseScore=0,45
+01-13 11:26:19.972 V/KitchenRanker(10553): KITCHEN base_score: id=115888227961010266 ageHours=0,10 timeBonus=0,45 interactionScore=2,50 rawScore=2,95 decayFactor=1,000 baseScore=2,95
+01-13 11:26:19.975 V/KitchenRanker(10553): KITCHEN base_score: id=115888227903621008 ageHours=0,10 timeBonus=0,45 interactionScore=1,50 rawScore=1,95 decayFactor=1,000 baseScore=1,95

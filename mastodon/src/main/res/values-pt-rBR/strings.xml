@@ -661,6 +661,7 @@
 	<string name="feed_chef_min_content_length_desc">Comprimento mínimo do conteúdo</string>
 	<!-- Feed Chef - Kitchen (Cooking) -->
 	<string name="feed_chef_kitchen_title">A Cozinha (Preparo)</string>
+	<string name="feed_chef_heat_off">Desligado (Apenas Reordenar)</string>
 	<string name="feed_chef_heat_cool">Frio (Mostrar Tudo)</string>
 	<string name="feed_chef_heat_warm">Morno (Filtrado)</string>
 	<string name="feed_chef_heat_hot">Quente (Em Alta)</string>
@@ -706,7 +707,7 @@
 	<string name="feed_chef_kitchen_sort_chronological">Cronológico</string>
 	<string name="feed_chef_kitchen_sort_algorithmic">Algorítmico</string>
 	<string name="feed_chef_kitchen_heat_title">Temperatura (Limiar de Engajamento)</string>
-	<string name="feed_chef_kitchen_freshness">Frescor (Decaimento em 6h)</string>
+	<string name="feed_chef_kitchen_freshness">Considerar Idade</string>
 	<string name="feed_chef_kitchen_heat_content_desc">Nível de temperatura do limiar de engajamento</string>
 	<!-- Feed Chef - Sharing strings -->
 	<string name="feed_chef_share_text" formatted="false">Confira minha receita do Feed Chef: %s\n\n%s</string>

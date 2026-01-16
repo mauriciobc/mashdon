@@ -975,6 +975,7 @@ public class PhotoViewer implements ZoomPanView.Listener{
 		private boolean playerReady;
 		private boolean keepingScreenOn;
 		private ProgressBar progressBar;
+		private boolean backgroundCleared;
 
 		public GifVViewHolder(){
 			textureView=new TextureView(activity);
@@ -993,6 +994,7 @@ public class PhotoViewer implements ZoomPanView.Listener{
 		public void onBind(Attachment item){
 			super.onBind(item);
 			playerReady=false;
+			backgroundCleared=false;
 			FrameLayout.LayoutParams params=(FrameLayout.LayoutParams) wrap.getLayoutParams();
 			Drawable currentDrawable=listener.getPhotoViewCurrentDrawable(getAbsoluteAdapterPosition());
 			if(item.hasKnownDimensions()){
@@ -1043,8 +1045,9 @@ public class PhotoViewer implements ZoomPanView.Listener{
 		@Override
 		public void onSurfaceTextureUpdated(@NonNull SurfaceTexture surface){
 			// A new frame of video was rendered. Clear the thumbnail or paused frame, if any, to avoid overdraw and free up some memory.
-			if(player.isPlaying() && wrap.getBackground()!=null){
+			if(player.isPlaying() && !backgroundCleared && wrap.getBackground()!=null){
 				wrap.setBackground(null);
+				backgroundCleared=true;
 			}
 		}
 
@@ -1098,6 +1101,7 @@ public class PhotoViewer implements ZoomPanView.Listener{
 
 		public void reset(){
 			playerReady=false;
+			backgroundCleared=false;
 			player.release();
 			players.remove(player);
 			player=null;

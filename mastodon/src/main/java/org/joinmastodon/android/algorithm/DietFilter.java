@@ -15,47 +15,50 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Pattern;
 
 /**
- * Filters statuses based on diet configuration (hard filters and keyword blocklist).
+ * Filters statuses based on diet configuration (hard filters and keyword
+ * blocklist).
  * 
  * This class implements the DIET stage of feed processing:
  * - Keyword blocklist filtering
- * - Hard filters (media requirements, alt text, sensitive content, content length, sentiment)
+ * - Hard filters (media requirements, alt text, sensitive content, content
+ * length, sentiment)
  * - Network reach filtering
  * - Fallback strategies when filters are too restrictive
  */
 class DietFilter {
-    private static final String TAG = "DietFilter";
-    
+    private static final String TAG = "FeedChef_Diet";
+
     private final String accountID;
     private final NetworkReachCalculator networkReachCalculator;
     private final SimpleSentimentAnalyzer sentimentAnalyzer;
     private final AtomicReference<List<Pattern>> keywordBlocklistPatternsRef;
     private final Map<String, Double> sentimentCache;
-    
+
     /**
      * Creates a new DietFilter instance.
      * 
-     * @param accountID Account ID for network reach calculations
-     * @param networkReachCalculator Network reach calculator
-     * @param sentimentAnalyzer Sentiment analyzer
-     * @param keywordBlocklistPatternsRef Thread-safe reference to keyword blocklist patterns
-     * @param sentimentCache Cache for sentiment analysis results
+     * @param accountID                   Account ID for network reach calculations
+     * @param networkReachCalculator      Network reach calculator
+     * @param sentimentAnalyzer           Sentiment analyzer
+     * @param keywordBlocklistPatternsRef Thread-safe reference to keyword blocklist
+     *                                    patterns
+     * @param sentimentCache              Cache for sentiment analysis results
      */
     DietFilter(String accountID, NetworkReachCalculator networkReachCalculator,
-               SimpleSentimentAnalyzer sentimentAnalyzer,
-               AtomicReference<List<Pattern>> keywordBlocklistPatternsRef,
-               Map<String, Double> sentimentCache) {
+            SimpleSentimentAnalyzer sentimentAnalyzer,
+            AtomicReference<List<Pattern>> keywordBlocklistPatternsRef,
+            Map<String, Double> sentimentCache) {
         this.accountID = accountID;
         this.networkReachCalculator = networkReachCalculator;
         this.sentimentAnalyzer = sentimentAnalyzer;
         this.keywordBlocklistPatternsRef = keywordBlocklistPatternsRef;
         this.sentimentCache = sentimentCache;
     }
-    
+
     /**
      * Applies diet filters to a list of statuses.
      * 
-     * @param input List of statuses to filter
+     * @param input  List of statuses to filter
      * @param config Diet configuration (filters to apply)
      * @param logger Decision logger for tracking filter decisions
      * @return Filtered list of statuses
@@ -93,13 +96,15 @@ class DietFilter {
     /**
      * Checks if a status passes diet filters.
      * 
-     * @param status The status to check
-     * @param config Diet configuration
-     * @param logger Decision logger
-     * @param skipKeywordBlocklist If true, skips keyword blocklist check (for fallback)
+     * @param status               The status to check
+     * @param config               Diet configuration
+     * @param logger               Decision logger
+     * @param skipKeywordBlocklist If true, skips keyword blocklist check (for
+     *                             fallback)
      * @return true if status passes all filters
      */
-    private boolean passDiet(Status status, FeedRecipe.DietConfig config, FeedDecisionLogger logger, boolean skipKeywordBlocklist) {
+    private boolean passDiet(Status status, FeedRecipe.DietConfig config, FeedDecisionLogger logger,
+            boolean skipKeywordBlocklist) {
         Status contentStatus = status.reblog != null ? status.reblog : status;
 
         if (config == null)
@@ -113,10 +118,12 @@ class DietFilter {
         List<Pattern> keywordBlocklistPatterns = keywordBlocklistPatternsRef.get();
         if (!skipKeywordBlocklist && !keywordBlocklistPatterns.isEmpty()) {
             // Sanitize HTML before processing to prevent XSS if content is used in logs/UI
-            String content = contentStatus.content != null 
-                ? HtmlParser.strip(contentStatus.content).toLowerCase() : "";
-            String spoiler = contentStatus.spoilerText != null 
-                ? HtmlParser.strip(contentStatus.spoilerText).toLowerCase() : "";
+            String content = contentStatus.content != null
+                    ? HtmlParser.strip(contentStatus.content).toLowerCase()
+                    : "";
+            String spoiler = contentStatus.spoilerText != null
+                    ? HtmlParser.strip(contentStatus.spoilerText).toLowerCase()
+                    : "";
 
             for (Pattern pattern : keywordBlocklistPatterns) {
                 if (pattern.matcher(content).find() || pattern.matcher(spoiler).find()) {
@@ -189,7 +196,8 @@ class DietFilter {
     }
 
     /**
-     * Checks if a status passes diet filters (public API with default skipKeywordBlocklist=false).
+     * Checks if a status passes diet filters (public API with default
+     * skipKeywordBlocklist=false).
      * 
      * @param status The status to check
      * @param config Diet configuration
@@ -260,7 +268,7 @@ class DietFilter {
      * Applies network reach filter to a list of statuses.
      * Filters posts based on degrees of separation from the user's network.
      * 
-     * @param input List of statuses to filter
+     * @param input  List of statuses to filter
      * @param config Network reach configuration
      * @param logger Decision logger
      * @return Filtered list of statuses
@@ -279,7 +287,8 @@ class DietFilter {
 
         if (!cacheReady) {
             // Fallback: if not ready and strict mode (includeUnknown=false), we temporarily
-            // include unknown to avoid empty feed. The cache will continue loading in background for next
+            // include unknown to avoid empty feed. The cache will continue loading in
+            // background for next
             // time.
             if (!config.includeUnknown) {
                 fallbackActive = true;
@@ -378,7 +387,6 @@ class DietFilter {
         }
         return sentimentCache.computeIfAbsent(
                 content.id,
-                id -> sentimentAnalyzer.analyzeSentiment(content)
-        );
+                id -> sentimentAnalyzer.analyzeSentiment(content));
     }
 }

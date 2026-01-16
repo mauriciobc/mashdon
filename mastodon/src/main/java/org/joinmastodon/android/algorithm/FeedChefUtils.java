@@ -192,4 +192,39 @@ public class FeedChefUtils {
         
         return hasMatchingHashtag(status, normalizedSet);
     }
+    
+    /**
+     * Finds the ID of the chronologically oldest status in the list.
+     * This is used for proper pagination - we need the oldest item's ID
+     * to request the next page of results from the API.
+     * 
+     * For boosts (reblogs), uses the boost date (status.createdAt), not the
+     * original post date, to ensure proper chronological pagination.
+     * 
+     * @param statuses List of statuses (may be in any order)
+     * @return The ID of the oldest status, or null if the list is empty or all statuses lack dates
+     */
+    public static String findOldestStatusId(List<Status> statuses) {
+        if (statuses == null || statuses.isEmpty()) {
+            return null;
+        }
+
+        Status oldest = null;
+        for (Status s : statuses) {
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.createdAt == null)
+                continue;
+
+            if (oldest == null) {
+                oldest = s;
+            } else {
+                Status oldestContent = oldest.reblog != null ? oldest.reblog : oldest;
+                if (oldestContent.createdAt == null || content.createdAt.isBefore(oldestContent.createdAt)) {
+                    oldest = s;
+                }
+            }
+        }
+
+        return oldest != null ? oldest.id : null;
+    }
 }

@@ -58,27 +58,30 @@ android {
 			}
 		}
 
-//		release{
-//			storeFile = file("keystore/release_keystore.jks")
-//			storePassword System.getenv("RELEASE_SIGNING_STORE_PASSWORD")
-//			if (storePassword == null) {
-//				Properties properties = new Properties()
-//				properties.load(project.rootProject.file('local.properties').newDataInputStream())
-//				storePassword = properties.getProperty('RELEASE_SIGNING_STORE_PASSWORD')
-//			}
-//			keyAlias System.getenv("RELEASE_SIGNING_KEY_ALIAS")
-//			if (keyAlias == null) {
-//				Properties properties = new Properties()
-//				properties.load(project.rootProject.file('local.properties').newDataInputStream())
-//				keyAlias = properties.getProperty('RELEASE_SIGNING_KEY_ALIAS')
-//			}
-//			keyPassword System.getenv("RELEASE_SIGNING_KEY_PASSWORD")
-//			if (keyPassword == null) {
-//				Properties properties = new Properties()
-//				properties.load(project.rootProject.file('local.properties').newDataInputStream())
-//				keyPassword = properties.getProperty('RELEASE_SIGNING_KEY_PASSWORD')
-//			}
-//		}
+		release{
+			def keystoreFile = file("keystore/release_keystore.jks")
+			if (keystoreFile.exists()) {
+				storeFile = keystoreFile
+				storePassword System.getenv("RELEASE_SIGNING_STORE_PASSWORD")
+				if (storePassword == null) {
+					Properties properties = new Properties()
+					properties.load(project.rootProject.file('local.properties').newDataInputStream())
+					storePassword = properties.getProperty('RELEASE_SIGNING_STORE_PASSWORD')
+				}
+				keyAlias System.getenv("RELEASE_SIGNING_KEY_ALIAS")
+				if (keyAlias == null) {
+					Properties properties = new Properties()
+					properties.load(project.rootProject.file('local.properties').newDataInputStream())
+					keyAlias = properties.getProperty('RELEASE_SIGNING_KEY_ALIAS')
+				}
+				keyPassword System.getenv("RELEASE_SIGNING_KEY_PASSWORD")
+				if (keyPassword == null) {
+					Properties properties = new Properties()
+					properties.load(project.rootProject.file('local.properties').newDataInputStream())
+					keyPassword = properties.getProperty('RELEASE_SIGNING_KEY_PASSWORD')
+				}
+			}
+		}
 	}
 
 	buildTypes {
@@ -86,6 +89,26 @@ android {
 			minifyEnabled true
 			shrinkResources true
 			proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+			def keystoreFile = file("keystore/release_keystore.jks")
+			if (keystoreFile.exists()) {
+				def storePassword = System.getenv("RELEASE_SIGNING_STORE_PASSWORD")
+				def keyAlias = System.getenv("RELEASE_SIGNING_KEY_ALIAS")
+				def keyPassword = System.getenv("RELEASE_SIGNING_KEY_PASSWORD")
+				if (storePassword == null || keyAlias == null || keyPassword == null) {
+					try {
+						Properties properties = new Properties()
+						properties.load(project.rootProject.file('local.properties').newDataInputStream())
+						if (storePassword == null) storePassword = properties.getProperty('RELEASE_SIGNING_STORE_PASSWORD')
+						if (keyAlias == null) keyAlias = properties.getProperty('RELEASE_SIGNING_KEY_ALIAS')
+						if (keyPassword == null) keyPassword = properties.getProperty('RELEASE_SIGNING_KEY_PASSWORD')
+					} catch (Exception e) {
+						// local.properties não existe ou não pode ser lido
+					}
+				}
+				if (storePassword != null && keyAlias != null && keyPassword != null) {
+					signingConfig signingConfigs.release
+				}
+			}
 		}
 		debug{
 			debuggable true

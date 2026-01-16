@@ -26,6 +26,7 @@ import android.net.Uri;
 import android.util.Base64;
 import java.nio.charset.StandardCharsets;
 
+import org.joinmastodon.android.BuildConfig;
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.algorithm.FeedEngine;
@@ -91,6 +92,12 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
     private TextView historyValue;
     private M3Switch historyFreshSwitch;
     private LinearLayout historyFreshRow;
+    private M3Switch includeTrendsSwitch;
+    private LinearLayout includeTrendsRow;
+    private SeekBar extendedMultiplierSlider;
+    private TextView extendedMultiplierValue;
+    private SeekBar maxPostsSlider;
+    private TextView maxPostsValue;
 
     private NachoTextView pantryHashtagsInclude;
     private NachoTextView pantryHashtagsExclude;
@@ -430,6 +437,12 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                 historyValue = tabView.findViewById(R.id.pantry_history_value);
                 historyFreshSwitch = tabView.findViewById(R.id.pantry_history_fresh_switch);
                 historyFreshRow = tabView.findViewById(R.id.pantry_history_fresh_row);
+                includeTrendsSwitch = tabView.findViewById(R.id.pantry_include_trends_switch);
+                includeTrendsRow = tabView.findViewById(R.id.pantry_include_trends_row);
+                extendedMultiplierSlider = tabView.findViewById(R.id.pantry_extended_multiplier_slider);
+                extendedMultiplierValue = tabView.findViewById(R.id.pantry_extended_multiplier_value);
+                maxPostsSlider = tabView.findViewById(R.id.pantry_max_posts_slider);
+                maxPostsValue = tabView.findViewById(R.id.pantry_max_posts_value);
 
                 pantryHashtagsInclude = tabView.findViewById(R.id.pantry_hashtags_include);
                 pantryHashtagsExclude = tabView.findViewById(R.id.pantry_hashtags_exclude);
@@ -586,6 +599,12 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                         }
                         historyFreshSwitch.setChecked(fetchFresh);
                         historyFreshRow.setVisibility(progress > 0 ? View.VISIBLE : View.GONE);
+                    }
+
+                    // Setup Include Trends switch
+                    if (includeTrendsSwitch != null && currentRecipe.pantry != null) {
+                        includeTrendsSwitch.setChecked(currentRecipe.pantry.includeServerTrends);
+                        includeTrendsSwitch.setEnabled(true);
                     }
                 }
                 break;
@@ -895,6 +914,12 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                             if (historyFreshRow != null) {
                                 historyFreshRow.setVisibility(hours > 0 ? View.VISIBLE : View.GONE);
                             }
+
+                            // Smart Decay: Update freshness modifier if it's already enabled
+                            // This ensures the decay adjusts when the time window changes
+                            if (freshnessCheck != null && freshnessCheck.isChecked()) {
+                                updateFreshnessModifier(true);
+                            }
                         }
 
                         @Override
@@ -912,6 +937,65 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                         if (currentRecipe.pantry == null)
                             currentRecipe.pantry = new FeedRecipe.PantryConfig();
                         currentRecipe.pantry.fetchFreshOnTop = isChecked;
+                    });
+                }
+
+                if (includeTrendsSwitch != null) {
+                    includeTrendsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                        if (currentRecipe.pantry == null)
+                            currentRecipe.pantry = new FeedRecipe.PantryConfig();
+                        currentRecipe.pantry.includeServerTrends = isChecked;
+                    });
+                }
+
+                // Add row listener for better UX
+                if (includeTrendsRow != null) {
+                    includeTrendsRow.setOnClickListener(v -> {
+                        if (includeTrendsSwitch != null) {
+                            includeTrendsSwitch.setChecked(!includeTrendsSwitch.isChecked());
+                        }
+                    });
+                }
+
+                if (extendedMultiplierSlider != null) {
+                    extendedMultiplierSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                        @Override
+                        public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                            int multiplier = Math.max(1, progress);
+                            updateExtendedMultiplierValue(multiplier);
+                            if (currentRecipe.pantry != null) {
+                                currentRecipe.pantry.extendedFetchMultiplier = multiplier;
+                            }
+                        }
+
+                        @Override
+                        public void onStartTrackingTouch(SeekBar seekBar) {
+                        }
+
+                        @Override
+                        public void onStopTrackingTouch(SeekBar seekBar) {
+                        }
+                    });
+                }
+
+                if (maxPostsSlider != null) {
+                    maxPostsSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                        @Override
+                        public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                            int limit = mapProgressToMaxPosts(progress);
+                            updateMaxPostsValue(limit);
+                            if (currentRecipe.pantry != null) {
+                                currentRecipe.pantry.maxExtendedPosts = limit;
+                            }
+                        }
+
+                        @Override
+                        public void onStartTrackingTouch(SeekBar seekBar) {
+                        }
+
+                        @Override
+                        public void onStopTrackingTouch(SeekBar seekBar) {
+                        }
                     });
                 }
                 break;
@@ -946,6 +1030,63 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             historyValue.setText(getResources().getQuantityString(R.plurals.x_hours, hours, hours));
         }
     }
+
+    private void updateExtendedMultiplierValue(int multiplier) {
+        if (extendedMultiplierValue != null) {
+            extendedMultiplierValue
+                    .setText(getString(R.string.feed_chef_pantry_extended_multiplier_format, multiplier));
+        }
+    }
+
+    private void updateMaxPostsValue(int limit) {
+        if (maxPostsValue != null) {
+            if (limit <= 0) {
+                maxPostsValue.setText(R.string.feed_chef_pantry_max_posts_unlimited);
+            } else {
+                maxPostsValue.setText(getString(R.string.feed_chef_pantry_max_posts_format, limit));
+            }
+        }
+    }
+
+    private int mapProgressToMaxPosts(int progress) {
+        switch (progress) {
+            case 1:
+                return 100;
+            case 2:
+                return 200;
+            case 3:
+                return 500;
+            case 4:
+                return 1000;
+            case 5:
+                return 2000;
+            case 6:
+                return 5000;
+            case 7:
+                return 10000;
+            default:
+                return 0;
+        }
+    }
+
+    private int mapMaxPostsToProgress(int limit) {
+        if (limit <= 0)
+            return 0;
+        if (limit <= 100)
+            return 1;
+        if (limit <= 200)
+            return 2;
+        if (limit <= 500)
+            return 3;
+        if (limit <= 1000)
+            return 4;
+        if (limit <= 2000)
+            return 5;
+        if (limit <= 5000)
+            return 6;
+        return 7;
+    }
+
     private void setupPantryListeners(View view) {
         if (scopeSpinner != null) {
             scopeSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -969,7 +1110,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
         if (listSpinner != null) {
             listSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
 
-    @Override
+                @Override
                 public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
                     if (currentRecipe.pantry == null)
                         currentRecipe.pantry = new FeedRecipe.PantryConfig();
@@ -985,7 +1126,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     }
                 }
 
-    @Override
+                @Override
                 public void onNothingSelected(android.widget.AdapterView<?> parent) {
                 }
             });
@@ -1041,24 +1182,24 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             });
         }
 
-    if(networkReachIncludeUnknownRow!=null)
+        if (networkReachIncludeUnknownRow != null)
 
-    {
-        networkReachIncludeUnknownRow.setOnClickListener(l -> {
-            if (networkReachIncludeUnknownSwitch != null) {
-                networkReachIncludeUnknownSwitch.setChecked(!networkReachIncludeUnknownSwitch.isChecked());
-            }
-        });
-    }if(networkReachIncludeUnknownSwitch!=null)
-    {
-        networkReachIncludeUnknownSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (currentRecipe.pantry == null)
-                currentRecipe.pantry = new FeedRecipe.PantryConfig();
-            if (currentRecipe.pantry.networkReach == null)
-                currentRecipe.pantry.networkReach = new FeedRecipe.NetworkReachConfig();
-            currentRecipe.pantry.networkReach.includeUnknown = isChecked;
-        });
-    }
+        {
+            networkReachIncludeUnknownRow.setOnClickListener(l -> {
+                if (networkReachIncludeUnknownSwitch != null) {
+                    networkReachIncludeUnknownSwitch.setChecked(!networkReachIncludeUnknownSwitch.isChecked());
+                }
+            });
+        }
+        if (networkReachIncludeUnknownSwitch != null) {
+            networkReachIncludeUnknownSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (currentRecipe.pantry == null)
+                    currentRecipe.pantry = new FeedRecipe.PantryConfig();
+                if (currentRecipe.pantry.networkReach == null)
+                    currentRecipe.pantry.networkReach = new FeedRecipe.NetworkReachConfig();
+                currentRecipe.pantry.networkReach.includeUnknown = isChecked;
+            });
+        }
     }
 
     private void setupDietListeners(View view) {
@@ -1195,17 +1336,17 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
 
         SeekBar.OnSeekBarChangeListener similarityListener = new SeekBar.OnSeekBarChangeListener() {
 
-    @Override
+            @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 if (similaritySwitch != null && similaritySwitch.isChecked())
                     updateSimilarityModifier(true);
             }
 
-    @Override
+            @Override
             public void onStartTrackingTouch(SeekBar seekBar) {
             }
 
-    @Override
+            @Override
             public void onStopTrackingTouch(SeekBar seekBar) {
             }
         };
@@ -1230,156 +1371,150 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             });
         }
 
-    // Diversity
-    if(diversityRow!=null)
+        // Diversity
+        if (diversityRow != null)
 
-    {
-        diversityRow.setOnClickListener(l -> {
-            if (diversitySwitch != null) {
-                diversitySwitch.setChecked(!diversitySwitch.isChecked());
-            }
-        });
-    }if(diversitySwitch!=null)
-    {
-        diversitySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (diversityControls != null) {
-                diversityControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            }
-            updateDiversityModifier(isChecked);
-        });
-    }
+        {
+            diversityRow.setOnClickListener(l -> {
+                if (diversitySwitch != null) {
+                    diversitySwitch.setChecked(!diversitySwitch.isChecked());
+                }
+            });
+        }
+        if (diversitySwitch != null) {
+            diversitySwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (diversityControls != null) {
+                    diversityControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+                }
+                updateDiversityModifier(isChecked);
+            });
+        }
 
-    if(diversityAuthorCheck!=null)
-    {
-        diversityAuthorCheck.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (diversitySwitch != null && diversitySwitch.isChecked())
-                updateDiversityModifier(true);
-        });
-    }
-
-    if(diversityMaxSlider!=null)
-    {
-        diversityMaxSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+        if (diversityAuthorCheck != null) {
+            diversityAuthorCheck.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (diversitySwitch != null && diversitySwitch.isChecked())
                     updateDiversityModifier(true);
-            }
+            });
+        }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
-
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
-    }
-
-    // Sentiment Boost
-    if(sentimentBoostRow!=null)
-    {
-        sentimentBoostRow.setOnClickListener(l -> {
-            if (sentimentBoostSwitch != null) {
-                sentimentBoostSwitch.setChecked(!sentimentBoostSwitch.isChecked());
-            }
-        });
-    }if(sentimentBoostSwitch!=null)
-    {
-        sentimentBoostSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (sentimentBoostControls != null) {
-                sentimentBoostControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            }
-            updateSentimentBoostModifier(isChecked);
-        });
-    }
-
-    if(sentimentBoostSlider!=null)
-    {
-        sentimentBoostSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                // progress is 0-100, convert to 0.0-1.0 for sentimentBoost
-                double boostValue = progress / 100.0;
-                if (sentimentBoostValue != null) {
-                    String text = String.format(getString(R.string.feed_chef_sentiment_boost_value),
-                            boostValue * 100);
-                    sentimentBoostValue.setText(text);
-                    sentimentBoostValue
-                            .setContentDescription(getString(R.string.feed_chef_sentiment_boost_value_desc, text));
+        if (diversityMaxSlider != null) {
+            diversityMaxSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (diversitySwitch != null && diversitySwitch.isChecked())
+                        updateDiversityModifier(true);
                 }
-                if (sentimentBoostSwitch != null && sentimentBoostSwitch.isChecked()) {
-                    updateSentimentBoostModifier(true);
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
                 }
-            }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                }
+            });
+        }
 
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
-    }
+        // Sentiment Boost
+        if (sentimentBoostRow != null) {
+            sentimentBoostRow.setOnClickListener(l -> {
+                if (sentimentBoostSwitch != null) {
+                    sentimentBoostSwitch.setChecked(!sentimentBoostSwitch.isChecked());
+                }
+            });
+        }
+        if (sentimentBoostSwitch != null) {
+            sentimentBoostSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (sentimentBoostControls != null) {
+                    sentimentBoostControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+                }
+                updateSentimentBoostModifier(isChecked);
+            });
+        }
 
-    // Trending Topics
-    if(trendingRow!=null)
-    {
-        trendingRow.setOnClickListener(l -> {
-            if (trendingSwitch != null) {
-                trendingSwitch.setChecked(!trendingSwitch.isChecked());
-            }
-        });
-    }if(trendingSwitch!=null)
-    {
-        trendingSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (trendingControls != null) {
-                trendingControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
-            }
-
-            // Initialize sliders with default values if they haven't been set yet
-            if (isChecked) {
-                if (trendingGrowthThresholdSlider != null && trendingGrowthThresholdSlider.getProgress() == 0) {
-                    trendingGrowthThresholdSlider.setProgress(30); // Default: 30%
-                    if (trendingGrowthThresholdValue != null) {
-                        String text = String.format("%.0f%%", 30.0);
-                        trendingGrowthThresholdValue.setText(text);
+        if (sentimentBoostSlider != null) {
+            sentimentBoostSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    // progress is 0-100, convert to 0.0-1.0 for sentimentBoost
+                    double boostValue = progress / 100.0;
+                    if (sentimentBoostValue != null) {
+                        String text = String.format(getString(R.string.feed_chef_sentiment_boost_value),
+                                boostValue * 100);
+                        sentimentBoostValue.setText(text);
+                        sentimentBoostValue
+                                .setContentDescription(getString(R.string.feed_chef_sentiment_boost_value_desc, text));
+                    }
+                    if (sentimentBoostSwitch != null && sentimentBoostSwitch.isChecked()) {
+                        updateSentimentBoostModifier(true);
                     }
                 }
-            }
 
-            updateTrendingModifier(isChecked);
-        });
-    }
-
-    if(trendingGrowthThresholdSlider!=null)
-    {
-        trendingGrowthThresholdSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                // progress is 0-100, convert to 0.0-1.0 for growthThreshold
-                double threshold = progress / 100.0;
-                if (trendingGrowthThresholdValue != null) {
-                    String text = String.format("%.0f%%", threshold * 100);
-                    trendingGrowthThresholdValue.setText(text);
-                    trendingGrowthThresholdValue.setContentDescription(
-                            getString(R.string.feed_chef_trending_growth_threshold_value_desc, text));
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
                 }
-                if (trendingSwitch != null && trendingSwitch.isChecked()) {
-                    updateTrendingModifier(true);
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
                 }
-            }
+            });
+        }
 
-            @Override
-            public void onStartTrackingTouch(SeekBar seekBar) {
-            }
+        // Trending Topics
+        if (trendingRow != null) {
+            trendingRow.setOnClickListener(l -> {
+                if (trendingSwitch != null) {
+                    trendingSwitch.setChecked(!trendingSwitch.isChecked());
+                }
+            });
+        }
+        if (trendingSwitch != null) {
+            trendingSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (trendingControls != null) {
+                    trendingControls.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+                }
 
-            @Override
-            public void onStopTrackingTouch(SeekBar seekBar) {
-            }
-        });
-    }
+                // Initialize sliders with default values if they haven't been set yet
+                if (isChecked) {
+                    if (trendingGrowthThresholdSlider != null && trendingGrowthThresholdSlider.getProgress() == 0) {
+                        trendingGrowthThresholdSlider.setProgress(30); // Default: 30%
+                        if (trendingGrowthThresholdValue != null) {
+                            String text = String.format("%.0f%%", 30.0);
+                            trendingGrowthThresholdValue.setText(text);
+                        }
+                    }
+                }
+
+                updateTrendingModifier(isChecked);
+            });
+        }
+
+        if (trendingGrowthThresholdSlider != null) {
+            trendingGrowthThresholdSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    // progress is 0-100, convert to 0.0-1.0 for growthThreshold
+                    double threshold = progress / 100.0;
+                    if (trendingGrowthThresholdValue != null) {
+                        String text = String.format("%.0f%%", threshold * 100);
+                        trendingGrowthThresholdValue.setText(text);
+                        trendingGrowthThresholdValue.setContentDescription(
+                                getString(R.string.feed_chef_trending_growth_threshold_value_desc, text));
+                    }
+                    if (trendingSwitch != null && trendingSwitch.isChecked()) {
+                        updateTrendingModifier(true);
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                }
+            });
+        }
     }
 
     /**
@@ -1512,6 +1647,26 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             // Sincroniza o Spinner de listas se o scope for "list"
             if ("list".equals(currentRecipe.pantry.scope) && listSpinner != null) {
                 syncListSpinnerFromRecipe();
+            }
+
+            // Sync new extended fetch settings
+            if (extendedMultiplierSlider != null) {
+                int multiplier = currentRecipe.pantry.extendedFetchMultiplier > 0
+                        ? currentRecipe.pantry.extendedFetchMultiplier
+                        : 4;
+                extendedMultiplierSlider.setProgress(multiplier);
+                updateExtendedMultiplierValue(multiplier);
+            }
+            if (maxPostsSlider != null) {
+                int progress = mapMaxPostsToProgress(currentRecipe.pantry.maxExtendedPosts);
+                maxPostsSlider.setProgress(progress);
+                updateMaxPostsValue(currentRecipe.pantry.maxExtendedPosts);
+            }
+
+            // Sync Include Trends switch
+            if (includeTrendsSwitch != null) {
+                includeTrendsSwitch.setChecked(currentRecipe.pantry.includeServerTrends);
+                includeTrendsSwitch.setEnabled(true);
             }
         }
         if (currentRecipe.diet != null && dietKeywordsBlocklist != null) {
@@ -1664,7 +1819,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
 
     private void updateHeatLabel(int progress) {
         String text;
-        if (progress < 25)
+        if (progress == 0)
+            text = getString(R.string.feed_chef_heat_off);
+        else if (progress < 25)
             text = getString(R.string.feed_chef_heat_cool);
         else if (progress < 50)
             text = getString(R.string.feed_chef_heat_warm);
@@ -1683,7 +1840,30 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
 
     private void updateFreshnessModifier(boolean enabled) {
         if (enabled) {
-            updateModifier("freshness", mod -> mod.decayMinutes = 360);
+            updateModifier("freshness", mod -> {
+                // Smart Decay: Adapt freshness decay to match the time window
+                // If user requests 12h window, decay should be at least 12h (or 1.5x for
+                // gentler decay)
+                // This prevents "killing" the second half of the list before it can compete
+                int fetchHours = 0;
+                if (currentRecipe.pantry != null) {
+                    fetchHours = currentRecipe.pantry.fetchHoursBack;
+                }
+
+                // Calculate smart decay: use fetchHours * 60 (convert to minutes)
+                // If fetchHours is 0 (default), use 360 minutes (6h) as fallback
+                // Using 1.5x multiplier (fetchHours * 90) for gentler decay that preserves
+                // older posts
+                int smartDecayMinutes = (fetchHours > 0) ? (fetchHours * 90) : 360;
+
+                mod.decayMinutes = smartDecayMinutes;
+
+                if (BuildConfig.DEBUG) {
+                    Log.d("FeedChef", String.format(
+                            "Smart Decay: Adjusted freshness to %d minutes (%.1f hours) based on window of %d hours",
+                            smartDecayMinutes, smartDecayMinutes / 60.0, fetchHours));
+                }
+            });
         } else {
             removeModifier("freshness");
         }

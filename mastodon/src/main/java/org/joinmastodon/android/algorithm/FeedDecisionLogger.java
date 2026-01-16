@@ -244,29 +244,55 @@ public class FeedDecisionLogger {
     }
 
     public void updateKitchenRanks(java.util.List<Status> finalFeed) {
+        if (currentLog == null || currentLog.stages == null || currentLog.stages.kitchen == null)
+            return;
+
         Map<String, Integer> rankMap = new HashMap<>();
         for (int i = 0; i < finalFeed.size(); i++) {
-            rankMap.put(finalFeed.get(i).id, i + 1);
+            Status s = finalFeed.get(i);
+            Status content = s.reblog != null ? s.reblog : s;
+            if (content.id != null) {
+                rankMap.put(content.id, i + 1);
+            }
         }
 
-        synchronized (currentLog.stages.kitchen.decisions) {
-            for (DecisionLog.KitchenDecision d : currentLog.stages.kitchen.decisions) {
-                if (rankMap.containsKey(d.postId)) {
-                    d.rank = rankMap.get(d.postId);
-                } else {
-                    d.rank = -1; // Filtered out in Kitchen (e.g. percentile or diversity)
+        if (currentLog.stages.kitchen.decisions != null) {
+            synchronized (currentLog.stages.kitchen.decisions) {
+                for (DecisionLog.KitchenDecision d : currentLog.stages.kitchen.decisions) {
+                    if (d.postId != null) {
+                        d.rank = rankMap.getOrDefault(d.postId, -1);
+                    }
                 }
+                // Sort decisions by rank for easier reading
+                currentLog.stages.kitchen.decisions.sort((a, b) -> {
+                    if (a.rank == -1 && b.rank == -1)
+                        return 0;
+                    if (a.rank == -1)
+                        return 1;
+                    if (b.rank == -1)
+                        return -1;
+                    return Integer.compare(a.rank, b.rank);
+                });
             }
-            // Sort decisions by rank for easier reading
-            currentLog.stages.kitchen.decisions.sort((a, b) -> {
-                if (a.rank == -1 && b.rank == -1)
-                    return 0;
-                if (a.rank == -1)
-                    return 1;
-                if (b.rank == -1)
-                    return -1;
-                return Integer.compare(a.rank, b.rank);
-            });
+        }
+    }
+
+    public void logRankingDiagnostics(int total, double min, double max, double avg, int identicalScores,
+            int rankingViolations) {
+        if (currentLog == null || currentLog.stages == null || currentLog.stages.kitchen == null)
+            return;
+
+        Map<String, Object> diagnostics = new HashMap<>();
+        diagnostics.put("total_posts", total);
+        diagnostics.put("score_min", min);
+        diagnostics.put("score_max", max);
+        diagnostics.put("score_avg", avg);
+        diagnostics.put("identical_scores_count", identicalScores);
+        diagnostics.put("identical_scores_pct", (total > 0) ? (identicalScores * 100.0 / total) : 0.0);
+        diagnostics.put("ranking_violations", rankingViolations);
+
+        synchronized (currentLog) {
+            currentLog.stages.kitchen.rankingDiagnostics = diagnostics;
         }
     }
 

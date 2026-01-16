@@ -57,21 +57,72 @@ public class FeedResult {
      */
     public final java.util.Set<String> hotPostIds;
     
+    /**
+     * Whether this is an incremental update (e.g., Pass 2 of extended mode).
+     * 
+     * When true, UI should merge results instead of replacing them completely.
+     * This preserves user's scroll position and already-viewed posts.
+     * 
+     * <h3>Merge Algorithm Specification</h3>
+     * 
+     * When {@code isIncrementalUpdate == true}, the UI must implement the following merge behavior:
+     * 
+     * <h4>1. Preserve Visible Posts</h4>
+     * - Keep all posts currently visible in the viewport
+     * - Keep posts within 2 viewport heights above/below current scroll position
+     * - This ensures user doesn't lose context while scrolling
+     * 
+     * <h4>2. Add New Posts</h4>
+     * - Insert new posts at the top (before preserved posts)
+     * - Maintain score-based ordering from the FeedResult
+     * - Deduplicate by status ID (don't add posts that already exist)
+     * 
+     * <h4>3. Scroll Behavior</h4>
+     * - If user is at top (scrollY == 0): Scroll to top to show new posts
+     * - If user has scrolled: Preserve scroll position (don't jump)
+     * - This prevents disorienting the user during merge
+     * 
+     * <h4>4. Loading Indicator</h4>
+     * - Show subtle indicator: "Enriching feed..." at top
+     * - Don't block UI (non-blocking merge)
+     * - Hide indicator when merge completes
+     * 
+     * <h4>5. Edge Cases</h4>
+     * - If user scrolls during merge: Cancel merge, use standard replace
+     * - If merge would cause >1000 posts: Trim oldest posts to prevent memory issues
+     * - If FeedResult is empty: Don't clear existing feed, just ignore update
+     * 
+     * <h4>6. Implementation Notes</h4>
+     * - Use DiffUtil or similar to efficiently calculate differences
+     * - Batch UI updates to avoid jank
+     * - Consider using RecyclerView's stable IDs for smooth animations
+     * 
+     * @see <a href="EXTENDED_FETCH_INCREMENTAL_UPDATE_API.md">Extended Fetch Incremental Update API</a>
+     *      for detailed specification and examples
+     */
+    public final boolean isIncrementalUpdate;
+    
     public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore) {
-        this(items, nextPageMaxID, hasMore, Collections.emptyMap(), false, null, Collections.emptySet());
+        this(items, nextPageMaxID, hasMore, Collections.emptyMap(), false, null, Collections.emptySet(), false);
     }
     
     public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap) {
-        this(items, nextPageMaxID, hasMore, scoreMap, false, null, Collections.emptySet());
+        this(items, nextPageMaxID, hasMore, scoreMap, false, null, Collections.emptySet(), false);
     }
     
     public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap,
                      boolean fallbackActivated, String fallbackReason) {
-        this(items, nextPageMaxID, hasMore, scoreMap, fallbackActivated, fallbackReason, Collections.emptySet());
+        this(items, nextPageMaxID, hasMore, scoreMap, fallbackActivated, fallbackReason, Collections.emptySet(), false);
     }
     
     public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap,
                      boolean fallbackActivated, String fallbackReason, java.util.Set<String> hotPostIds) {
+        this(items, nextPageMaxID, hasMore, scoreMap, fallbackActivated, fallbackReason, hotPostIds, false);
+    }
+    
+    public FeedResult(List<Status> items, String nextPageMaxID, boolean hasMore, Map<String, Double> scoreMap,
+                     boolean fallbackActivated, String fallbackReason, java.util.Set<String> hotPostIds,
+                     boolean isIncrementalUpdate) {
         this.items = items;
         this.nextPageMaxID = nextPageMaxID;
         this.hasMore = hasMore;
@@ -79,5 +130,6 @@ public class FeedResult {
         this.fallbackActivated = fallbackActivated;
         this.fallbackReason = fallbackReason;
         this.hotPostIds = hotPostIds != null ? hotPostIds : Collections.emptySet();
+        this.isIncrementalUpdate = isIncrementalUpdate;
     }
 }

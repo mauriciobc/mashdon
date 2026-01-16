@@ -29,7 +29,8 @@ Here is the **Product Requirement Document (PRD)** and **Technical Specification
 **So that** I can hide low-effort posts and only see high-engagement content when I don't have time to scroll everything.
 
   * **Acceptance Criteria:**
-      * **The Slider:** A 4-step slider: Cool (All) $\rightarrow$ Warm (Noticed) $\rightarrow$ Hot (Trending) $\rightarrow$ Fire (Viral).
+      * **The Slider:** A 5-step slider: **Off (Reorder Only)** $\rightarrow$ Cool (All) $\rightarrow$ Warm (Noticed) $\rightarrow$ Hot (Trending) $\rightarrow$ Fire (Viral).
+      * **Off Mode:** When set to 0, the Heat Filter is disabled. All posts from the time window are kept and sorted by score (best first), but nothing is cut. This enables "Feed Reordered" mode, perfect for discovering viral posts from the past 8 hours without losing any content.
       * **Relative Context:** The definition of "Viral" must adapt to the feed. 100 likes is viral for "Local," but 5 likes might be viral for a niche hashtag.
       * **Visual Feedback:** Posts that meet the "Fire" threshold must display a 🔥 badge.
 
@@ -97,7 +98,8 @@ We will store user configurations as JSON objects. This schema is the "Source of
     "modifiers": [
       { "type": "freshness", "decay_minutes": 360 }, // Posts lose points after 6 hours
       { "type": "connection", "bonus_score": 50 }, // +50 pts if author is a mutual
-      { "type": "heat", "percentile_threshold": 90 } // Only show top 10% (if slider is maxed)
+      { "type": "heat", "percentile_threshold": 90 }, // Only show top 10% (if slider is maxed)
+      // { "type": "heat", "percentile_threshold": 0 } // Off: Reorder only, no cut (Feed Reordered mode)
     ]
   }
 }

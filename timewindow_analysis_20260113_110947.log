@@ -1,0 +1,142 @@
+--------- beginning of main
+01-13 11:06:34.528 D/FeedEngine( 1037): Started background trending data refresh (interval: 240s)
+01-13 11:06:34.529 D/FeedChefTimeline( 1037): performInitialLoadWithBackgroundFetch: starting initial load
+01-13 11:06:34.529 D/FeedEngine( 1037): processFeed entry: maxId=null, minId=null, count=40, isRefresh=true
+01-13 11:06:34.529 D/FeedEngine( 1037): FEED_TRACE: processFeed start for recipe: cb1c60ff-5933-4de6-b509-1ae07954e10e
+01-13 11:06:34.535 D/FeedEngine( 1037): Background refresh of trending data started
+01-13 11:06:34.535 D/FeedEngine( 1037): fetchServerTrends entry: thread=FeedEngine-Scheduler--367754127
+01-13 11:06:34.535 D/FeedEngine( 1037): fetchServerTrends latch created: latchCount=2
+01-13 11:06:34.538 D/FeedEngine( 1037): GetTrendingHashtags exec called
+01-13 11:06:34.541 D/FeedEngine( 1037): GetTrendingStatuses exec called
+01-13 11:06:34.598 D/FeedEngine( 1037): Background refresh of trending data started
+01-13 11:06:34.598 D/FeedEngine( 1037): fetchServerTrends entry: thread=FeedEngine-Scheduler--367754127
+01-13 11:06:34.598 D/FeedEngine( 1037): fetchServerTrends latch created: latchCount=2
+01-13 11:06:34.599 D/FeedEngine( 1037): Started background trending data refresh (interval: 240s)
+01-13 11:06:34.599 D/FeedChefTimeline( 1037): performInitialLoadWithBackgroundFetch: starting initial load
+01-13 11:06:34.599 D/FeedEngine( 1037): processFeed entry: maxId=null, minId=null, count=40, isRefresh=true
+01-13 11:06:34.600 D/FeedEngine( 1037): FEED_TRACE: processFeed start for recipe: 4ced2788-a74a-490e-b367-e37f61f1efe9
+01-13 11:06:34.631 D/FeedEngine( 1037): GetTrendingHashtags exec called
+01-13 11:06:34.636 D/FeedEngine( 1037): GetTrendingStatuses exec called
+01-13 11:06:36.898 D/FeedEngine( 1037): No cached trending data available, using empty (background refresh will populate)
+01-13 11:06:36.898 D/FeedEngine( 1037): FEED_TRACE: Starting STANDARD SINGLE PASS
+01-13 11:06:36.898 D/PantryFetcher( 1037): fetchPantry entry: maxId=null, minId=null, count=40, isRefresh=true
+01-13 11:06:36.955 D/FeedEngine( 1037): No cached trending data available, using empty (background refresh will populate)
+01-13 11:06:36.955 D/FeedEngine( 1037): FEED_TRACE: Starting PASS 1: FAST PASS (Standard Fetch)
+01-13 11:06:36.956 D/PantryFetcher( 1037): fetchPantry entry: maxId=null, minId=null, count=40, isRefresh=true
+01-13 11:06:37.163 D/FeedEngine( 1037): GetTrendingHashtags onSuccess: resultSize=20
+01-13 11:06:37.164 D/FeedEngine( 1037): GetTrendingHashtags latch countDown: remainingCount=1
+01-13 11:06:38.596 D/FeedEngine( 1037): GetTrendingHashtags onSuccess: resultSize=20
+01-13 11:06:38.596 D/FeedEngine( 1037): GetTrendingHashtags latch countDown: remainingCount=1
+01-13 11:06:38.621 D/FeedEngine( 1037): GetTrendingStatuses onSuccess: resultSize=8
+01-13 11:06:38.621 D/FeedEngine( 1037): GetTrendingStatuses latch countDown: remainingCount=0
+01-13 11:06:38.621 D/FeedEngine( 1037): GetTrendingStatuses onSuccess: resultSize=8
+01-13 11:06:38.622 D/FeedEngine( 1037): GetTrendingStatuses latch countDown: remainingCount=0
+01-13 11:06:38.663 D/FeedEngine( 1037): latch.await completed: completed=true, waitTimeMs=4027, remainingCount=0
+01-13 11:06:38.663 D/FeedEngine( 1037): Cached server trends: 20 tags, 8 statuses
+01-13 11:06:38.664 D/FeedEngine( 1037): fetchServerTrends returning: tagsCount=20, statusesCount=8
+01-13 11:06:38.664 D/FeedEngine( 1037): Background trending refresh completed: 20 tags, 8 statuses
+01-13 11:06:38.671 D/FeedEngine( 1037): latch.await completed: completed=true, waitTimeMs=4130, remainingCount=0
+01-13 11:06:38.676 D/FeedEngine( 1037): Cached server trends: 20 tags, 8 statuses
+01-13 11:06:38.708 D/FeedEngine( 1037): fetchServerTrends returning: tagsCount=20, statusesCount=8
+01-13 11:06:38.708 D/FeedEngine( 1037): Background trending refresh completed: 20 tags, 8 statuses
+01-13 11:06:42.840 D/FeedEngine( 1037): FEED_TRACE: Finished PANTRY stage, items: 61
+01-13 11:06:42.840 D/FeedEngine( 1037): FEED_TRACE: Starting DIET stage
+01-13 11:06:42.844 D/FeedEngine( 1037): FEED_TRACE: Finished DIET stage, items: 57
+01-13 11:06:42.845 D/FeedEngine( 1037): FEED_TRACE: Starting KITCHEN stage
+01-13 11:06:42.845 D/FeedEngine( 1037): Using cached server trends (age: 4s)
+01-13 11:06:42.846 D/KitchenRanker( 1037): Before analyzeHybridTrends call: inputSize=57, inputNull=false, serverContextNull=false, serverContextHasTags=20
+01-13 11:06:42.871 D/TrendAnalyzer( 1037): Hybrid Trend Analysis (Top 10):
+01-13 11:06:42.871 D/TrendAnalyzer( 1037):   #animals: 2,00 (Server: NO)
+01-13 11:06:42.871 D/TrendAnalyzer( 1037):   #caturday: 2,00 (Server: NO)
+01-13 11:06:42.871 D/TrendAnalyzer( 1037):   #cat: 2,00 (Server: NO)
+01-13 11:06:42.871 D/TrendAnalyzer( 1037):   #catsofmastodon: 2,00 (Server: NO)
+01-13 11:06:42.871 D/TrendAnalyzer( 1037):   #opensource: 2,00 (Server: NO)
+01-13 11:06:42.871 D/KitchenRanker( 1037): After analyzeHybridTrends call: trendScoresNull=false, trendScoresEmpty=false, trendScoresSize=5
+01-13 11:06:42.871 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.876 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.880 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.882 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.885 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.888 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.893 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.899 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.902 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.914 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.918 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.925 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.929 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.932 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.939 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.941 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.947 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.953 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.958 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.970 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.972 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.978 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.981 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.986 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.991 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:42.995 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.000 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.007 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.014 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.020 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.046 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.054 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.058 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.065 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.067 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.088 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.105 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.111 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.123 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.146 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.158 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.166 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.174 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.177 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.186 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.192 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.200 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.206 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.249 D/FeedEngine( 1037): FEED_TRACE: Finished PANTRY stage, items: 47
+01-13 11:06:43.249 D/FeedEngine( 1037): FEED_TRACE: Starting DIET stage
+01-13 11:06:43.251 D/FeedEngine( 1037): FEED_TRACE: Finished DIET stage, items: 47
+01-13 11:06:43.251 D/FeedEngine( 1037): FEED_TRACE: Starting KITCHEN stage
+01-13 11:06:43.251 D/FeedEngine( 1037): Using cached server trends (age: 4s)
+01-13 11:06:43.252 D/KitchenRanker( 1037): Before analyzeHybridTrends call: inputSize=47, inputNull=false, serverContextNull=false, serverContextHasTags=20
+01-13 11:06:43.255 D/TrendAnalyzer( 1037): Hybrid Trend Analysis (Top 10):
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #charactersdatingtips: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #bbb: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #fed: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #cyberpunk: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #goldenglobes: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #fotomontag: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #federalreserve: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #jeromepowell: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #segundaficha: 0,30 (Server: YES)
+01-13 11:06:43.255 D/TrendAnalyzer( 1037):   #silentsunday: 0,30 (Server: YES)
+01-13 11:06:43.255 D/KitchenRanker( 1037): After analyzeHybridTrends call: trendScoresNull=false, trendScoresEmpty=false, trendScoresSize=20
+01-13 11:06:43.276 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.306 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.314 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.330 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.343 W/KitchenRanker( 1037): KITCHEN heat: Invalid percentile 60 normalized to P50
+01-13 11:06:43.344 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.347 I/KitchenRanker( 1037): KITCHEN heat: P50 threshold=12,07, before=47, after=21, filtered=26 (55,3%)
+01-13 11:06:43.355 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.367 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.372 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.380 D/FeedChefTimeline( 1037): handleRefreshResult: items size=20
+01-13 11:06:43.382 D/KitchenRanker( 1037): TimeBonus adaptativo: fetchHoursBack=12, usando maxBonus=0,5 (prioriza engajamento sobre novidade)
+01-13 11:06:43.383 D/FeedChefTimeline( 1037): UI Update: initial load, finalFeed size=20
+01-13 11:06:43.389 D/KitchenRanker( 1037): KITCHEN heat: Heat Filter is set to 0 (OFF). Keeping all 57 posts, just sorted by score.
+01-13 11:06:43.397 I/KitchenRanker( 1037): Clustering: Limited from 53 to top 50 posts by score to improve performance
+01-13 11:06:43.397 D/KitchenRanker( 1037): FEED_TRACE: Starting Similarity Clustering on 50 posts
+01-13 11:06:44.481 I/KitchenRanker( 1037): Clustering: Limited subset of 50 posts for performance, but retained all 53 original posts
+01-13 11:06:44.482 D/FeedEngine( 1037): FEED_TRACE: Starting PASS 2: BACKGROUND PASS (Extended Fetch)
+01-13 11:06:44.482 D/PantryFetcher( 1037): fetchPantry entry: maxId=null, minId=null, count=40, isRefresh=true
+01-13 11:06:44.483 D/PantryFetcher( 1037): Extended fetch (API) starting for scope=federated, hours=12, maxPagesLimit=50 (safety), cutoff=2026-01-13T02:06:44.483Z
+01-13 11:06:44.490 D/FeedChefTimeline( 1037): handleRefreshResult: items size=40
+01-13 11:06:44.495 D/FeedChefTimeline( 1037): UI Update: initial load, finalFeed size=40

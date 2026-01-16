@@ -46,7 +46,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import me.grishka.appkit.api.SimpleCallback;
 
 public class FeedChefTimelineFragment extends StatusListFragment implements MoreLikeThisHandler {
-    private static final String TAG = "FeedChefTimeline";
+    private static final String TAG = "FeedChef_UI";
     private static final long REFRESH_DEBOUNCE_MS = 1000L;
 
     private FeedRecipe recipe;
@@ -63,7 +63,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private final MoreLikeThisAnalytics mltAnalytics = new MoreLikeThisAnalytics();
     private Map<String, Double> accumulatedScores = new java.util.HashMap<>();
     private boolean headerAddedInCurrentBuild = false;
-    
+
     // Flag para controlar se é o primeiro carregamento
     private boolean isFirstLoad = true;
 
@@ -77,7 +77,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private final AtomicInteger refreshRequestCounter = new AtomicInteger(0);
     private final AtomicReference<String> currentRefreshRequestId = new AtomicReference<>();
     private volatile long lastRefreshTime = 0;
-    
+
     // Coordination flags to prevent duplicate operations
     private volatile boolean refreshInProgress = false;
 
@@ -97,7 +97,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     }
 
     /**
-     * Debounced refresh that prevents rapid successive swipes from overwhelming the system.
+     * Debounced refresh that prevents rapid successive swipes from overwhelming the
+     * system.
      */
     private void debouncedRefresh() {
         long now = System.currentTimeMillis();
@@ -131,7 +132,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
             return;
         }
         refreshInProgress = true;
-        
+
         try {
             String requestId = "refresh_" + refreshRequestCounter.incrementAndGet();
             String previousRequestId = currentRefreshRequestId.getAndSet(requestId);
@@ -193,26 +194,27 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         String minId = null;
         if (!data.isEmpty()) {
-             // For Mastodon IDs, lexically larger means newer.
-             // Usually the top item is the newest.
-             // We can pass the ID of the first item as minId (since_id).
-             // However, `data` might contain pinned items not strictly in ID order?
-             // Assuming first item is a good proxy for "newest we have"
-             minId = data.get(0).id;
-             if (data.get(0).reblog != null) {
-                  // If it's a reblog, use the reblog id itself for pagination logic if needed,
-                  // but usually status IDs are what matters.
-                  // Mastodon API typically expects status IDs.
-             }
+            // For Mastodon IDs, lexically larger means newer.
+            // Usually the top item is the newest.
+            // We can pass the ID of the first item as minId (since_id).
+            // However, `data` might contain pinned items not strictly in ID order?
+            // Assuming first item is a good proxy for "newest we have"
+            minId = data.get(0).id;
+            if (data.get(0).reblog != null) {
+                // If it's a reblog, use the reblog id itself for pagination logic if needed,
+                // but usually status IDs are what matters.
+                // Mastodon API typically expects status IDs.
+            }
         }
 
         Log.d(TAG, "Refreshing timeline: fetching new posts since " + minId);
 
-        // Call engine directly. No manual thread/job coordination needed as FeedEngine handles it.
+        // Call engine directly. No manual thread/job coordination needed as FeedEngine
+        // handles it.
         // We pass '40' to fetch enough items.
         engine.processFeed(recipe, null, minId, 40, createStandardCallback(requestId));
     }
-    
+
     /**
      * Cria um callback padrão para processamento normal.
      */
@@ -224,7 +226,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
             @Override
             public void onComplete(List<Status> finalFeed) {
-                if (getActivity() == null) return;
+                if (getActivity() == null)
+                    return;
                 finalFeed = deduplicateFeed(finalFeed);
                 boolean more = applyMaxID(finalFeed);
                 AccountSessionManager.get(accountID).filterStatuses(finalFeed, getFilterContext());
@@ -340,9 +343,12 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         }
 
         // UI Update
-        if (currentPaginationMaxID == null) {
+        if (result.isIncrementalUpdate) {
+            handleIncrementalMerge(finalDeduplicatedFeed, result, sessionId);
+        } else if (currentPaginationMaxID == null) {
             Log.d(TAG, "UI Update: initial load, finalFeed size=" + finalDeduplicatedFeed.size());
             onDataLoaded(finalDeduplicatedFeed, result.hasMore);
+            isFirstLoad = false; // Mark as loaded after first successful Pass 1
             refreshDone();
         } else {
             // Pagination handling
@@ -356,11 +362,11 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         TimelineOrderLogger.logTimelineOrder(accountID, TimelineOrderLogger.TIMELINE_FEED_CHEF,
                 recipeId, finalDeduplicatedFeed, accumulatedScores, TimelineOrderLogger.EVENT_DISPLAYED, sessionId);
-        
+
         // Reset refresh flag after processing is complete
         refreshInProgress = false;
     }
-    
+
     @Override
     public void refreshDone() {
         super.refreshDone();
@@ -412,6 +418,33 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         onDataLoaded(new ArrayList<>(), result.hasMore);
     }
 
+    /**
+     * Handles Pass 2 incremental update by merging new posts without disrupting
+     * scroll.
+     */
+    private void handleIncrementalMerge(List<Status> newFeed, FeedResult result, String sessionId) {
+        if (getActivity() == null)
+            return;
+
+        Log.d(TAG, "handleIncrementalMerge: merging " + newFeed.size() + " posts");
+
+        // FeedResult already comes with the merged and sorted list from the engine in
+        // Pass 2
+        // because FeedEngineImpl.processExtendedMode passes the extended pantry through
+        // the pipeline.
+        // So we just need to use DiffUtil to update the UI smoothly.
+
+        handlePagination(newFeed, result, sessionId);
+
+        // Ensure refresh layout is stopped
+        if (refreshLayout != null) {
+            refreshLayout.setRefreshing(false);
+            refreshLayout.setEnabled(true);
+        }
+
+        refreshInProgress = false;
+    }
+
     @Override
     public void onDestroy() {
         shutdownExecutors();
@@ -453,13 +486,13 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setRefreshEnabled(true);
-        Log.d("FeedChefTimeline_DIAG", "onCreate called");
+        Log.d(TAG, "onCreate called");
     }
 
     @Override
     public void onAttach(android.app.Activity activity) {
         super.onAttach(activity);
-        Log.d("FeedChefTimeline_DIAG", "onAttach: recipeId=" + getArguments().getString("recipe_id"));
+        Log.d(TAG, "onAttach: recipeId=" + getArguments().getString("recipe_id"));
         if (getArguments() != null) {
             recipeId = getArguments().getString("recipe_id");
             accountID = getArguments().getString("account");
@@ -500,10 +533,10 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     @Override
     public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
-        Log.d("FeedChefTimeline_DIAG", "onViewCreated: root view=" + view);
-        Log.d("FeedChefTimeline_DIAG", "onViewCreated: refreshLayout=" + refreshLayout);
+        Log.d(TAG, "onViewCreated: root view=" + view);
+        Log.d(TAG, "onViewCreated: refreshLayout=" + refreshLayout);
         if (refreshLayout != null) {
-            Log.d("FeedChefTimeline_DIAG", "onViewCreated: forcing refreshLayout VISIBLE and enabled");
+            Log.d(TAG, "onViewCreated: forcing refreshLayout VISIBLE and enabled");
             refreshLayout.setVisibility(View.VISIBLE);
             refreshLayout.setEnabled(true);
             refreshLayout.setOnRefreshListener(this);
@@ -516,9 +549,9 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                     @Override
                     public void onGlobalLayout() {
                         view.getViewTreeObserver().removeOnGlobalLayoutListener(this);
-                        Log.d("FeedChefTimeline_DIAG", "Post-Layout: refreshLayout=" + refreshLayout);
+                        Log.d(TAG, "Post-Layout: refreshLayout=" + refreshLayout);
                         if (refreshLayout != null) {
-                            Log.d("FeedChefTimeline_DIAG", "Post-Layout: enabled=" + refreshLayout.isEnabled()
+                            Log.d(TAG, "Post-Layout: enabled=" + refreshLayout.isEnabled()
                                     + ", refreshing=" + refreshing + ", dataLoading=" + dataLoading);
                         }
                     }
@@ -543,15 +576,15 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     protected void doLoadData(int offset, int count) {
         // Reset the header flag at the start of each load cycle
         headerAddedInCurrentBuild = false;
-        
+
         // refreshing field is set by BaseRecyclerFragment.loadData(boolean)
         String paginationMaxID = refreshing ? null : super.maxID;
         boolean isInitialLoad = offset == 0 && !refreshing && isFirstLoad;
-        
-        Log.d("FeedChefTimeline_DIAG",
-                "doLoadData: offset=" + offset + ", refreshing=" + refreshing + ", paginationMaxID=" + paginationMaxID 
-                + ", isInitialLoad=" + isFirstLoad);
-        
+
+        Log.d(TAG,
+                "doLoadData: offset=" + offset + ", refreshing=" + refreshing + ", paginationMaxID=" + paginationMaxID
+                        + ", isInitialLoad=" + isFirstLoad);
+
         // Primeiro carregamento: busca comum inicial + background fetch
         if (isInitialLoad) {
             performInitialLoadWithBackgroundFetch(count > 0 ? count : 20);
@@ -562,17 +595,19 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     }
 
     /**
-     * Realiza o primeiro carregamento: busca comum inicial + busca em background para mais posts.
+     * Realiza o primeiro carregamento: busca comum inicial + busca em background
+     * para mais posts.
      */
     private void performInitialLoadWithBackgroundFetch(int requestCount) {
         Log.d(TAG, "performInitialLoadWithBackgroundFetch: starting initial load");
-        
+
         // 1. Primeiro carregamento: usar busca comum (como HomeTimelineFragment)
         // Para receitas, vamos usar o processFeed normalmente
-        // O background fetch será iniciado após o primeiro carregamento completar (via callback em onCompleteWithResult)
+        // O background fetch será iniciado após o primeiro carregamento completar (via
+        // callback em onCompleteWithResult)
         performEngineLoad(null, requestCount);
     }
-    
+
     /**
      * Helper to perform the actual engine call.
      */
@@ -596,28 +631,29 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     @Override
     protected List<StatusDisplayItem> buildDisplayItems(Status s) {
         List<StatusDisplayItem> items = super.buildDisplayItems(s);
-        
+
         // Add the "More Like This" header as the first item if active
         // Use a flag to ensure we only add it once per build cycle
         boolean shouldShow = shouldShowMoreLikeThisHeader();
-        
-        Log.d("MoreLikeThis", "buildDisplayItems: shouldShow=" + shouldShow + 
-              ", headerAlreadyAdded=" + headerAddedInCurrentBuild +
-              ", hasKeywords=" + !activeFocusKeywords.isEmpty() +
-              ", keywords=" + activeFocusKeywords +
-              ", hasHashtags=" + (recipe != null && recipe.kitchen != null && 
-                                  recipe.kitchen.activeFocusHashtags != null &&
-                                  !recipe.kitchen.activeFocusHashtags.isEmpty()) +
-              ", hashtags=" + (recipe != null && recipe.kitchen != null ? 
-                              recipe.kitchen.activeFocusHashtags : "null"));
-        
+
+        Log.d("MoreLikeThis", "buildDisplayItems: shouldShow=" + shouldShow +
+                ", headerAlreadyAdded=" + headerAddedInCurrentBuild +
+                ", hasKeywords=" + !activeFocusKeywords.isEmpty() +
+                ", keywords=" + activeFocusKeywords +
+                ", hasHashtags=" + (recipe != null && recipe.kitchen != null &&
+                        recipe.kitchen.activeFocusHashtags != null &&
+                        !recipe.kitchen.activeFocusHashtags.isEmpty())
+                +
+                ", hashtags="
+                + (recipe != null && recipe.kitchen != null ? recipe.kitchen.activeFocusHashtags : "null"));
+
         if (shouldShow && !headerAddedInCurrentBuild) {
             List<String> chips = getHeaderChips();
             Log.d("MoreLikeThis", "Adding header with chips: " + chips);
             items.add(0, new FeedFocusHeaderDisplayItem(this, chips));
             headerAddedInCurrentBuild = true;
         }
-        
+
         return items;
     }
 
@@ -635,7 +671,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
     /**
      * Update the header display by refreshing the first item.
-     * This triggers a rebuild of display items which will include/exclude the header.
+     * This triggers a rebuild of display items which will include/exclude the
+     * header.
      */
     private void updateHeader() {
         // Trigger a refresh of the first item to update the header
@@ -661,26 +698,26 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
      */
     private List<String> getHeaderChips() {
         List<String> chips = new ArrayList<>();
-        
+
         // Add hashtags first (with # prefix)
         if (recipe != null && recipe.kitchen != null && recipe.kitchen.activeFocusHashtags != null) {
             for (String hashtag : recipe.kitchen.activeFocusHashtags) {
                 chips.add("#" + hashtag);
             }
         }
-        
+
         // Add keywords
         chips.addAll(activeFocusKeywords);
-        
+
         return chips;
     }
 
     @Override
     protected void onShown() {
         super.onShown();
-        Log.d("FeedChefTimeline_DIAG", "onShown: refreshLayout=" + refreshLayout);
+        Log.d(TAG, "onShown: refreshLayout=" + refreshLayout);
         if (refreshLayout != null) {
-            Log.d("FeedChefTimeline_DIAG",
+            Log.d(TAG,
                     "onShown: visibility=" + refreshLayout.getVisibility() + ", enabled=" + refreshLayout.isEnabled());
         }
         if (!loaded && !dataLoading) {
@@ -691,7 +728,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     @Override
     protected void onHidden() {
         super.onHidden();
-        Log.d("FeedChefTimeline_DIAG", "onHidden");
+        Log.d(TAG, "onHidden");
     }
 
     @Override
@@ -793,7 +830,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                     List<String> hashtagsCopy = new ArrayList<>(hashtags);
 
                     recipe.kitchen.activeFocusHashtags = hashtagsCopy.isEmpty() ? null : new ArrayList<>(hashtagsCopy);
-                    recipe.kitchen.activeFocusKeywords = extractedCopy.isEmpty() ? null : new ArrayList<>(extractedCopy);
+                    recipe.kitchen.activeFocusKeywords = extractedCopy.isEmpty() ? null
+                            : new ArrayList<>(extractedCopy);
                     recipe.kitchen.activeFocusSourceStatusId = moreLikeThisSourceStatusId;
 
                     android.util.Log.d("MoreLikeThis", "Extracted keywords via TF-IDF: " + extractedCopy);
@@ -934,10 +972,11 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
      * Helper method para evitar duplicação de lógica.
      */
     private static String getContentId(Status status) {
-        if (status == null) return null;
+        if (status == null)
+            return null;
         return status.getContentStatusID();
     }
-    
+
     /**
      * Deduplica uma lista de posts por contentId (reblog.id ou id).
      * Reutilizável para evitar duplicação de lógica.
@@ -949,41 +988,43 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         if (posts == null || posts.isEmpty()) {
             return posts != null ? posts : new ArrayList<>();
         }
-        
+
         Set<String> seenContentIds = new HashSet<>();
         List<Status> deduplicated = new ArrayList<>();
-        
+
         for (Status post : posts) {
             String contentId = getContentId(post);
             if (contentId != null && seenContentIds.add(contentId)) {
                 deduplicated.add(post);
             }
         }
-        
+
         return deduplicated;
     }
-    
+
     /**
      * Ordena posts por score usando scores acumulados e novos scores.
      * Reutilizável para evitar duplicação de lógica de ordenação.
      * 
-     * @param posts Lista de posts para ordenar
+     * @param posts     Lista de posts para ordenar
      * @param newScores Novos scores (podem ser vazios)
      * @return Lista ordenada (modifica a lista original)
      */
     private void sortPostsByScore(List<Status> posts, Map<String, Double> newScores) {
-        if (posts == null || posts.isEmpty()) return;
-        
+        if (posts == null || posts.isEmpty())
+            return;
+
         posts.sort((s1, s2) -> {
             Double score1 = newScores.getOrDefault(s1.id, accumulatedScores.getOrDefault(s1.id, 0.0));
             Double score2 = newScores.getOrDefault(s2.id, accumulatedScores.getOrDefault(s2.id, 0.0));
             int compare = Double.compare(score2, score1);
-            if (compare != 0) return compare;
+            if (compare != 0)
+                return compare;
             // Tie-breaker: ID (mais recente primeiro)
             return s2.id.compareTo(s1.id);
         });
     }
-    
+
     /**
      * Cria um FeedResult ordenado a partir de posts do cache.
      * Reutilizável para evitar duplicação de lógica.
@@ -996,7 +1037,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         sortPostsByScore(sorted, new java.util.HashMap<>());
         return new FeedResult(sorted, null, false, accumulatedScores, false, null, hotPostIds);
     }
-    
+
     /**
      * Deduplicates a feed against existing data to prevent duplicate posts
      * when paginating or using "More Like This" feature.

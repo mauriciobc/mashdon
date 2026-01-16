@@ -143,6 +143,102 @@
                         android:layout_marginStart="16dp"/>
                 </LinearLayout>
 
+                <!-- Server Trends Injection Section -->
+                <LinearLayout
+                    android:id="@+id/pantry_include_trends_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:layout_marginBottom="16dp">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/feed_chef_pantry_include_trends"
+                            android:textAppearance="@style/m3_body_large"
+                            android:textColor="?colorM3OnSurface"/>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/feed_chef_pantry_include_trends_hint"
+                            android:textAppearance="@style/m3_body_small"
+                            android:textColor="?colorM3OnSurfaceVariant"/>
+                    </LinearLayout>
+
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/pantry_include_trends_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"/>
+                </LinearLayout>
+
+                <!-- Extended Fetch Multiplier -->
+                <TextView
+                    android:id="@+id/pantry_extended_multiplier_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feed_chef_pantry_extended_multiplier_title"
+                    android:textAppearance="@style/m3_title_small"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="8dp"/>
+
+                <TextView
+                    android:id="@+id/pantry_extended_multiplier_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textStyle="bold"
+                    android:textColor="?colorM3Primary"
+                    android:layout_marginBottom="8dp"
+                    android:text="4x base count"/>
+
+                <SeekBar
+                    android:id="@+id/pantry_extended_multiplier_slider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="10"
+                    android:progress="4"
+                    android:contentDescription="@string/feed_chef_pantry_extended_multiplier_title"/>
+
+                <!-- Max Extended Posts (Post Limit) -->
+                <TextView
+                    android:id="@+id/pantry_max_posts_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feed_chef_pantry_max_posts_title"
+                    android:textAppearance="@style/m3_title_small"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"/>
+
+                <TextView
+                    android:id="@+id/pantry_max_posts_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textStyle="bold"
+                    android:textColor="?colorM3Primary"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/feed_chef_pantry_max_posts_unlimited"/>
+
+                <SeekBar
+                    android:id="@+id/pantry_max_posts_slider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="7"
+                    android:progress="0"
+                    android:contentDescription="@string/feed_chef_pantry_max_posts_title"/>
+
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"

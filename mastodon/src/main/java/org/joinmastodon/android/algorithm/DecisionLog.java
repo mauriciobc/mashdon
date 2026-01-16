@@ -123,6 +123,9 @@ public class DecisionLog {
         @SerializedName("diversity_stats")
         public DiversityStats diversityStats;
 
+        @SerializedName("ranking_diagnostics")
+        public Map<String, Object> rankingDiagnostics;
+
         @SerializedName("decisions")
         public List<KitchenDecision> decisions = new ArrayList<>();
     }

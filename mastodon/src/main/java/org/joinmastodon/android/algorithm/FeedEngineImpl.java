@@ -55,7 +55,7 @@ import me.grishka.appkit.api.ErrorResponse;
 import org.joinmastodon.android.ui.text.HtmlParser;
 
 public class FeedEngineImpl implements FeedEngine {
-    private static final String TAG = "FeedEngine";
+    private static final String TAG = "FeedChef_Engine";
 
     /**
      * Duration to cache server trends to prevent rate limiting.
@@ -82,8 +82,10 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Relevance similarity thresholds for "More Like This" feature.
-     * HARD_FLOOR: Minimum similarity to consider (posts below this are always filtered)
-     * TARGET_THRESHOLD: Preferred similarity threshold (posts above this are always included)
+     * HARD_FLOOR: Minimum similarity to consider (posts below this are always
+     * filtered)
+     * TARGET_THRESHOLD: Preferred similarity threshold (posts above this are always
+     * included)
      */
     private static final double RELEVANCE_HARD_FLOOR = 0.10;
     private static final double RELEVANCE_TARGET_THRESHOLD = 0.15;
@@ -102,6 +104,7 @@ public class FeedEngineImpl implements FeedEngine {
     private final PantryFetcher pantryFetcher;
     private final DietFilter dietFilter;
     private final KitchenRanker kitchenRanker;
+    private final RateLimitTracker rateLimitTracker;
     private volatile boolean cancelled = false;
     private final Handler uiHandler;
     private final AtomicBoolean preloadInitiated = new AtomicBoolean(false);
@@ -132,17 +135,22 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Cached server trends to reduce API calls.
-     * Wrapped in TrendCache for atomic read/write of both trends and timestamp together.
+     * Wrapped in TrendCache for atomic read/write of both trends and timestamp
+     * together.
      */
     private final AtomicReference<TrendCache> cachedServerTrendsRef = new AtomicReference<>(new TrendCache(null, 0));
 
     /**
      * Pre-compiled regex patterns for keyword blocklist filtering.
      * Compiled once per processFeed call to avoid recompilation in hot loop.
-     * Uses AtomicReference for atomic read/write of the entire list.
+     * 
+     * Uses AtomicReference for compatibility with DietFilter, which expects
+     * AtomicReference<List<Pattern>> in its constructor. DietFilter only performs
+     * get() operations, so this could theoretically be simplified to volatile,
+     * but AtomicReference is maintained for API compatibility.
      */
-    private final AtomicReference<List<Pattern>> keywordBlocklistPatternsRef = 
-        new AtomicReference<>(Collections.emptyList());
+    private final AtomicReference<List<Pattern>> keywordBlocklistPatternsRef = new AtomicReference<>(
+            Collections.emptyList());
 
     /**
      * Cache for IDF index to avoid recalculation when corpus hasn't changed.
@@ -163,12 +171,18 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Cache for "More Like This" search results to prevent rate limiting.
-     * Uses ConcurrentHashMap for thread safety.
-     * Size is manually limited by checking size before adding entries.
+     * Uses LinkedHashMap with access-order (true) for LRU eviction.
+     * Thread-safe via Collections.synchronizedMap() wrapper.
      * Shared with PantryFetcher to prevent rate limiting.
      */
-    private final ConcurrentHashMap<String, PantryFetcher.CachedSearchResult> moreLikeThisCache = 
-            new ConcurrentHashMap<>();
+    private final Map<String, PantryFetcher.CachedSearchResult> moreLikeThisCache = Collections
+            .synchronizedMap(new LinkedHashMap<String, PantryFetcher.CachedSearchResult>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, PantryFetcher.CachedSearchResult> eldest) {
+                    // Remove eldest entry if cache exceeds max size
+                    return size() > MORE_LIKE_THIS_CACHE_MAX_SIZE;
+                }
+            });
 
     /**
      * Cache for sentiment analysis results to avoid recomputation.
@@ -209,8 +223,10 @@ public class FeedEngineImpl implements FeedEngine {
             t.setDaemon(true);
             return t;
         });
-        // Initialize pantry fetcher with shared cache
-        this.pantryFetcher = new PantryFetcher(accountID, scheduledExecutor, moreLikeThisCache);
+        // Initialize rate limit tracker (shared across all API calls)
+        this.rateLimitTracker = new RateLimitTracker();
+        // Initialize pantry fetcher with shared cache and rate limit tracker
+        this.pantryFetcher = new PantryFetcher(accountID, scheduledExecutor, moreLikeThisCache, rateLimitTracker);
         // Initialize diet filter with shared dependencies
         this.dietFilter = new DietFilter(accountID, networkReachCalculator, sentimentAnalyzer,
                 keywordBlocklistPatternsRef, sentimentCache);
@@ -227,7 +243,7 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     // Factory methods kept for testability, but now return singletons in production
-    
+
     /**
      * Creates a SynonymDatabase instance for text processing.
      * Returns a singleton in production, but can be overridden for testing.
@@ -388,14 +404,15 @@ public class FeedEngineImpl implements FeedEngine {
     /**
      * Processes a feed recipe and generates a customized timeline.
      * 
-     * This is the main entry point for feed processing. It orchestrates the complete
+     * This is the main entry point for feed processing. It orchestrates the
+     * complete
      * pipeline (PANTRY → DIET → KITCHEN) and emits results via callbacks.
      * 
      * The method supports two modes:
      * - Standard mode: Single pass with standard or extended fetch
      * - Extended mode: Two-pass approach (fast pass + background enhancement)
-     *   - Pass 1: Fast pass with standard fetch (emits immediately)
-     *   - Pass 2: Background pass with extended fetch (replaces results)
+     * - Pass 1: Fast pass with standard fetch (emits immediately)
+     * - Pass 2: Background pass with extended fetch (replaces results)
      * 
      * Results are emitted via callbacks:
      * - onStageComplete(): Called for each stage (PANTRY, DIET, KITCHEN)
@@ -405,9 +422,9 @@ public class FeedEngineImpl implements FeedEngine {
      * Processing runs on a background thread to avoid blocking the UI.
      * Previous tasks are automatically cancelled when a new one starts.
      * 
-     * @param recipe The feed recipe configuration (pantry, diet, kitchen)
-     * @param maxId Pagination token for fetching next page (null = initial load)
-     * @param count Maximum number of posts to return (0 = use default)
+     * @param recipe   The feed recipe configuration (pantry, diet, kitchen)
+     * @param maxId    Pagination token for fetching next page (null = initial load)
+     * @param count    Maximum number of posts to return (0 = use default)
      * @param callback Callback for stage completion and final results
      * @throws IllegalArgumentException if recipe or callback is null
      */
@@ -426,11 +443,13 @@ public class FeedEngineImpl implements FeedEngine {
         }
         if (BuildConfig.DEBUG) {
             Log.d(TAG, String.format("processFeed entry: maxId=%s, minId=%s, count=%d, isRefresh=%s",
-                    maxId != null ? maxId : "null", minId != null ? minId : "null", count, maxId == null && minId == null));
+                    maxId != null ? maxId : "null", minId != null ? minId : "null", count,
+                    maxId == null && minId == null));
         }
         logWithTrace("processFeed start for recipe: " + recipe.id);
 
-        // Clear sentiment cache at the start of each feed processing to avoid stale data
+        // Clear sentiment cache at the start of each feed processing to avoid stale
+        // data
         sentimentCache.clear();
 
         cancelPreviousTask();
@@ -451,13 +470,14 @@ public class FeedEngineImpl implements FeedEngine {
     /**
      * Executes feed processing on a background thread.
      * 
-     * @param recipe The feed recipe configuration
-     * @param maxId Pagination token for fetching next page (null = initial load)
-     * @param minId Pagination token for fetching newer posts (refresh)
-     * @param count Maximum number of posts to return
+     * @param recipe   The feed recipe configuration
+     * @param maxId    Pagination token for fetching next page (null = initial load)
+     * @param minId    Pagination token for fetching newer posts (refresh)
+     * @param count    Maximum number of posts to return
      * @param callback Callback for stage completion and final results
      */
-    private void executeFeedProcessing(FeedRecipe recipe, String maxId, String minId, int count, FeedEngineCallback callback) {
+    private void executeFeedProcessing(FeedRecipe recipe, String maxId, String minId, int count,
+            FeedEngineCallback callback) {
         final AtomicBoolean taskCancelled = new AtomicBoolean(false);
 
         // Run on a separate executor to avoid blocking the MastodonAPIController thread
@@ -477,23 +497,26 @@ public class FeedEngineImpl implements FeedEngine {
                 // Task cleanup is handled by the next processFeed call via getAndSet(null)
             }
         });
-        
+
         registerTask(taskFuture);
     }
 
     /**
      * Internal feed processing logic.
      * 
-     * @param recipe The feed recipe configuration
-     * @param maxId Pagination token for fetching next page (null = initial load)
-     * @param minId Pagination token for fetching newer posts (null = standard load)
-     * @param count Maximum number of posts to return
-     * @param logger Decision logger for tracking decisions
-     * @param callback Callback for stage completion and final results
+     * @param recipe        The feed recipe configuration
+     * @param maxId         Pagination token for fetching next page (null = initial
+     *                      load)
+     * @param minId         Pagination token for fetching newer posts (null =
+     *                      standard load)
+     * @param count         Maximum number of posts to return
+     * @param logger        Decision logger for tracking decisions
+     * @param callback      Callback for stage completion and final results
      * @param taskCancelled Cancellation signal
      * @throws InterruptedException if processing is interrupted
      */
-    private void processFeedInternal(FeedRecipe recipe, String maxId, String minId, int count, FeedDecisionLogger logger,
+    private void processFeedInternal(FeedRecipe recipe, String maxId, String minId, int count,
+            FeedDecisionLogger logger,
             FeedEngineCallback callback, AtomicBoolean taskCancelled) throws InterruptedException {
         if (shouldCancel(taskCancelled))
             return;
@@ -509,12 +532,17 @@ public class FeedEngineImpl implements FeedEngine {
         // Pre-compile keyword blocklist patterns to avoid recompilation in hot loop
         compileKeywordPatternsIfNeeded(recipe.diet);
 
-        // Check for "Extended Mode" (Refresh + fetchHoursBack > 0)
-        // Extended mode is only for initial load (maxId == null) and not relevant for "new posts" refresh (minId != null)
-        boolean isExtendedMode = isExtendedMode(maxId, recipe.pantry) && minId == null;
+        // Check for "Extended Mode" (initial load or refresh with fetchHoursBack > 0)
+        // Extended mode works for:
+        // - Initial load (maxId == null && minId == null)
+        // - Refresh (maxId == null && minId != null) - Pass 1 uses minId, Pass 2
+        // enriches feed
+        // Extended mode does NOT work for:
+        // - Pagination (maxId != null) - pagination uses standard mode
+        boolean isExtendedMode = isExtendedMode(maxId, minId, recipe.pantry);
 
         if (isExtendedMode) {
-            processExtendedMode(recipe, maxId, count, logger, callback, taskCancelled);
+            processExtendedMode(recipe, maxId, minId, count, logger, callback, taskCancelled);
         } else {
             processStandardMode(recipe, maxId, minId, count, logger, callback, taskCancelled);
         }
@@ -534,73 +562,129 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     /**
-     * Checks if extended mode should be used (refresh + fetchHoursBack > 0).
+     * Checks if extended mode should be used (initial load or refresh with
+     * fetchHoursBack > 0).
      * Extended mode now works with ANY scope (home, local, federated, list).
      * 
-     * @param maxId Pagination token (null = initial load/refresh)
+     * GOLDEN RULE: Extended Mode can be used for both initial load and refresh.
+     * When used for refresh (minId != null):
+     * - Pass 1: Fast pass using minId to fetch only new posts (quick refresh)
+     * - Pass 2: Background pass fetching complete time window (enriches feed)
+     * 
+     * @param maxId        Pagination token (null = initial load/refresh)
+     * @param minId        Refresh token (null = initial load, non-null = refresh)
      * @param pantryConfig Pantry configuration
      * @return true if extended mode should be used
      */
-    private boolean isExtendedMode(String maxId, FeedRecipe.PantryConfig pantryConfig) {
+    private boolean isExtendedMode(String maxId, String minId, FeedRecipe.PantryConfig pantryConfig) {
+        // Extended Mode works for initial load (maxId == null) when fetchHoursBack > 0
+        // It also works for refresh (minId != null, maxId == null) to enable two-pass
+        // refresh
         return maxId == null && pantryConfig.fetchHoursBack > 0;
     }
 
     /**
      * Processes feed in extended mode (two-pass approach).
      * 
-     * @param recipe The feed recipe configuration
-     * @param maxId Pagination token (should be null for extended mode)
-     * @param count Maximum number of posts to return
-     * @param logger Decision logger
-     * @param callback Callback for results
+     * @param recipe        The feed recipe configuration
+     * @param maxId         Pagination token (should be null for extended mode)
+     * @param minId         Refresh token (null = initial load, non-null = refresh)
+     * @param count         Maximum number of posts to return
+     * @param logger        Decision logger
+     * @param callback      Callback for results
      * @param taskCancelled Cancellation signal
      * @throws InterruptedException if processing is interrupted
      */
-    private void processExtendedMode(FeedRecipe recipe, String maxId, int count, FeedDecisionLogger logger,
+    private void processExtendedMode(FeedRecipe recipe, String maxId, String minId, int count,
+            FeedDecisionLogger logger,
             FeedEngineCallback callback, AtomicBoolean taskCancelled) throws InterruptedException {
         // PASS 1: FAST PASS (Standard Fetch)
-        // Fetch only standard count (ignore extended fetch)
-        logWithTrace("Starting PASS 1: FAST PASS (Standard Fetch)");
-        List<Status> fastPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, null, count, logger,
+        // For refresh (minId != null): Fetch only new posts using minId (fast refresh)
+        // For initial load (minId == null): Fetch standard count (ignore extended
+        // fetch)
+        logWithTrace("Starting PASS 1: FAST PASS (Standard Fetch)" + (minId != null ? " with minId for refresh" : ""));
+        List<Status> fastPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, minId, count, logger,
                 taskCancelled, true);
 
         if (shouldCancel(taskCancelled))
             return;
 
         // Run pipeline and emit immediately
-        runPipelineAndEmit(fastPantry, recipe, count, logger, callback, taskCancelled, null);
+        runPipelineAndEmit(fastPantry, recipe, count, logger, callback, taskCancelled, null, false);
 
         if (shouldCancel(taskCancelled))
             return;
 
         // PASS 2: BACKGROUND PASS (Extended Fetch)
         logWithTrace("Starting PASS 2: BACKGROUND PASS (Extended Fetch)");
-        // Fetch full extended history
-        List<Status> extendedPantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, null, count, logger,
+        // Always fetch full extended history (minId=null) to enrich feed with older
+        // posts
+        // This allows high-engagement older posts to appear even after refresh
+        List<Status> extendedPantry = fetchPantry(recipe.pantry, recipe.kitchen, null, null, count, logger,
                 taskCancelled, false);
 
         if (shouldCancel(taskCancelled))
             return;
 
-        // Run pipeline and emit (will replace previous results)
-        // Pass 2 uses the extended fetch results - fallback reason is not applicable here
-        // as this is a background enhancement pass, not a fallback from Pass 1
-        runPipelineAndEmit(extendedPantry, recipe, count, logger, callback, taskCancelled, null);
+        /**
+         * Calculates extended count for Pass 2 of extended mode.
+         * 
+         * Rationale:
+         * - Pass 2 fetches extended history (e.g., 12 hours), which may contain
+         * many posts with engagement that were filtered out in Pass 1 due to
+         * count limit.
+         * - 4x multiplier allows more posts to pass through ranking, ensuring
+         * high-engagement older posts can appear in the feed.
+         * - Min 100 ensures we have enough posts for meaningful ranking even
+         * with small count values (e.g., count=25 -> extendedCount=100).
+         * - Max 200 prevents excessive memory usage and processing time while
+         * still allowing significant expansion of the result set.
+         * 
+         * Example:
+         * - count=40 -> extendedCount=160 (4x, within min/max)
+         * - count=25 -> extendedCount=100 (4x would be 100, but min is 100)
+         * - count=60 -> extendedCount=200 (4x would be 240, but max is 200)
+         * - count=0 -> extendedCount=0 (unlimited in both passes)
+         */
+        int extendedCount;
+        if (count == 0) {
+            extendedCount = 0; // No limit
+        } else {
+            // Calculate extended count: use multiplier from recipe, minimum 100, maximum
+            // 200
+            int multiplier = recipe.pantry.extendedFetchMultiplier > 0 ? recipe.pantry.extendedFetchMultiplier : 4;
+            extendedCount = Math.min(Math.max(count * multiplier, 100), 200);
+        }
+
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, String.format(
+                    "Pass 2: Extended count = %d (Pass 1 used count = %d, fetched %d posts)",
+                    extendedCount, count, extendedPantry.size()));
+        }
+
+        // Run pipeline and emit with incremental update flag
+        // Pass 2 uses the extended fetch results with increased count limit
+        // This allows older posts with engagement to appear in the feed
+        // Flag isIncrementalUpdate=true tells UI to merge instead of replace
+        runPipelineAndEmit(extendedPantry, recipe, extendedCount, logger, callback, taskCancelled, null, true);
     }
 
     /**
      * Processes feed in standard mode (single pass).
      * 
-     * @param recipe The feed recipe configuration
-     * @param maxId Pagination token for fetching next page (null = initial load)
-     * @param minId Pagination token for fetching newer posts (null = standard load)
-     * @param count Maximum number of posts to return
-     * @param logger Decision logger
-     * @param callback Callback for results
+     * @param recipe        The feed recipe configuration
+     * @param maxId         Pagination token for fetching next page (null = initial
+     *                      load)
+     * @param minId         Pagination token for fetching newer posts (null =
+     *                      standard load)
+     * @param count         Maximum number of posts to return
+     * @param logger        Decision logger
+     * @param callback      Callback for results
      * @param taskCancelled Cancellation signal
      * @throws InterruptedException if processing is interrupted
      */
-    private void processStandardMode(FeedRecipe recipe, String maxId, String minId, int count, FeedDecisionLogger logger,
+    private void processStandardMode(FeedRecipe recipe, String maxId, String minId, int count,
+            FeedDecisionLogger logger,
             FeedEngineCallback callback, AtomicBoolean taskCancelled) throws InterruptedException {
         logWithTrace("Starting STANDARD SINGLE PASS");
         List<Status> pantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, minId, count, logger,
@@ -609,16 +693,16 @@ public class FeedEngineImpl implements FeedEngine {
         if (shouldCancel(taskCancelled))
             return;
 
-        runPipelineAndEmit(pantry, recipe, count, logger, callback, taskCancelled, null);
+        runPipelineAndEmit(pantry, recipe, count, logger, callback, taskCancelled, null, false);
     }
 
     /**
      * Handles errors during feed processing.
      * 
-     * @param e The exception that occurred
+     * @param e             The exception that occurred
      * @param taskCancelled Cancellation signal
-     * @param callback Callback for error reporting
-     * @param logger Decision logger (may be null)
+     * @param callback      Callback for error reporting
+     * @param logger        Decision logger (may be null)
      */
     private void handleProcessingError(Exception e, AtomicBoolean taskCancelled, FeedEngineCallback callback,
             FeedDecisionLogger logger) {
@@ -646,38 +730,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
     }
 
-    /**
-     * Finds the ID of the chronologically oldest status in the list.
-     * This is used for proper pagination - we need the oldest item's ID
-     * to request the next page of results from the API.
-     * 
-     * @param statuses List of statuses (may be in any order)
-     * @return The ID of the oldest status, or null if the list is empty
-     */
-    private String findOldestStatusId(List<Status> statuses) {
-        if (statuses == null || statuses.isEmpty()) {
-            return null;
-        }
-
-        Status oldest = null;
-        for (Status s : statuses) {
-            Status content = s.reblog != null ? s.reblog : s;
-            if (content.createdAt == null)
-                continue;
-
-            if (oldest == null) {
-                oldest = s;
-            } else {
-                Status oldestContent = oldest.reblog != null ? oldest.reblog : oldest;
-                if (oldestContent.createdAt == null || content.createdAt.isBefore(oldestContent.createdAt)) {
-                    oldest = s;
-                }
-            }
-        }
-
-        return oldest != null ? oldest.id : null;
-    }
-
     @Override
     public void cancel() {
         Future<?> task = currentTask.getAndSet(null);
@@ -688,7 +740,8 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     /**
-     * Executes the complete feed processing pipeline (PANTRY → DIET → KITCHEN) and emits results.
+     * Executes the complete feed processing pipeline (PANTRY → DIET → KITCHEN) and
+     * emits results.
      * 
      * This method orchestrates all three stages of feed processing:
      * 1. PANTRY: Reports fetched posts
@@ -697,27 +750,31 @@ public class FeedEngineImpl implements FeedEngine {
      * 
      * Results are emitted via callbacks at each stage completion.
      * 
-     * @param pantry The initial list of fetched posts (PANTRY stage output)
-     * @param recipe The feed recipe configuration (Diet and Kitchen configs)
-     * @param count Maximum number of posts to return (0 = no limit)
-     * @param logger Decision logger for tracking filter decisions
-     * @param callback Callback for stage completion and final results
-     * @param taskCancelled Cancellation signal (checked between stages)
-     * @param fallbackReason Optional reason for fallback (e.g., "keyword_blocklist_relaxed")
+     * @param pantry         The initial list of fetched posts (PANTRY stage output)
+     * @param recipe         The feed recipe configuration (Diet and Kitchen
+     *                       configs)
+     * @param count          Maximum number of posts to return (0 = no limit)
+     * @param logger         Decision logger for tracking filter decisions
+     * @param callback       Callback for stage completion and final results
+     * @param taskCancelled  Cancellation signal (checked between stages)
+     * @param fallbackReason Optional reason for fallback (e.g.,
+     *                       "keyword_blocklist_relaxed")
      */
     private void runPipelineAndEmit(List<Status> pantry, FeedRecipe recipe, int count, FeedDecisionLogger logger,
-            FeedEngineCallback callback, AtomicBoolean taskCancelled, String fallbackReason) {
+            FeedEngineCallback callback, AtomicBoolean taskCancelled, String fallbackReason, boolean isIncremental) {
+
+        String logSuffix = isIncremental ? " (incremental)" : "";
 
         // Report Pantry Stage
         reportStage(Stage.PANTRY, pantry, callback);
-        logWithTrace("Finished PANTRY stage, items: " + pantry.size());
+        logWithTrace("Finished PANTRY stage" + logSuffix + ", items: " + pantry.size());
 
         if (shouldCancel(taskCancelled))
             return;
 
         // STAGE 2: DIET
         logger.startDiet();
-        logWithTrace("Starting DIET stage");
+        logWithTrace("Starting DIET stage" + logSuffix);
         logger.setDietInputCount(pantry.size());
         List<Status> diet = dietFilter.applyDiet(pantry, recipe.diet, logger);
 
@@ -739,8 +796,6 @@ public class FeedEngineImpl implements FeedEngine {
             logWithTrace("Applying Network Reach Filter");
             List<Status> beforeNetworkReach = new ArrayList<>(diet);
             diet = dietFilter.applyNetworkReachFilter(diet, recipe.pantry.networkReach, logger);
-            // If Network Reach filter also emptied the result, fallback reason stays the
-            // same
             if (!beforeNetworkReach.isEmpty() && diet.isEmpty() && fallbackReason == null) {
                 fallbackReason = "network_reach_filter_too_restrictive";
                 logger.logFallback("diet_empty_fallback: " + fallbackReason);
@@ -750,20 +805,21 @@ public class FeedEngineImpl implements FeedEngine {
         logger.endDiet();
 
         reportStage(Stage.DIET, diet, callback);
-        logWithTrace("Finished DIET stage, items: " + diet.size());
+        logWithTrace("Finished DIET stage" + logSuffix + ", items: " + diet.size());
 
         if (shouldCancel(taskCancelled))
             return;
 
         // STAGE 3: KITCHEN
         logger.startKitchen();
-        logWithTrace("Starting KITCHEN stage");
+        logWithTrace("Starting KITCHEN stage" + logSuffix);
 
         // Use cached trends (thread-safe)
         TrendAnalyzer.ServerTrendContext trendContext = getCachedTrends(recipe.kitchen);
 
         logger.setKitchenInputCount(diet.size());
-        KitchenRanker.KitchenResult kitchenResult = kitchenRanker.rank(diet, recipe.kitchen, logger, trendContext);
+        KitchenRanker.KitchenResult kitchenResult = kitchenRanker.rank(diet, recipe.kitchen, recipe.pantry, logger,
+                trendContext);
         List<Status> kitchen = kitchenResult.items;
         Map<String, Double> scoreMap = kitchenResult.scoreMap;
         Set<String> hotPostIds = kitchenResult.hotPostIds;
@@ -776,7 +832,7 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         // Pagination info
-        String nextPageMaxID = findOldestStatusId(kitchen);
+        String nextPageMaxID = FeedChefUtils.findOldestStatusId(kitchen);
         boolean hasMoreItems = nextPageMaxID != null && pantry.size() >= count;
 
         logger.endKitchen();
@@ -793,8 +849,13 @@ public class FeedEngineImpl implements FeedEngine {
         final String finalFallbackReason = fallbackReason;
         final Set<String> finalHotPostIds = hotPostIds;
 
+        // Emit with appropriate isIncrementalUpdate flag
         FeedResult result = new FeedResult(finalKitchen, finalNextPageMaxID, finalHasMore, finalScoreMap,
-                finalFallbackReason != null, finalFallbackReason, finalHotPostIds);
+                finalFallbackReason != null, finalFallbackReason, finalHotPostIds, isIncremental);
+
+        if (isIncremental) {
+            logWithTrace("Emitting incremental update with " + finalKitchen.size() + " items");
+        }
         postToUi(() -> callback.onCompleteWithResult(result));
     }
 
@@ -826,17 +887,20 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     /**
-     * Fetches posts from pantry sources (scope, hashtags, extended cache, "More Like This").
+     * Fetches posts from pantry sources (scope, hashtags, extended cache, "More
+     * Like This").
      * 
      * Delegates to PantryFetcher for actual fetching logic.
      * 
-     * @param config Pantry configuration (scope, hashtags, extended fetch settings)
-     * @param kitchenConfig Kitchen configuration (for "More Like This" search)
-     * @param maxId Pagination token (null = initial load)
-     * @param minId Refresh token (null = standard load)
-     * @param count Maximum number of posts to fetch
-     * @param logger Decision logger for tracking fetch decisions
-     * @param taskCancelled Cancellation signal
+     * @param config              Pantry configuration (scope, hashtags, extended
+     *                            fetch settings)
+     * @param kitchenConfig       Kitchen configuration (for "More Like This"
+     *                            search)
+     * @param maxId               Pagination token (null = initial load)
+     * @param minId               Refresh token (null = standard load)
+     * @param count               Maximum number of posts to fetch
+     * @param logger              Decision logger for tracking fetch decisions
+     * @param taskCancelled       Cancellation signal
      * @param ignoreExtendedFetch If true, skips extended fetch even if configured
      * @return List of fetched and deduplicated posts
      * @throws InterruptedException if fetch is cancelled
@@ -845,7 +909,8 @@ public class FeedEngineImpl implements FeedEngine {
             String maxId, String minId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled,
             boolean ignoreExtendedFetch)
             throws InterruptedException {
-        return pantryFetcher.fetchPantry(config, kitchenConfig, maxId, minId, count, logger, taskCancelled, ignoreExtendedFetch);
+        return pantryFetcher.fetchPantry(config, kitchenConfig, maxId, minId, count, logger, taskCancelled,
+                ignoreExtendedFetch);
     }
 
     /**
@@ -853,12 +918,13 @@ public class FeedEngineImpl implements FeedEngine {
      * 
      * This method filters posts based on the DietConfig:
      * - Keyword blocklist: Removes posts containing blocked keywords
-     * - Hard filters: Media requirements, alt text, sensitive content, content length
+     * - Hard filters: Media requirements, alt text, sensitive content, content
+     * length
      * - Sentiment filter: Filters out negative posts if positiveOnly is enabled
      * 
      * Logs warnings if filters are too restrictive (removes >90% of posts).
      * 
-     * @param input The list of statuses to filter
+     * @param input  The list of statuses to filter
      * @param config The diet configuration (filters to apply)
      * @param logger Decision logger for tracking filter decisions
      * @return Filtered list of statuses that pass all diet filters
@@ -868,17 +934,18 @@ public class FeedEngineImpl implements FeedEngine {
      * Applies kitchen ranking and sorting to a list of statuses.
      * Delegates to KitchenRanker for actual processing.
      * 
-     * @param input The list of statuses to rank (already filtered by DIET)
-     * @param config The kitchen configuration (modifiers, sort mode)
-     * @param logger Decision logger for tracking scoring decisions
+     * @param input         The list of statuses to rank (already filtered by DIET)
+     * @param config        The kitchen configuration (modifiers, sort mode)
+     * @param logger        Decision logger for tracking scoring decisions
      * @param serverContext Cached trending data from server (hashtags, statuses)
-     * @return KitchenRanker.KitchenResult containing ranked list, score map, and hot post IDs
+     * @return KitchenRanker.KitchenResult containing ranked list, score map, and
+     *         hot post IDs
      */
-    private KitchenRanker.KitchenResult applyKitchen(List<Status> input, FeedRecipe.KitchenConfig config, FeedDecisionLogger logger,
+    private KitchenRanker.KitchenResult applyKitchen(List<Status> input, FeedRecipe.KitchenConfig config,
+            FeedRecipe.PantryConfig pantryConfig, FeedDecisionLogger logger,
             TrendAnalyzer.ServerTrendContext serverContext) {
-        return kitchenRanker.rank(input, config, logger, serverContext);
+        return kitchenRanker.rank(input, config, pantryConfig, logger, serverContext);
     }
-
 
     public static Comparator<Status> createChronologicalComparator() {
         return (a, b) -> {
@@ -894,8 +961,10 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Creates a score-based comparator for sorting statuses.
-     * When scores are equal, uses engagement (favorites, boosts, replies) as tie-breaker
-     * to ensure posts with higher engagement appear first, even if their algorithmic score
+     * When scores are equal, uses engagement (favorites, boosts, replies) as
+     * tie-breaker
+     * to ensure posts with higher engagement appear first, even if their
+     * algorithmic score
      * was zeroed by modifiers (e.g., freshness filter).
      */
     public static Comparator<Status> createScoreComparator(Map<String, Double> scoreMap,
@@ -918,15 +987,17 @@ public class FeedEngineImpl implements FeedEngine {
             }
 
             // Tie-breaker: when scores are equal, use engagement-based ordering
-            // This ensures posts with higher engagement (favorites, boosts, replies) appear first
-            // even if their score was zeroed by modifiers (e.g., freshness filter multiplying by 0.0)
-            double engagementA = (contentA.favouritesCount * 1.0) + 
-                                 (contentA.reblogsCount * 2.5) + 
-                                 (contentA.repliesCount * 1.5);
-            double engagementB = (contentB.favouritesCount * 1.0) + 
-                                 (contentB.reblogsCount * 2.5) + 
-                                 (contentB.repliesCount * 1.5);
-            
+            // This ensures posts with higher engagement (favorites, boosts, replies) appear
+            // first
+            // even if their score was zeroed by modifiers (e.g., freshness filter
+            // multiplying by 0.0)
+            double engagementA = (contentA.favouritesCount * 1.0) +
+                    (contentA.reblogsCount * 2.5) +
+                    (contentA.repliesCount * 1.5);
+            double engagementB = (contentB.favouritesCount * 1.0) +
+                    (contentB.reblogsCount * 2.5) +
+                    (contentB.repliesCount * 1.5);
+
             int engagementComparison = Double.compare(engagementB, engagementA);
             if (engagementComparison != 0) {
                 return engagementComparison;
@@ -952,7 +1023,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
         return scores;
     }
-
 
     /**
      * PUBLIC API: Extracts top keywords from a status for "More Like This" feature.
@@ -1053,7 +1123,6 @@ public class FeedEngineImpl implements FeedEngine {
         return value;
     }
 
-
     /**
      * Gets cached trending data without blocking or initiating new fetches.
      * This method is decoupled from timeline processing - it only reads from cache.
@@ -1132,7 +1201,8 @@ public class FeedEngineImpl implements FeedEngine {
                 }
                 latch.countDown();
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, String.format("GetTrendingHashtags latch countDown: remainingCount=%d", latch.getCount()));
+                    Log.d(TAG,
+                            String.format("GetTrendingHashtags latch countDown: remainingCount=%d", latch.getCount()));
                 }
             }
 
@@ -1166,7 +1236,8 @@ public class FeedEngineImpl implements FeedEngine {
                 }
                 latch.countDown();
                 if (BuildConfig.DEBUG) {
-                    Log.d(TAG, String.format("GetTrendingStatuses latch countDown: remainingCount=%d", latch.getCount()));
+                    Log.d(TAG,
+                            String.format("GetTrendingStatuses latch countDown: remainingCount=%d", latch.getCount()));
                 }
             }
 
@@ -1187,8 +1258,9 @@ public class FeedEngineImpl implements FeedEngine {
         long awaitStartTime = System.currentTimeMillis();
         boolean latchCompleted = false;
         try {
-            // Wait up to 15 seconds. Give API calls more time to complete as per user logs.
-            latchCompleted = latch.await(15, TimeUnit.SECONDS);
+            // Wait up to configured timeout. Give API calls more time to complete as per
+            // user logs.
+            latchCompleted = latch.await(TimeoutConfig.TREND_FETCH_MS, TimeUnit.MILLISECONDS);
             if (BuildConfig.DEBUG) {
                 Log.d(TAG, String.format("latch.await completed: completed=%s, waitTimeMs=%d, remainingCount=%d",
                         latchCompleted, System.currentTimeMillis() - awaitStartTime, latch.getCount()));
@@ -1213,7 +1285,6 @@ public class FeedEngineImpl implements FeedEngine {
 
         return result;
     }
-
 
     /**
      * Pre-compile regex patterns for keyword blocklist to avoid recompilation
@@ -1246,7 +1317,6 @@ public class FeedEngineImpl implements FeedEngine {
         Log.d(TAG, "Compiled " + patterns.size() + " keyword blocklist patterns");
     }
 
-
     /**
      * Determines if an error should trigger a retry.
      * 
@@ -1263,8 +1333,25 @@ public class FeedEngineImpl implements FeedEngine {
         if (error instanceof MastodonErrorResponse) {
             MastodonErrorResponse mError = (MastodonErrorResponse) error;
             int httpStatus = mError.httpStatus;
-            // Retry on 5xx server errors, 429 (rate limit), or 0 (network error)
-            if (httpStatus >= 500 || httpStatus == 429 || httpStatus == 0) {
+
+            // Handle 429 (rate limit) with exponential backoff
+            if (httpStatus == 429) {
+                // Record 429 response in rate limit tracker
+                rateLimitTracker.record429Response("api");
+
+                // Exponential backoff: 1s, 2s, 4s, 8s
+                long backoffMs = (long) Math.pow(2, retryAttempt) * 1000;
+                try {
+                    Thread.sleep(backoffMs);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return false;
+                }
+                return true;
+            }
+
+            // Retry on 5xx server errors or 0 (network error)
+            if (httpStatus >= 500 || httpStatus == 0) {
                 return true;
             }
             // Also retry if underlying exception is IOException (network errors)
@@ -1289,7 +1376,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
         return sentimentCache.computeIfAbsent(
                 content.id,
-                id -> sentimentAnalyzer.analyzeSentiment(content)
-        );
+                id -> sentimentAnalyzer.analyzeSentiment(content));
     }
 }

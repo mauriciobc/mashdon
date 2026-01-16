@@ -29,8 +29,8 @@ import java.util.function.Function;
  * - Relevance-based or chronological sorting
  */
 class KitchenRanker {
-    private static final String TAG = "KitchenRanker";
-    
+    private static final String TAG = "FeedChef_Kitchen";
+
     private static final double RELEVANCE_HARD_FLOOR = 0.10;
     private static final double RELEVANCE_TARGET_THRESHOLD = 0.15;
     private static final double MIN_TERM_WEIGHT_FOR_SHARED_CHECK = 0.8;
@@ -38,20 +38,20 @@ class KitchenRanker {
     private static final double K_SENSITIVITY = 20.0;
     private static final int MAX_IDF_CACHE_SIZE = 10;
     private static final int MAX_POSTS_FOR_CLUSTERING = 50;
-    
+
     private final TrendAnalyzer trendAnalyzer;
     private final SynonymDatabase synonymDatabase;
     private final SimpleSentimentAnalyzer sentimentAnalyzer;
     private final Map<String, Double> sentimentCache;
     private final ConcurrentHashMap<String, IdfCacheEntry> idfCache;
     private final Function<Status, Double> getCachedSentimentFunction;
-    
+
     /**
      * Record for IDF cache entries.
      */
     record IdfCacheEntry(Map<String, Double> idfMap, Set<String> postIds) {
     }
-    
+
     /**
      * Internal class for status with score.
      */
@@ -64,7 +64,7 @@ class KitchenRanker {
             score = sc;
         }
     }
-    
+
     /**
      * Result wrapper for trend analysis.
      */
@@ -74,13 +74,13 @@ class KitchenRanker {
         final TrendAnalyzer.ServerTrendContext serverContext;
 
         TrendAnalysisResult(Map<String, Double> trendScores, FeedRecipe.KitchenConfig.Modifier trendingMod,
-                           TrendAnalyzer.ServerTrendContext serverContext) {
+                TrendAnalyzer.ServerTrendContext serverContext) {
             this.trendScores = trendScores;
             this.trendingMod = trendingMod;
             this.serverContext = serverContext;
         }
     }
-    
+
     /**
      * Result wrapper for Kitchen stage processing.
      */
@@ -99,21 +99,21 @@ class KitchenRanker {
             this.hotPostIds = hotPostIds != null ? hotPostIds : Collections.emptySet();
         }
     }
-    
+
     /**
      * Creates a new KitchenRanker instance.
      * 
-     * @param trendAnalyzer Trend analyzer for trending calculations
-     * @param synonymDatabase Synonym database for fuzzy matching
-     * @param sentimentAnalyzer Sentiment analyzer
-     * @param sentimentCache Cache for sentiment analysis results
-     * @param idfCache Cache for IDF index
+     * @param trendAnalyzer              Trend analyzer for trending calculations
+     * @param synonymDatabase            Synonym database for fuzzy matching
+     * @param sentimentAnalyzer          Sentiment analyzer
+     * @param sentimentCache             Cache for sentiment analysis results
+     * @param idfCache                   Cache for IDF index
      * @param getCachedSentimentFunction Function to get cached sentiment score
      */
     KitchenRanker(TrendAnalyzer trendAnalyzer, SynonymDatabase synonymDatabase,
-                  SimpleSentimentAnalyzer sentimentAnalyzer, Map<String, Double> sentimentCache,
-                  ConcurrentHashMap<String, IdfCacheEntry> idfCache,
-                  Function<Status, Double> getCachedSentimentFunction) {
+            SimpleSentimentAnalyzer sentimentAnalyzer, Map<String, Double> sentimentCache,
+            ConcurrentHashMap<String, IdfCacheEntry> idfCache,
+            Function<Status, Double> getCachedSentimentFunction) {
         this.trendAnalyzer = trendAnalyzer;
         this.synonymDatabase = synonymDatabase;
         this.sentimentAnalyzer = sentimentAnalyzer;
@@ -121,7 +121,7 @@ class KitchenRanker {
         this.idfCache = idfCache;
         this.getCachedSentimentFunction = getCachedSentimentFunction;
     }
-    
+
     /**
      * Applies kitchen ranking and sorting to a list of statuses.
      * 
@@ -131,14 +131,15 @@ class KitchenRanker {
      * 3. Applies clustering and diversity filters if configured
      * 4. Sorts posts by score or chronologically
      * 
-     * @param input The list of statuses to rank (already filtered by DIET)
-     * @param config The kitchen configuration (modifiers, sort mode)
-     * @param logger Decision logger for tracking scoring decisions
+     * @param input         The list of statuses to rank (already filtered by DIET)
+     * @param config        The kitchen configuration (modifiers, sort mode)
+     * @param logger        Decision logger for tracking scoring decisions
      * @param serverContext Cached trending data from server (hashtags, statuses)
      * @return KitchenResult containing ranked list, score map, and hot post IDs
      */
-    KitchenResult rank(List<Status> input, FeedRecipe.KitchenConfig config, FeedDecisionLogger logger,
-                      TrendAnalyzer.ServerTrendContext serverContext) {
+    KitchenResult rank(List<Status> input, FeedRecipe.KitchenConfig config,
+            FeedRecipe.PantryConfig pantryConfig, FeedDecisionLogger logger,
+            TrendAnalyzer.ServerTrendContext serverContext) {
         if (config == null)
             return new KitchenResult(input, Collections.emptyMap());
 
@@ -151,16 +152,20 @@ class KitchenRanker {
         TrendAnalyzer.ServerTrendContext finalServerContext = trendAnalysis.serverContext;
 
         // Calculate scores for all posts
-        List<StatusWithScore> scored = calculateAllScores(input, config, now, trendScores, finalServerContext, trendingMod, logger);
+        List<StatusWithScore> scored = calculateAllScores(input, config, pantryConfig, now, trendScores,
+                finalServerContext, trendingMod, logger);
 
-        // Calculate P90 threshold before filtering for hot badge (always calculate, even if heat filter is disabled)
+        // Calculate P90 threshold before filtering for hot badge (always calculate,
+        // even if heat filter is disabled)
         double p90Threshold = calculatePercentile(scored, 90);
 
         // Apply heat filter if configured
         applyHeatFilter(scored, config, logger);
 
-        // Build score map from scored list BEFORE clustering (all posts that passed heat filter)
-        // This ensures all posts in currentList (after clustering) have scores in scoreMap
+        // Build score map from scored list BEFORE clustering (all posts that passed
+        // heat filter)
+        // This ensures all posts in currentList (after clustering) have scores in
+        // scoreMap
         Map<String, Double> scoreMap = new HashMap<>();
         Set<String> hotPostIds = new HashSet<>();
         buildScoreMapAndHotPosts(scored, scoreMap, hotPostIds, p90Threshold);
@@ -172,29 +177,36 @@ class KitchenRanker {
         // Apply clustering and diversity filters
         currentList = applyClusteringAndDiversity(currentList, config, scoreMapForClustering, logger);
 
-        // Ensure scoreMap contains ALL posts from currentList (after clustering may have reordered)
+        // Ensure scoreMap contains ALL posts from currentList (after clustering may
+        // have reordered)
         // Rebuild scoreMap if any posts are missing (fallback to recalculate score)
         for (Status status : currentList) {
             Status content = status.reblog != null ? status.reblog : status;
             if (content.id != null && !scoreMap.containsKey(content.id)) {
                 // Post is in currentList but not in scoreMap - recalculate score
-                double recalculatedScore = calculateScore(status, config, now, trendScores,
+                double recalculatedScore = calculateScore(status, config, pantryConfig, now, trendScores,
                         finalServerContext, trendingMod, null);
                 scoreMap.put(content.id, recalculatedScore);
             }
         }
 
         // Sort results
-        List<Status> finalList = applySorting(currentList, config, scoreMap, now, trendScores, finalServerContext, trendingMod, logger);
+        List<Status> finalList = applySorting(currentList, config, pantryConfig, scoreMap, now, trendScores,
+                finalServerContext, trendingMod, logger);
+
+        // Phase 2: Diagnostic Logging
+        if (logger != null) {
+            logRankingDiagnostics(finalList, scoreMap, logger);
+        }
 
         return new KitchenResult(finalList, scoreMap, hotPostIds);
     }
-    
+
     /**
      * Calculates trend scores if trending modifier is enabled.
      */
     private TrendAnalysisResult calculateTrendScores(List<Status> input, FeedRecipe.KitchenConfig config,
-                                                     TrendAnalyzer.ServerTrendContext serverContext) {
+            TrendAnalyzer.ServerTrendContext serverContext) {
         Map<String, Double> trendScores = null;
         FeedRecipe.KitchenConfig.Modifier trendingMod = null;
         boolean hasTrendingModifier = config.modifiers != null &&
@@ -208,7 +220,8 @@ class KitchenRanker {
                 }
             }
             if (BuildConfig.DEBUG) {
-                Log.d(TAG, String.format("Before analyzeHybridTrends call: inputSize=%d, inputNull=%s, serverContextNull=%s, serverContextHasTags=%d",
+                Log.d(TAG, String.format(
+                        "Before analyzeHybridTrends call: inputSize=%d, inputNull=%s, serverContextNull=%s, serverContextHasTags=%d",
                         input != null ? input.size() : 0, input == null, serverContext == null,
                         serverContext != null && serverContext.trendingHashtags != null
                                 ? serverContext.trendingHashtags.size()
@@ -218,7 +231,8 @@ class KitchenRanker {
             trendScores = trendAnalyzer.analyzeHybridTrends(input,
                     serverContext != null ? serverContext : TrendAnalyzer.ServerTrendContext.EMPTY);
             if (BuildConfig.DEBUG) {
-                Log.d(TAG, String.format("After analyzeHybridTrends call: trendScoresNull=%s, trendScoresEmpty=%s, trendScoresSize=%d",
+                Log.d(TAG, String.format(
+                        "After analyzeHybridTrends call: trendScoresNull=%s, trendScoresEmpty=%s, trendScoresSize=%d",
                         trendScores == null, trendScores != null && trendScores.isEmpty(),
                         trendScores != null ? trendScores.size() : 0));
             }
@@ -229,23 +243,25 @@ class KitchenRanker {
 
         return new TrendAnalysisResult(trendScores, trendingMod, finalServerContext);
     }
-    
+
     /**
      * Calculates scores for all statuses.
      */
     private List<StatusWithScore> calculateAllScores(List<Status> input, FeedRecipe.KitchenConfig config,
-                                                     java.time.Instant now, Map<String, Double> trendScores,
-                                                     TrendAnalyzer.ServerTrendContext serverContext,
-                                                     FeedRecipe.KitchenConfig.Modifier trendingMod,
-                                                     FeedDecisionLogger logger) {
+            FeedRecipe.PantryConfig pantryConfig, java.time.Instant now,
+            Map<String, Double> trendScores,
+            TrendAnalyzer.ServerTrendContext serverContext,
+            FeedRecipe.KitchenConfig.Modifier trendingMod,
+            FeedDecisionLogger logger) {
         List<StatusWithScore> scored = new ArrayList<>();
         for (Status s : input) {
-            double score = calculateScore(s, config, now, trendScores, serverContext, trendingMod, logger);
+            double score = calculateScore(s, config, pantryConfig, now, trendScores, serverContext, trendingMod,
+                    logger);
             scored.add(new StatusWithScore(s, score));
         }
         return scored;
     }
-    
+
     /**
      * Unwraps scored list to get status list.
      */
@@ -256,26 +272,33 @@ class KitchenRanker {
         }
         return currentList;
     }
-    
+
     /**
      * Builds score map for clustering from scored list.
      */
     private Map<String, Double> buildScoreMapForClustering(List<StatusWithScore> scored) {
         Map<String, Double> scoreMapForClustering = new HashMap<>();
         for (StatusWithScore statusWithScore : scored) {
-            Status content = statusWithScore.status.reblog != null ? statusWithScore.status.reblog : statusWithScore.status;
+            Status content = statusWithScore.status.reblog != null ? statusWithScore.status.reblog
+                    : statusWithScore.status;
             if (content.id != null) {
                 scoreMapForClustering.put(content.id, statusWithScore.score);
             }
         }
         return scoreMapForClustering;
     }
-    
+
     /**
      * Applies heat filter (percentile threshold) if configured.
+     * 
+     * Note: If percentileThreshold is null, the modifier is ignored (no heat
+     * filter).
+     * If percentileThreshold is 0 or negative, applyHeatFilterForModifier will skip
+     * filtering
+     * and keep all posts (enabling "Feed Reordered" mode).
      */
     private void applyHeatFilter(List<StatusWithScore> scored, FeedRecipe.KitchenConfig config,
-                                 FeedDecisionLogger logger) {
+            FeedDecisionLogger logger) {
         if (config.modifiers == null) {
             return;
         }
@@ -286,16 +309,46 @@ class KitchenRanker {
             }
         }
     }
-    
+
     /**
      * Applies heat filter for a specific modifier configuration.
+     * 
+     * NOW UPDATED: Responds to "0" (or null/negative) by skipping the cut entirely.
+     * This transforms the feed from "Curated" (cuts noise) to "Reordered" (keeps
+     * everything, just sorted).
      */
     private void applyHeatFilterForModifier(List<StatusWithScore> scored, FeedRecipe.KitchenConfig.Modifier mod,
-                                           FeedDecisionLogger logger) {
-        // Save original list for potential fallback
+            FeedDecisionLogger logger) {
+        Integer percentileThreshold = mod.percentileThreshold;
+
+        // ---------------------------------------------------------
+        // NEW: The "Maitre d'" Logic (Reorder Only, No Cut)
+        // If threshold is 0 (or null/negative), we keep EVERYTHING.
+        // This enables "Feed Reordered" mode: all posts from time window, just sorted
+        // by score.
+        // ---------------------------------------------------------
+        if (percentileThreshold == null || percentileThreshold <= 0) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, String.format(
+                        "KITCHEN heat: Heat Filter is set to %d (OFF). Keeping all %d posts, just sorted by score.",
+                        percentileThreshold != null ? percentileThreshold : 0, scored.size()));
+            }
+
+            // Log the decision for analytics, showing 0 items removed
+            if (logger != null) {
+                logger.logHeatFilter(0, 0.0, scored.size(), scored.size());
+            }
+
+            // CRITICAL: Return immediately so no removal happens!
+            // The posts are already sorted by score in the rank() method, so we're done.
+            return;
+        }
+
+        // Save original list for potential fallback (only needed if filtering is
+        // active)
         List<StatusWithScore> originalScored = new ArrayList<>(scored);
 
-        int originalPercentile = mod.percentileThreshold;
+        int originalPercentile = percentileThreshold;
 
         // Validate and normalize percentile to expected values (P50, P75, P90)
         if (originalPercentile != 50 && originalPercentile != 75 && originalPercentile != 90
@@ -379,7 +432,8 @@ class KitchenRanker {
                 final double fallbackThreshold = threshold;
 
                 // Apply filter
-                wouldFilter = scored.stream().filter(statusWithScore -> statusWithScore.score <= fallbackThreshold).count();
+                wouldFilter = scored.stream().filter(statusWithScore -> statusWithScore.score <= fallbackThreshold)
+                        .count();
                 if (wouldFilter >= scored.size() && scored.size() > 0) {
                     scored.removeIf(statusWithScore -> statusWithScore.score < fallbackThreshold);
                 } else {
@@ -417,13 +471,13 @@ class KitchenRanker {
             }
         }
     }
-    
+
     /**
      * Applies clustering and diversity filters if configured.
      */
     private List<Status> applyClusteringAndDiversity(List<Status> currentList, FeedRecipe.KitchenConfig config,
-                                                     Map<String, Double> scoreMapForClustering,
-                                                     FeedDecisionLogger logger) {
+            Map<String, Double> scoreMapForClustering,
+            FeedDecisionLogger logger) {
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("similarity_cluster".equals(mod.type)) {
@@ -435,15 +489,16 @@ class KitchenRanker {
         }
         return currentList;
     }
-    
+
     /**
      * Builds final score map and marks hot posts based on P90 threshold.
      */
     private void buildScoreMapAndHotPosts(List<StatusWithScore> scored, Map<String, Double> scoreMap,
-                                         Set<String> hotPostIds, double p90Threshold) {
+            Set<String> hotPostIds, double p90Threshold) {
         final double finalP90Threshold = p90Threshold; // Capture for lambda
         for (StatusWithScore statusWithScore : scored) {
-            Status content = statusWithScore.status.reblog != null ? statusWithScore.status.reblog : statusWithScore.status;
+            Status content = statusWithScore.status.reblog != null ? statusWithScore.status.reblog
+                    : statusWithScore.status;
             if (content.id != null) {
                 scoreMap.put(content.id, statusWithScore.score);
                 // Mark as hot if score > P90 threshold
@@ -453,14 +508,15 @@ class KitchenRanker {
             }
         }
     }
-    
+
     /**
-     * Applies sorting based on configuration (relevance, chronological, or score-based).
+     * Applies sorting based on configuration (relevance, chronological, or
+     * score-based).
      */
     private List<Status> applySorting(List<Status> currentList, FeedRecipe.KitchenConfig config,
-                                     Map<String, Double> scoreMap, java.time.Instant now,
-                                     Map<String, Double> trendScores, TrendAnalyzer.ServerTrendContext serverContext,
-                                     FeedRecipe.KitchenConfig.Modifier trendingMod, FeedDecisionLogger logger) {
+            FeedRecipe.PantryConfig pantryConfig, Map<String, Double> scoreMap, java.time.Instant now,
+            Map<String, Double> trendScores, TrendAnalyzer.ServerTrendContext serverContext,
+            FeedRecipe.KitchenConfig.Modifier trendingMod, FeedDecisionLogger logger) {
         if (config.activeFocusKeywords != null && !config.activeFocusKeywords.isEmpty()) {
             // User has an active "More Like This" focus - apply relevance-based sorting
             logWithTrace("Active focus keywords detected: " + config.activeFocusKeywords);
@@ -476,45 +532,108 @@ class KitchenRanker {
             final FeedRecipe.KitchenConfig.Modifier finalTrendingMod = trendingMod;
             final TrendAnalyzer.ServerTrendContext finalServerContext = serverContext;
 
-            Collections.sort(currentList, createScoreComparator(scoreMap, status -> calculateScore(status, config, now,
-                    finalTrendScores, finalServerContext, finalTrendingMod, null)));
+            Collections.sort(currentList,
+                    createScoreComparator(scoreMap, status -> calculateScore(status, config, pantryConfig, now,
+                            finalTrendScores, finalServerContext, finalTrendingMod, null)));
             return currentList;
         }
     }
-    
+
     /**
      * Calculates a relevance score for a status based on engagement and modifiers.
      */
-    private double calculateScore(Status status, FeedRecipe.KitchenConfig config, java.time.Instant now,
+    private double calculateScore(Status status, FeedRecipe.KitchenConfig config,
+            FeedRecipe.PantryConfig pantryConfig, java.time.Instant now,
             Map<String, Double> trendScores, TrendAnalyzer.ServerTrendContext serverContext,
             FeedRecipe.KitchenConfig.Modifier trendingMod,
             FeedDecisionLogger logger) {
         Status content = status.reblog != null ? status.reblog : status;
 
-        // Time-Based Floor: Calculate post age in hours (minimum 0.1 to avoid division by zero)
+        // Time-Based Floor: Calculate post age in hours (minimum 0.1 to avoid division
+        // by zero)
         double ageHours = 0.1; // Default for posts without date
         if (content.createdAt != null) {
             long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
             ageHours = Math.max(0.1, ageMinutes / 60.0);
         }
 
-        // Time bonus: decays rapidly (1.0 for 1h post, 10.0 for 6min post, 0.1 for 10h post)
-        double timeBonus = 1.0 / ageHours;
-
         // Interaction score: standard formula
         double interactionScore = (content.favouritesCount * 1.0) +
                 (content.reblogsCount * 2.5) +
                 (content.repliesCount * 1.5);
 
-        // Final base score: combines both (addition, not multiplication)
-        // This solves the "Cold Start" problem - new posts without engagement don't have zero score
-        double score = interactionScore + timeBonus;
+        // Time bonus adaptativo: Reduz bônus para janelas longas
+        // Para janelas curtas (<=4h): maxBonus = 20.0 (comportamento original)
+        // Para janelas longas (>=4h): maxBonus = 0.5 (prioriza engajamento sobre
+        // novidade)
+        // CORREÇÃO CRÍTICA: maxBonus < 1.0 garante que posts com engajamento mínimo
+        // (1.0)
+        // vençam posts novos sem engajamento (0.0). Isso resolve o gap de 44.6% na
+        // cobertura
+        // temporal identificado no TIMEWINDOW_ANALYSIS_REPORT.md
+        double maxBonus = 20.0;
+        if (pantryConfig != null && pantryConfig.fetchHoursBack >= 4) {
+            maxBonus = 0.5; // CORREÇÃO CRÍTICA: Deve ser menor que 1.0 para que 1 Fav (1.0) vença a
+                            // novidade pura
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, String.format(
+                        "TimeBonus adaptativo: fetchHoursBack=%d, usando maxBonus=%.1f (prioriza engajamento sobre novidade)",
+                        pantryConfig.fetchHoursBack, maxBonus));
+            }
+        }
+        double timeBonus = maxBonus / (1.0 + ageHours);
+
+        // Raw score: combines interaction and time bonus
+        // This solves the "Cold Start" problem - new posts without engagement don't
+        // have zero score
+        double rawScore = interactionScore + timeBonus;
+
+        // Check if freshness modifier is active - if so, skip the hardcoded decay
+        // The freshness modifier will handle age-based decay, so we don't want to apply
+        // it twice
+        boolean hasFreshnessModifier = false;
+        if (config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0) {
+                    hasFreshnessModifier = true;
+                    break;
+                }
+            }
+        }
+
+        // Apply 12-Hour Half-Life Decay (preserves older hits) ONLY if freshness
+        // modifier is NOT active
+        // If freshness modifier is active, it will handle the decay, so we skip this to
+        // avoid double penalty
+        double score;
+        if (hasFreshnessModifier) {
+            // No hardcoded decay - freshness modifier will handle it
+            score = rawScore;
+            if (BuildConfig.DEBUG) {
+                Log.v(TAG, String.format("KITCHEN: Skipping hardcoded decay (freshness modifier active), rawScore=%.2f",
+                        rawScore));
+            }
+        } else {
+            // Apply 12-Hour Half-Life Decay (preserves older hits)
+            // Instead of linear subtraction, we multiply by decay factor
+            // A post with 200 pts (Trendy) becomes 100 pts after 12h, stays relevant longer
+            // This matches the slower pace of the Fediverse
+            double decayFactor = Math.pow(0.5, ageHours / 12.0);
+            score = rawScore * decayFactor;
+            if (BuildConfig.DEBUG) {
+                Log.v(TAG, String.format("KITCHEN: Applied hardcoded decay (no freshness modifier), decayFactor=%.3f",
+                        decayFactor));
+            }
+        }
 
         if (BuildConfig.DEBUG) {
+            // Log decayFactor: 1.0 if freshness modifier is active (skipped), otherwise
+            // calculated value
+            double loggedDecayFactor = hasFreshnessModifier ? 1.0 : Math.pow(0.5, ageHours / 12.0);
             Log.v(TAG,
                     String.format(
-                            "KITCHEN base_score: id=%s ageHours=%.2f timeBonus=%.2f interactionScore=%.2f baseScore=%.2f",
-                            status.id, ageHours, timeBonus, interactionScore, score));
+                            "KITCHEN base_score: id=%s ageHours=%.2f timeBonus=%.2f interactionScore=%.2f rawScore=%.2f decayFactor=%.3f baseScore=%.2f",
+                            status.id, ageHours, timeBonus, interactionScore, rawScore, loggedDecayFactor, score));
         }
 
         DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
@@ -552,7 +671,8 @@ class KitchenRanker {
                         breakdown.sentimentBoost = boost;
                         if (BuildConfig.DEBUG) {
                             Log.v(TAG,
-                                    String.format("KITCHEN sentiment: id=%s sentiment=%.2f, boost_mult=%.2f, result=%.2f",
+                                    String.format(
+                                            "KITCHEN sentiment: id=%s sentiment=%.2f, boost_mult=%.2f, result=%.2f",
                                             status.id, sentiment, validSentimentBoost, boost));
                         }
                     } else {
@@ -583,7 +703,8 @@ class KitchenRanker {
                             && serverContext.trendingStatusIds.contains(content.id)) {
                         postTrendScore += 5.0;
                         if (BuildConfig.DEBUG) {
-                            Log.v(TAG, "KITCHEN trending: id=" + content.id + " is in GLOBAL TRENDING STATUSES. Boosted.");
+                            Log.v(TAG,
+                                    "KITCHEN trending: id=" + content.id + " is in GLOBAL TRENDING STATUSES. Boosted.");
                         }
                     }
 
@@ -629,9 +750,69 @@ class KitchenRanker {
 
         return score;
     }
-    
+
     /**
-     * Validates a double value, ensuring it's not NaN, Infinity, or negative when not allowed.
+     * Phase 2: Diagnostic Logging for Ranking Issues
+     */
+    private void logRankingDiagnostics(List<Status> rankedList, Map<String, Double> scoreMap,
+            FeedDecisionLogger logger) {
+        if (rankedList.isEmpty())
+            return;
+
+        int total = rankedList.size();
+        int identicalScores = 0;
+        int rankingViolations = 0;
+        List<Double> scores = new ArrayList<>();
+
+        for (int i = 0; i < total; i++) {
+            Status s = rankedList.get(i);
+            Status content = s.reblog != null ? s.reblog : s;
+            Double score = content.id != null ? scoreMap.get(content.id) : 0.0;
+            if (score == null)
+                score = 0.0;
+            scores.add(score);
+
+            if (i > 0) {
+                Status prev = rankedList.get(i - 1);
+                Status prevContent = prev.reblog != null ? prev.reblog : prev;
+                Double prevScore = prevContent.id != null ? scoreMap.get(prevContent.id) : 0.0;
+                if (prevScore == null)
+                    prevScore = 0.0;
+
+                // Check for identical scores
+                if (Math.abs(prevScore - score) < 0.0001) {
+                    identicalScores++;
+                }
+
+                // Check for ranking violations (lower score ranked higher)
+                // Note: This is expected to be 0 after the tie-breaker fix, but good to verify
+                if (score > prevScore + 0.0001) {
+                    rankingViolations++;
+                    logDebug(String.format("RANKING VIOLATION: rank %d (score %.4f) > rank %d (score %.4f)",
+                            i, score, i - 1, prevScore));
+                }
+            }
+        }
+
+        // Calculate stats
+        double min = Collections.min(scores);
+        double max = Collections.max(scores);
+        double avg = scores.stream().mapToDouble(d -> d).average().orElse(0.0);
+
+        // Log diagnostics
+        String diagMsg = String.format(
+                "RANKING DIAGNOSTICS: total=%d, min=%.4f, max=%.4f, avg=%.4f, identical=%d (%.1f%%), violations=%d",
+                total, min, max, avg, identicalScores, (identicalScores * 100.0 / total), rankingViolations);
+        logDebug(diagMsg);
+
+        if (logger != null) {
+            logger.logRankingDiagnostics(total, min, max, avg, identicalScores, rankingViolations);
+        }
+    }
+
+    /**
+     * Validates a double value, ensuring it's not NaN, Infinity, or negative when
+     * not allowed.
      */
     private double validateDouble(double value, boolean allowNegative, double defaultValue) {
         if (Double.isNaN(value) || Double.isInfinite(value)) {
@@ -644,7 +825,7 @@ class KitchenRanker {
         }
         return value;
     }
-    
+
     /**
      * Calculates percentile threshold from a list of scored items.
      */
@@ -667,7 +848,7 @@ class KitchenRanker {
         int index = (int) Math.ceil(percentile / 100.0 * scores.size()) - 1;
         return scores.get(Math.max(0, index));
     }
-    
+
     /**
      * Applies similarity clustering to a list of posts.
      */
@@ -775,7 +956,7 @@ class KitchenRanker {
 
         return finalResult;
     }
-    
+
     /**
      * Applies diversity filter to a list of posts.
      */
@@ -824,7 +1005,7 @@ class KitchenRanker {
 
         return result;
     }
-    
+
     /**
      * Applies relevance-based sorting using saved focus keywords.
      */
@@ -914,9 +1095,10 @@ class KitchenRanker {
 
         return filtered;
     }
-    
+
     /**
-     * Helper for Dynamic Inclusion - checks for strong shared keywords (ignoring fuzzy matches).
+     * Helper for Dynamic Inclusion - checks for strong shared keywords (ignoring
+     * fuzzy matches).
      */
     private boolean hasSignificantSharedTerm(TFIDFCalculator.SparseVector v1, TFIDFCalculator.SparseVector v2) {
         for (String term : v1.vector.keySet()) {
@@ -931,7 +1113,7 @@ class KitchenRanker {
         }
         return false;
     }
-    
+
     /**
      * Generates a cache key for IDF index based on corpus IDs.
      */
@@ -948,13 +1130,14 @@ class KitchenRanker {
             }
         }
 
-        // Use size + first 10 sorted IDs for cache key (balance between uniqueness and performance)
+        // Use size + first 10 sorted IDs for cache key (balance between uniqueness and
+        // performance)
         return String.valueOf(ids.size()) + "_" + ids.stream()
                 .sorted()
                 .limit(10)
                 .collect(java.util.stream.Collectors.joining("_"));
     }
-    
+
     /**
      * Extracts all IDs from a list of posts.
      */
@@ -968,7 +1151,7 @@ class KitchenRanker {
         }
         return ids;
     }
-    
+
     /**
      * Updates the IDF cache with eviction when cache size exceeds limit.
      */
@@ -984,7 +1167,7 @@ class KitchenRanker {
                 new HashMap<>(idfMap),
                 new HashSet<>(postIds)));
     }
-    
+
     /**
      * Creates a chronological comparator for sorting statuses.
      */
@@ -999,7 +1182,7 @@ class KitchenRanker {
             return contentB.createdAt.compareTo(contentA.createdAt);
         };
     }
-    
+
     /**
      * Creates a score-based comparator for sorting statuses.
      */
@@ -1016,10 +1199,36 @@ class KitchenRanker {
             if (scoreB == null)
                 scoreB = fallback != null ? fallback.apply(b) : 0.0;
 
-            return Double.compare(scoreB, scoreA);
+            // Primary sort: by algorithmic score (descending)
+            int scoreComparison = Double.compare(scoreB, scoreA);
+            if (scoreComparison != 0) {
+                return scoreComparison;
+            }
+
+            // Tie-breaker 1: engagement (favorites + reblogs * 2.5 + replies * 1.5)
+            // This ensures posts with higher engagement appear first when scores are tied
+            double engagementA = (contentA.favouritesCount * 1.0) +
+                    (contentA.reblogsCount * 2.5) +
+                    (contentA.repliesCount * 1.5);
+            double engagementB = (contentB.favouritesCount * 1.0) +
+                    (contentB.reblogsCount * 2.5) +
+                    (contentB.repliesCount * 1.5);
+
+            int engagementComparison = Double.compare(engagementB, engagementA);
+            if (engagementComparison != 0) {
+                return engagementComparison;
+            }
+
+            // Tie-breaker 2: most recent first
+            // Final deterministic tie-breaker
+            if (contentB.createdAt == null)
+                return -1;
+            if (contentA.createdAt == null)
+                return 1;
+            return contentB.createdAt.compareTo(contentA.createdAt);
         };
     }
-    
+
     /**
      * Logging helper methods.
      */

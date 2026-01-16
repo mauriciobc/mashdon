@@ -138,40 +138,61 @@ class RankingIssueAnalyzer:
         
         if len(ranked) < 2:
             return issues
+            
+        # Group by score to analyze tie-breakers
+        from itertools import groupby
         
-        # Verificar se scores estão ordenados corretamente
+        # Add final_score to dict for easier access
+        for r in ranked:
+            r['final_score'] = r.get('score_breakdown', {}).get('final_score', 0.0)
+            
+        # Check strict ordering first
         for i in range(len(ranked) - 1):
             current = ranked[i]
             next_item = ranked[i + 1]
             
-            current_score = current.get('score_breakdown', {}).get('final_score', 0.0)
-            next_score = next_item.get('score_breakdown', {}).get('final_score', 0.0)
-            
-            # Problema: score menor tem rank melhor
-            if current_score < next_score:
-                issues.append({
+            # Allow for small floating point differences
+            if current['final_score'] < next_item['final_score'] - 0.0001:
+                 issues.append({
                     'type': 'ranking_order',
                     'rank': current.get('rank'),
                     'post_id': current.get('post_id'),
-                    'score': current_score,
+                    'score': current['final_score'],
                     'next_rank': next_item.get('rank'),
                     'next_post_id': next_item.get('post_id'),
-                    'next_score': next_score,
+                    'next_score': next_item['final_score'],
                     'severity': 'high'
                 })
+
+        # Analyze tie-breaker groups
+        # Note: Since the list is sorted by rank, items with identical scores SHOULD be adjacent
+        # providing the sort is stable/correct. If they are not adjacent, it's a ranking order issue caught above.
+        
+        # Use simple iteration to find groups of identical scores
+        i = 0
+        while i < len(ranked):
+            current_score = ranked[i]['final_score']
+            group = [ranked[i]]
+            j = i + 1
+            while j < len(ranked) and abs(ranked[j]['final_score'] - current_score) < 0.0001:
+                group.append(ranked[j])
+                j += 1
             
-            # Problema: scores idênticos mas ranks diferentes
-            if abs(current_score - next_score) < 0.01 and current.get('rank') != next_item.get('rank'):
+            if len(group) > 1:
+                self.stats['identical_scores'] += len(group)
+                # Check consistency within group (should be sorted by engagement, then recency)
+                # We can't easily check engagement/recency here as we don't have that data in the decision log fully
+                # But we can report the group size
                 issues.append({
-                    'type': 'identical_scores',
-                    'rank': current.get('rank'),
-                    'post_id': current.get('post_id'),
+                    'type': 'tie_breaker_group',
                     'score': current_score,
-                    'next_rank': next_item.get('rank'),
-                    'next_post_id': next_item.get('post_id'),
-                    'severity': 'medium'
+                    'count': len(group),
+                    'ranks': f"{group[0].get('rank')} - {group[-1].get('rank')}",
+                    'severity': 'info'
                 })
-                self.stats['identical_scores'] += 1
+            
+            i = j
+            
         
         # Verificar se há muitos scores zero
         zero_scores = [d for d in ranked if d.get('score_breakdown', {}).get('final_score', 0.0) == 0.0]
@@ -318,9 +339,9 @@ class RankingIssueAnalyzer:
                     lines.append(f"⚠️  [ALTA] Rank {issue['rank']} tem score menor que rank {issue['next_rank']}")
                     lines.append(f"   Post {issue['post_id'][:8]}...: score {issue['score']:.2f}")
                     lines.append(f"   Post {issue['next_post_id'][:8]}...: score {issue['next_score']:.2f}")
-                elif issue['type'] == 'identical_scores':
-                    lines.append(f"⚠️  [MÉDIA] Scores idênticos em ranks diferentes")
-                    lines.append(f"   Rank {issue['rank']} e {issue['next_rank']}: score {issue['score']:.2f}")
+                elif issue['type'] == 'tie_breaker_group':
+                    lines.append(f"ℹ️  [INFO] Grupo de scores idênticos: {issue['count']} posts com score {issue['score']:.4f}")
+                    lines.append(f"   Ranks: {issue['ranks']} (Verificar tie-breakers)")
                 elif issue['type'] == 'too_many_zeros':
                     lines.append(f"⚠️  [ALTA] Muitos scores zero: {issue['count']} ({issue['percentage']:.1f}%)")
                 lines.append("")

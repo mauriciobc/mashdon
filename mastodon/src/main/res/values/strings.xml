@@ -844,6 +844,7 @@
     <string name="feed_chef_sentiment_boost_value_desc">Sentiment boost: %s</string>
     <string name="feed_chef_trending_time_window_value_desc">Trending time window: %s</string>
     <string name="feed_chef_trending_growth_threshold_value_desc">Trending growth threshold: %s</string>
+    <string name="feed_chef_heat_off">Off (Reorder Only)</string>
     <string name="feed_chef_heat_cool">Cool (Show All)</string>
     <string name="feed_chef_heat_warm">Warm (Filtered)</string>
     <string name="feed_chef_heat_hot">Hot (Trending)</string>
@@ -868,7 +869,7 @@
     <string name="feed_chef_kitchen_sort_chronological">Chronological</string>
     <string name="feed_chef_kitchen_sort_algorithmic">Algorithmic</string>
     <string name="feed_chef_kitchen_heat_title">Heat (Engagement Threshold)</string>
-    <string name="feed_chef_kitchen_freshness">Freshness (Decay over 6h)</string>
+    <string name="feed_chef_kitchen_freshness">Consider Age</string>
     <string name="feed_chef_kitchen_heat_content_desc">Engagement threshold heat level</string>
     <string name="feed_chef_share_text" formatted="false">Check out my Feed Chef recipe: %s\n\n%s</string>
     <string name="feed_chef_share_subject">Feed Chef Recipe: %s</string>
@@ -885,4 +886,11 @@
     <string name="feed_chef_pantry_history_title">Fetch History</string>
     <string name="feed_chef_pantry_history_off">Standard (Top Posts only)</string>
     <string name="feed_chef_pantry_fetch_fresh">Include fresh posts</string>
+    <string name="feed_chef_pantry_extended_multiplier_title">Pass 2 Depth (Multiplier)</string>
+    <string name="feed_chef_pantry_extended_multiplier_format">%dx base count</string>
+    <string name="feed_chef_pantry_max_posts_title">Memory Safety Limit</string>
+    <string name="feed_chef_pantry_max_posts_format">Up to %d posts</string>
+    <string name="feed_chef_pantry_max_posts_unlimited">Unlimited (Risk of OOM)</string>
+    <string name="feed_chef_pantry_include_trends">Mix Server Trends</string>
+    <string name="feed_chef_pantry_include_trends_hint">Include trending posts from your server to ensure viral content isn\'t missed</string>
 </resources>
