@@ -51,6 +51,7 @@
 	<string name="profile_joined">Entrou</string>
 	<string name="done">Concluído</string>
 	<string name="loading">Carregando…</string>
+	<string name="load_error_generic">Falha ao carregar conteúdo. Por favor, tente novamente mais tarde.</string>
 	<string name="field_label">Rótulo</string>
 	<string name="field_content">Conteúdo</string>
 	<string name="saving">Salvando…</string>

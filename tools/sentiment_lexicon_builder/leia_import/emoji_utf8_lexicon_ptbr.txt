@@ -37,17 +37,17 @@
 😫	cara cansada
 😴	rosto adormecido
 😌	rosto aliviado
-😛	cara com lingua lingua
-😜	rosto piscando com língua língua
-😝	rosto fechado com língua língua
+😛	cara com língua
+😜	rosto piscando com língua
+😝	rosto fechado com língua
 🤤	cara babando
-😒	sem graça graça rosto
+😒	sem graça
 😓	rosto abatido com suor
 😔	rosto pensativo
 😕	cara confusa
-🙃	cara
+🙃	rosto de cabeça para baixo
 🤑	cara boca dinheiro
-😲	stunned roast stunned
+😲	rosto atônito
 ☹️	cara carrancuda
 ☹	cara carrancuda
 🙁	rosto ligeiramente carrancudo
@@ -140,7 +140,7 @@
 👧	garota
 👧🏻	menina: tom de pele claro
 👧🏼	menina: tom de pele claro médio
-👧🏽	menina: Tom, diodo PE
+👧🏽	menina: tom de pele médio
 👧🏾	menina: tom de pele escuro médio
 👧🏿	menina: tom de pele escuro
 🧑	adulto
@@ -149,7 +149,7 @@
 🧑🏽	adulto: tom de pele médio
 🧑🏾	adulto: tom de pele escuro médio
 🧑🏿	adulto: tom de pele escuro
-👨	man
+👨	homem
 👨🏻	homem: tom de pele claro
 👨🏼	homem: tom de pele claro médio
 👨🏽	homem: tom de pele médio
@@ -537,7 +537,7 @@
 🤴🏼	príncipe: pele clara
 🤴🏽	​​príncipe: tom de pele médio
 🤴🏾	príncipe: tom de pele escuro médio
-🤴🏿	Prince: tom de pele escuro
+🤴🏿	príncipe: tom de pele escuro
 👸	princesa
 👸🏻	princesa: tom de pele claro
 👸🏼	princesa: tom de pele claro médio
@@ -805,7 +805,7 @@
 🧚	fada
 🧚🏻	fada: tom de pele claro
 🧚🏼	fada: tom light pele
-🧚🏽	fada: Tom, diodo PE
+🧚🏽	fada: tom de pele médio
 🧚🏾	fada: tom de pele escuro médio
 🧚🏿	fada: tom de pele escuro
 🧚‍♀️	fada mulher
@@ -865,7 +865,7 @@
 🧜	Merperson
 🧜🏻	Merperson: tom de pele claro
 🧜🏼	Merperson: tom médio claro de pele
-🧜🏽	Moore pessoa: Tom, diodo PE
+🧜🏽	Moore pessoa: tom de pele médio
 🧜🏾	Merperson: tom de pele escuro médio
 🧜🏿	Merperson: tom de pele escuro
 🧜‍♀️	sereia
@@ -895,7 +895,7 @@
 🧝	duende
 🧝🏻	elfo: tom de pele claro
 🧝🏼	elfo: tom leve médio pele
-🧝🏽	ELF: Tom, diodo PE
+🧝🏽	ELF: tom de pele médio
 🧝🏾	elfo: tom de pele escuro médio
 🧝🏿	elfo: tom de pele escuro
 🧝‍♀️	elfa
@@ -965,7 +965,7 @@
 🙎	pessoa fazendo beicinho
 🙎🏻	pessoa fazendo beicinho: tom de pele claro
 🙎🏼	pessoa fazendo beicinho: tom meio claro pele
-🙎🏽	pessoa fazendo beicinho: Tom, diodo PE
+🙎🏽	pessoa fazendo beicinho: tom de pele médio
 🙎🏾	pessoa fazendo beicinho: tom de pele meio escuro
 🙎🏿	pessoa fazendo beicinho: tom de pele escuro
 🙎‍♂️	homem fazendo beicinho
@@ -1115,7 +1115,7 @@
 🙇	pessoa se curvando
 🙇🏻	pessoa se curvando: PE de Tom CLA RO
 🙇🏼	pessoa se curvando: tom médio claro pele
-🙇🏽	pessoa se curvando: Tom, diodo PE
+🙇🏽	pessoa se curvando: tom de pele médio
 🙇🏾	pessoa se curvando: tom médio escuro de pele
 🙇🏿	pessoa se curvando: tom de pele escuro
 🙇‍♂️	curvando-se homem
@@ -1145,7 +1145,7 @@
 🤦	pessoa rostopalming
 🤦🏻	pessoa rostopalming: tom de pele claro
 🤦🏼	rostopalming pessoa: tom medium light pele
-🤦🏽	pessoa ROS para palming: Tom, diodo PE
+🤦🏽	pessoa ROS para palming: tom de pele médio
 🤦🏾	pessoa rostopalming: tom de pele escuro médio
 🤦🏿	pessoa rostopalming: tom de pele escuro
 🤦‍♂️	homem rostopalming
@@ -1205,7 +1205,7 @@
 💆	pessoa recebendo massagem
 💆🏻	pessoa recebendo massagem: tom de pele claro
 💆🏼	pessoa recebendo massagem: tom de pele claro médio
-💆🏽	pessoa recebendo massagem: Tom? diodo PE
+💆🏽	pessoa recebendo massagem: tom de pele médio
 💆🏾	pessoa recebendo massagem: tom de pele meio escuro
 💆🏿	pessoa recebendo massagem: tom de pele escuro
 💆‍♂️	homem recebendo massagem
@@ -1235,7 +1235,7 @@
 💇	pessoa cortando o cabelo
 💇🏻	pessoa cortando o cabelo: tom de pele claro
 💇🏼	pessoa cortando cabelo: tom tom claro
-💇🏽	pessoa cortando cabelo: Tom, diodo PE
+💇🏽	pessoa cortando cabelo: tom de pele médio
 💇🏾	pessoa cortando o cabelo: tom de pele escuro médio
 💇🏿	pessoa cortando o cabelo: tom de pele escuro
 💇‍♂️	homem cortando cabelo
@@ -1265,7 +1265,7 @@
 🚶	pessoa caminhando
 🚶🏻	pessoa caminhando: tom de pele claro
 🚶🏼	pessoa andando: tom médio claro de pele
-🚶🏽	pessoa caminhando: Tom, diodo PE
+🚶🏽	pessoa caminhando: tom de pele médio
 🚶🏾	pessoa caminhando: tom de pele escuro médio
 🚶🏿	pessoa caminhando: tom de pele escuro
 🚶‍♂️	homem caminhando
@@ -1295,7 +1295,7 @@
 🏃	pessoa correndo
 🏃🏻	pessoa correndo: tom de pele claro
 🏃🏼	pessoa correndo: tom leve médio pele
-🏃🏽	pessoa correndo: Tom, diodo PE
+🏃🏽	pessoa correndo: tom de pele médio
 🏃🏾	pessoa correndo: tom de pele escuro médio
 🏃🏿	pessoa correndo: tom de pele escuro
 🏃‍♂️	homem correndo
@@ -1372,7 +1372,7 @@
 🧗	pessoa escalando
 🧗🏻	escalada de pessoa: tom de pele claro
 🧗🏼	pessoa escalando: tom tom de pele clara
-🧗🏽	pessoa escalando: Tom, diodo PE
+🧗🏽	pessoa escalando: tom de pele médio
 🧗🏾	escalada de pessoa: tom de pele escuro médio
 🧗🏿	pessoa escalando: tom de pele escuro
 🧗‍♀️	escalada mulher
@@ -1402,7 +1402,7 @@
 🧘	posição de lótus da pessoa
 🧘🏻	Posição de lótus da pessoa: PE de Tom CLA RO
 🧘🏼	pessoa em posição de lótus: tom médio claro de pele
-🧘🏽	Posição de lótus da pessoa: Tom, diodo PE
+🧘🏽	Posição de lótus da pessoa: tom de pele médio
 🧘🏾	pessoa de posição de lótus: tom escuro medio de pele
 🧘🏿	posição de pessoa de lótus: tom escuro de pele
 🧘‍♀️	mulher em posição de lótus
@@ -1432,13 +1432,13 @@
 🛀	pessoa tomando banho
 🛀🏻	pessoa tomando banho: tom de pele claro
 🛀🏼	pessoa tomando banho: Tom Medio Claro de Pele
-🛀🏽	pessoa tomando banho: Tom, diodo PE
+🛀🏽	pessoa tomando banho: tom de pele médio
 🛀🏾	pessoa tomando banho: tom de pele meio escuro
 🛀🏿	pessoa tomando banho: tom de pele escuro
 🛌	cama de pessoa
 🛌🏻	pessoa de cama: tom de pele claro
 🛌🏼	pessoa de cama: tom médio leve pele
-🛌🏽	cama da pessoa: Tom, diodo PE
+🛌🏽	cama da pessoa: tom de pele médio
 🛌🏾	pessoa de cama: tom de pele escuro médio
 🛌🏿	pessoa de cama: tom de pele escuro
 🕴️	homem de terno levitando
@@ -1464,14 +1464,14 @@
 🏂	snowboarder
 🏂🏻	snowboarder: tom de pele claro
 🏂🏼	snowboarder: tom de pele claro médio
-🏂🏽	snowboarder: Tom é diodo PE
+🏂🏽	snowboarder: tom de pele médio
 🏂🏾	snowboarder: tom de pele escuro médio
 🏂🏿	snowboarder: tom de pele escuro
 🏌️	pessoa jogando golfe
 🏌	pessoa jogando golfe
 🏌🏻	pessoa jogando golfe: tom de pele claro
 🏌🏼	pessoa golfe: tom médio claro de pele
-🏌🏽	pessoa jogando golfe: Tom, diodo PE
+🏌🏽	pessoa jogando golfe: tom de pele médio
 🏌🏾	pessoa jogando golfe: meio tom escuro de pele
 🏌🏿	pessoa jogando golfe: tom de pele escuro
 🏌️‍♂️	jogador de golfe
@@ -1565,7 +1565,7 @@
 🏊	pessoa nadando
 🏊🏻	pessoa nadando: tom de pele claro
 🏊🏼	pessoa nadando: tom tom de pele clara
-🏊🏽	nadando: Tom, diodo PE
+🏊🏽	nadando: tom de pele médio
 🏊🏾	pessoa nadando: tom de pele escuro médio
 🏊🏿	pessoa nadando: tom de pele escuro
 🏊‍♂️	nadador
@@ -1596,7 +1596,7 @@
 ⛹	pessoa quicando bola
 ⛹🏻	bola quicando: tom de pele claro
 ⛹🏼	pessoa jogando bola: tom médio leve pele
-⛹🏽	pessoa jogando bola: Tom, diodo PE
+⛹🏽	pessoa jogando bola: tom de pele médio
 ⛹🏾	pessoa quicando bola: tom médio escuro de pele
 ⛹🏿	bola quicando da pessoa: tom de pele escuro
 ⛹️‍♂️	homem bola quicando
@@ -1631,7 +1631,7 @@
 🏋	pessoa levantando pesos
 🏋🏻	pessoa levantando peso: tom de pele claro
 🏋🏼	pessoa levantando peso: Tom med IOC picante RO's PE
-🏋🏽	pessoa levantando pesos: Tom, diodo PE
+🏋🏽	pessoa levantando pesos: tom de pele médio
 🏋🏾	pessoa levantando pesos: tom de pele escuro médio
 🏋🏿	pessoa levantando pesos: tom de pele escuro
 🏋️‍♂️	homem levantando pesos
@@ -1665,7 +1665,7 @@
 🚴	pessoa de bicicleta
 🚴🏻	ciclismo pessoa: tom de pele claro
 🚴🏼	ciclismo de pessoa: tom light pele
-🚴🏽	Pessoa é melhor do que rei: Tom, diodo PE
+🚴🏽	Pessoa é melhor do que rei: tom de pele médio
 🚴🏾	pessoa a andar de bicicleta: tom de pele meio escuro
 🚴🏿	ciclismo pessoa: tom de pele escuro
 🚴‍♂️	homem de bicicleta
@@ -1695,7 +1695,7 @@
 🚵	pessoa mountain bike
 🚵🏻	Montanha de pessoa é melhor que rei: PE de Tom CLA RO
 🚵🏼	Montanha de pessoa é o melhor que rei: PE de RO de Tom med IOC é mais quente
-🚵🏽	Montanha de pessoa é melhor que rei: Tom, diodo PE
+🚵🏽	Montanha de pessoa é melhor que rei: tom de pele médio
 🚵🏾	pessoa mountain bike: tom de pele meio escuro
 🚵🏿	pessoa mountain bike: tom de pele escuro
 🚵‍♂️	homem de mountain bike
@@ -1897,7 +1897,7 @@
 🤳	selfie
 🤳🏻	selfie: tom de pele claro
 🤳🏼	selfie: tom de pele claro médio
-🤳🏽	auto IE: Tom, diodo PE
+🤳🏽	auto IE: tom de pele médio
 🤳🏾	selfie: tom de pele escuro médio
 🤳🏿	selfie: tom de pele escuro
 💪	bíceps flexionado
@@ -1915,7 +1915,7 @@
 🦶	pé
 🦶🏻	pé: tom de pele claro
 🦶🏼	pé: tom de pele claro médio
-🦶🏽	pé: Tom, diodo PE
+🦶🏽	pé: tom de pele médio
 🦶🏾	pé: tom de pele escuro médio
 🦶🏿	pé: tom de pele escuro
 👈	índice do backmao mão esquerda para a esquerda
@@ -2651,7 +2651,7 @@
 ☀️	Sol
 ☀	Sol
 🌝	rosto de lua cheia
-🌞	sun with face
+🌞	sol com rosto
 ⭐	 Estrela
 🌟	estrela brilhante
 🌠	estrela cadente
@@ -2697,7 +2697,7 @@
 🔥	fogo
 💧	gotícula
 🌊	onda de água
-🎃	γασκ - ο - λαντερν
+🎃	abóbora de halloween
 🎄	árvore de Natal
 🎆	fogos de artifício
 🎇	faísca
@@ -2708,7 +2708,7 @@
 🎊	bola de confete
 🎋	Tanabata
 🎍	decoração de pinho
-🎎	japanese japanese dolls
+🎎	bonecas japonesas
 🎏	serpentina de carpa
 🎐	carrilhão de vento
 🎑	cerimônia de observação da lua

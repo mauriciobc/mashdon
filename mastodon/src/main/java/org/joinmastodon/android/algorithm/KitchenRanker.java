@@ -31,19 +31,12 @@ import java.util.function.Function;
 class KitchenRanker {
     private static final String TAG = "FeedChef_Kitchen";
 
-    private static final double RELEVANCE_HARD_FLOOR = 0.10;
-    private static final double RELEVANCE_TARGET_THRESHOLD = 0.15;
-    private static final double MIN_TERM_WEIGHT_FOR_SHARED_CHECK = 0.8;
-    private static final double MAX_ADDED_BOOST = 2.0;
-    private static final double K_SENSITIVITY = 20.0;
-    private static final int MAX_IDF_CACHE_SIZE = 10;
-    private static final int MAX_POSTS_FOR_CLUSTERING = 50;
+    // Constants moved to FeedChefConstants
 
     private final TrendAnalyzer trendAnalyzer;
     private final SynonymDatabase synonymDatabase;
     private final SimpleSentimentAnalyzer sentimentAnalyzer;
-    private final Map<String, Double> sentimentCache;
-    private final ConcurrentHashMap<String, IdfCacheEntry> idfCache;
+    private final Map<String, IdfCacheEntry> idfCache;
     private final Function<Status, Double> getCachedSentimentFunction;
 
     /**
@@ -106,18 +99,16 @@ class KitchenRanker {
      * @param trendAnalyzer              Trend analyzer for trending calculations
      * @param synonymDatabase            Synonym database for fuzzy matching
      * @param sentimentAnalyzer          Sentiment analyzer
-     * @param sentimentCache             Cache for sentiment analysis results
      * @param idfCache                   Cache for IDF index
      * @param getCachedSentimentFunction Function to get cached sentiment score
      */
     KitchenRanker(TrendAnalyzer trendAnalyzer, SynonymDatabase synonymDatabase,
-            SimpleSentimentAnalyzer sentimentAnalyzer, Map<String, Double> sentimentCache,
-            ConcurrentHashMap<String, IdfCacheEntry> idfCache,
+            SimpleSentimentAnalyzer sentimentAnalyzer,
+            Map<String, IdfCacheEntry> idfCache,
             Function<Status, Double> getCachedSentimentFunction) {
         this.trendAnalyzer = trendAnalyzer;
         this.synonymDatabase = synonymDatabase;
         this.sentimentAnalyzer = sentimentAnalyzer;
-        this.sentimentCache = sentimentCache;
         this.idfCache = idfCache;
         this.getCachedSentimentFunction = getCachedSentimentFunction;
     }
@@ -133,6 +124,8 @@ class KitchenRanker {
      * 
      * @param input         The list of statuses to rank (already filtered by DIET)
      * @param config        The kitchen configuration (modifiers, sort mode)
+     * @param pantryConfig  The pantry configuration (needed for "More Like This"
+     *                      context)
      * @param logger        Decision logger for tracking scoring decisions
      * @param serverContext Cached trending data from server (hashtags, statuses)
      * @return KitchenResult containing ranked list, score map, and hot post IDs
@@ -145,6 +138,18 @@ class KitchenRanker {
 
         java.time.Instant now = java.time.Instant.now();
 
+        // Check for cohort normalization modifier
+        boolean cohortNormalization = config.modifiers != null &&
+                config.modifiers.stream().anyMatch(m -> Boolean.TRUE.equals(m.cohortNormalization));
+
+        Map<Integer, DecisionLog.CohortStats> cohortStatsMap = null;
+        if (cohortNormalization) {
+            cohortStatsMap = calculateCohortStats(input, now);
+            if (logger != null) {
+                logger.logCohortStats(new ArrayList<>(cohortStatsMap.values()));
+            }
+        }
+
         // Calculate trend scores if needed
         TrendAnalysisResult trendAnalysis = calculateTrendScores(input, config, serverContext);
         Map<String, Double> trendScores = trendAnalysis.trendScores;
@@ -153,7 +158,7 @@ class KitchenRanker {
 
         // Calculate scores for all posts
         List<StatusWithScore> scored = calculateAllScores(input, config, pantryConfig, now, trendScores,
-                finalServerContext, trendingMod, logger);
+                finalServerContext, trendingMod, logger, cohortStatsMap);
 
         // Calculate P90 threshold before filtering for hot badge (always calculate,
         // even if heat filter is disabled)
@@ -185,7 +190,7 @@ class KitchenRanker {
             if (content.id != null && !scoreMap.containsKey(content.id)) {
                 // Post is in currentList but not in scoreMap - recalculate score
                 double recalculatedScore = calculateScore(status, config, pantryConfig, now, trendScores,
-                        finalServerContext, trendingMod, null);
+                        finalServerContext, trendingMod, null, cohortStatsMap);
                 scoreMap.put(content.id, recalculatedScore);
             }
         }
@@ -252,11 +257,12 @@ class KitchenRanker {
             Map<String, Double> trendScores,
             TrendAnalyzer.ServerTrendContext serverContext,
             FeedRecipe.KitchenConfig.Modifier trendingMod,
-            FeedDecisionLogger logger) {
+            FeedDecisionLogger logger,
+            Map<Integer, DecisionLog.CohortStats> cohortStats) {
         List<StatusWithScore> scored = new ArrayList<>();
         for (Status s : input) {
             double score = calculateScore(s, config, pantryConfig, now, trendScores, serverContext, trendingMod,
-                    logger);
+                    logger, cohortStats);
             scored.add(new StatusWithScore(s, score));
         }
         return scored;
@@ -534,7 +540,7 @@ class KitchenRanker {
 
             Collections.sort(currentList,
                     createScoreComparator(scoreMap, status -> calculateScore(status, config, pantryConfig, now,
-                            finalTrendScores, finalServerContext, finalTrendingMod, null)));
+                            finalTrendScores, finalServerContext, finalTrendingMod, null, null)));
             return currentList;
         }
     }
@@ -546,14 +552,16 @@ class KitchenRanker {
             FeedRecipe.PantryConfig pantryConfig, java.time.Instant now,
             Map<String, Double> trendScores, TrendAnalyzer.ServerTrendContext serverContext,
             FeedRecipe.KitchenConfig.Modifier trendingMod,
-            FeedDecisionLogger logger) {
+            FeedDecisionLogger logger,
+            Map<Integer, DecisionLog.CohortStats> cohortStats) {
         Status content = status.reblog != null ? status.reblog : status;
 
         // Time-Based Floor: Calculate post age in hours (minimum 0.1 to avoid division
         // by zero)
         double ageHours = 0.1; // Default for posts without date
+        long ageMinutes = 0;
         if (content.createdAt != null) {
-            long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
+            ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
             ageHours = Math.max(0.1, ageMinutes / 60.0);
         }
 
@@ -562,88 +570,114 @@ class KitchenRanker {
                 (content.reblogsCount * 2.5) +
                 (content.repliesCount * 1.5);
 
-        // Time bonus adaptativo: Reduz bônus para janelas longas
-        // Para janelas curtas (<=4h): maxBonus = 20.0 (comportamento original)
-        // Para janelas longas (>=4h): maxBonus = 0.5 (prioriza engajamento sobre
-        // novidade)
-        // CORREÇÃO CRÍTICA: maxBonus < 1.0 garante que posts com engajamento mínimo
-        // (1.0)
-        // vençam posts novos sem engajamento (0.0). Isso resolve o gap de 44.6% na
-        // cobertura
-        // temporal identificado no TIMEWINDOW_ANALYSIS_REPORT.md
-        double maxBonus = 20.0;
-        if (pantryConfig != null && pantryConfig.fetchHoursBack >= 4) {
-            maxBonus = 0.5; // CORREÇÃO CRÍTICA: Deve ser menor que 1.0 para que 1 Fav (1.0) vença a
-                            // novidade pura
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, String.format(
-                        "TimeBonus adaptativo: fetchHoursBack=%d, usando maxBonus=%.1f (prioriza engajamento sobre novidade)",
-                        pantryConfig.fetchHoursBack, maxBonus));
-            }
-        }
-        double timeBonus = maxBonus / (1.0 + ageHours);
-
-        // Raw score: combines interaction and time bonus
-        // This solves the "Cold Start" problem - new posts without engagement don't
-        // have zero score
-        double rawScore = interactionScore + timeBonus;
-
-        // Check if freshness modifier is active - if so, skip the hardcoded decay
-        // The freshness modifier will handle age-based decay, so we don't want to apply
-        // it twice
-        boolean hasFreshnessModifier = false;
-        if (config.modifiers != null) {
-            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
-                if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0) {
-                    hasFreshnessModifier = true;
-                    break;
-                }
-            }
-        }
-
-        // Apply 12-Hour Half-Life Decay (preserves older hits) ONLY if freshness
-        // modifier is NOT active
-        // If freshness modifier is active, it will handle the decay, so we skip this to
-        // avoid double penalty
         double score;
-        if (hasFreshnessModifier) {
-            // No hardcoded decay - freshness modifier will handle it
-            score = rawScore;
+        DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
+
+        // COHORT NORMALIZATION LOGIC
+        if (cohortStats != null) {
+            int cohortId = getCohortId(ageMinutes);
+            DecisionLog.CohortStats stats = cohortStats.get(cohortId);
+
+            double baseScore = 100.0;
+            double zScore = 0.0;
+
+            if (stats != null && stats.stdDev > 0) {
+                zScore = (interactionScore - stats.meanScore) / stats.stdDev;
+                // Normalize: Mean=100, Std=50. Min floor 10.0
+                baseScore = Math.max(10.0, 100.0 + (zScore * 50.0));
+            } else if (stats != null) {
+                // StdDev is 0 (all posts identical), use raw score or baseline
+                baseScore = Math.max(10.0, interactionScore);
+            }
+
+            score = baseScore;
+            breakdown.base = score;
+            breakdown.zScore = zScore;
+            breakdown.cohortId = cohortId;
+
             if (BuildConfig.DEBUG) {
-                Log.v(TAG, String.format("KITCHEN: Skipping hardcoded decay (freshness modifier active), rawScore=%.2f",
-                        rawScore));
+                Log.v(TAG, String.format("KITCHEN cohort: id=%s age=%.1fh cohort=%d z=%.2f base=%.2f",
+                        status.id, ageHours, cohortId, zScore, score));
             }
         } else {
-            // Apply 12-Hour Half-Life Decay (preserves older hits)
-            // Instead of linear subtraction, we multiply by decay factor
-            // A post with 200 pts (Trendy) becomes 100 pts after 12h, stays relevant longer
-            // This matches the slower pace of the Fediverse
-            double decayFactor = Math.pow(0.5, ageHours / 12.0);
-            score = rawScore * decayFactor;
-            if (BuildConfig.DEBUG) {
-                Log.v(TAG, String.format("KITCHEN: Applied hardcoded decay (no freshness modifier), decayFactor=%.3f",
-                        decayFactor));
+            // ORIGINAL LOGIC (Time Bonus + Decay)
+
+            // Time bonus adaptativo: Reduz bônus para janelas longas
+            // Para janelas curtas (<=4h): maxBonus = 20.0 (comportamento original)
+            // Para janelas longas (>=4h): maxBonus = 0.5 (prioriza engajamento sobre
+            // novidade)
+            // CORREÇÃO CRÍTICA: maxBonus < 1.0 garante que posts com engajamento mínimo
+            // (1.0)
+            // vençam posts novos sem engajamento (0.0). Isso resolve o gap de 44.6% na
+            // cobertura
+            // temporal identificado no TIMEWINDOW_ANALYSIS_REPORT.md
+            double maxBonus = 20.0;
+            if (pantryConfig != null && pantryConfig.fetchHoursBack >= 4) {
+                maxBonus = 0.5; // CORREÇÃO CRÍTICA: Deve ser menor que 1.0 para que 1 Fav (1.0) vença a
+                                // novidade pura
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, String.format(
+                            "TimeBonus adaptativo: fetchHoursBack=%d, usando maxBonus=%.1f (prioriza engajamento sobre novidade)",
+                            pantryConfig.fetchHoursBack, maxBonus));
+                }
             }
+            double timeBonus = maxBonus / (1.0 + ageHours);
+
+            // Raw score: combines interaction and time bonus
+            // This solves the "Cold Start" problem - new posts without engagement don't
+            // have zero score
+            double rawScore = interactionScore + timeBonus;
+
+            // Check if freshness modifier is active - if so, skip the hardcoded decay
+            // The freshness modifier will handle age-based decay, so we don't want to apply
+            // it twice
+            boolean hasFreshnessModifier = false;
+            if (config.modifiers != null) {
+                for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                    if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0) {
+                        hasFreshnessModifier = true;
+                        break;
+                    }
+                }
+            }
+
+            // Apply 12-Hour Half-Life Decay (preserves older hits) ONLY if freshness
+            // modifier is NOT active
+            // If freshness modifier is active, it will handle the decay, so we skip this to
+            // avoid double penalty
+            if (hasFreshnessModifier) {
+                // No hardcoded decay - freshness modifier will handle it
+                score = rawScore;
+                if (BuildConfig.DEBUG) {
+                    Log.v(TAG,
+                            String.format(
+                                    "KITCHEN: Skipping hardcoded decay (freshness modifier active), rawScore=%.2f",
+                                    rawScore));
+                }
+            } else {
+                // Apply 12-Hour Half-Life Decay (preserves older hits)
+                // Instead of linear subtraction, we multiply by decay factor
+                // A post with 200 pts (Trendy) becomes 100 pts after 12h, stays relevant longer
+                // This matches the slower pace of the Fediverse
+                double decayFactor = Math.pow(0.5, ageHours / 12.0);
+                score = rawScore * decayFactor;
+                if (BuildConfig.DEBUG) {
+                    Log.v(TAG,
+                            String.format("KITCHEN: Applied hardcoded decay (no freshness modifier), decayFactor=%.3f",
+                                    decayFactor));
+                }
+            }
+
+            breakdown.base = score;
         }
 
-        if (BuildConfig.DEBUG) {
-            // Log decayFactor: 1.0 if freshness modifier is active (skipped), otherwise
-            // calculated value
-            double loggedDecayFactor = hasFreshnessModifier ? 1.0 : Math.pow(0.5, ageHours / 12.0);
-            Log.v(TAG,
-                    String.format(
-                            "KITCHEN base_score: id=%s ageHours=%.2f timeBonus=%.2f interactionScore=%.2f rawScore=%.2f decayFactor=%.3f baseScore=%.2f",
-                            status.id, ageHours, timeBonus, interactionScore, rawScore, loggedDecayFactor, score));
-        }
-
-        DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
-        breakdown.base = score;
-
+        // Modifiers apply to BOTH methods
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0
                         && content.createdAt != null) {
-                    long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
+                    // ageMinutes is already calculated at function start
+
                     if (ageMinutes < 0) {
                         breakdown.freshnessFactor = 1.0;
                         if (BuildConfig.DEBUG) {
@@ -715,7 +749,8 @@ class KitchenRanker {
 
                     if (postTrendScore >= threshold) {
                         // Soft Saturation using Hill Equation
-                        double boost = 1.0 + (MAX_ADDED_BOOST * (postTrendScore / (postTrendScore + K_SENSITIVITY)));
+                        double boost = 1.0 + (FeedChefConstants.MAX_ADDED_BOOST
+                                * (postTrendScore / (postTrendScore + FeedChefConstants.K_SENSITIVITY)));
 
                         score *= boost;
 
@@ -846,7 +881,8 @@ class KitchenRanker {
 
         Collections.sort(scores);
         int index = (int) Math.ceil(percentile / 100.0 * scores.size()) - 1;
-        return scores.get(Math.max(0, index));
+        // Ensure index is within valid bounds
+        return scores.get(Math.min(scores.size() - 1, Math.max(0, index)));
     }
 
     /**
@@ -859,7 +895,7 @@ class KitchenRanker {
             return posts;
 
         List<Status> postsToCluster = posts;
-        if (posts.size() > MAX_POSTS_FOR_CLUSTERING) {
+        if (posts.size() > FeedChefConstants.MAX_POSTS_FOR_CLUSTERING) {
             // Sort by score (highest first) and take top N
             postsToCluster = posts.stream()
                     .sorted((s1, s2) -> {
@@ -869,7 +905,7 @@ class KitchenRanker {
                         Double score2 = scoreMap.getOrDefault(c2.id, 0.0);
                         return Double.compare(score2, score1); // Descending order
                     })
-                    .limit(MAX_POSTS_FOR_CLUSTERING)
+                    .limit(FeedChefConstants.MAX_POSTS_FOR_CLUSTERING)
                     .collect(java.util.stream.Collectors.toList());
             Log.i(TAG, String.format(
                     "Clustering: Limited from %d to top %d posts by score to improve performance",
@@ -948,10 +984,10 @@ class KitchenRanker {
 
         finalResult.addAll(nonIncludedPosts);
 
-        if (posts.size() > MAX_POSTS_FOR_CLUSTERING) {
+        if (posts.size() > FeedChefConstants.MAX_POSTS_FOR_CLUSTERING) {
             Log.i(TAG, String.format(
                     "Clustering: Limited subset of %d posts for performance, but retained all %d original posts",
-                    MAX_POSTS_FOR_CLUSTERING, finalResult.size()));
+                    FeedChefConstants.MAX_POSTS_FOR_CLUSTERING, finalResult.size()));
         }
 
         return finalResult;
@@ -987,9 +1023,13 @@ class KitchenRanker {
             if (allow) {
                 // Track instance counts for logging
                 if (s.account != null && s.account.url != null) {
-                    String host = java.net.URI.create(s.account.url).getHost();
-                    if (host != null) {
-                        instanceCounts.put(host, instanceCounts.getOrDefault(host, 0) + 1);
+                    try {
+                        String host = java.net.URI.create(s.account.url).getHost();
+                        if (host != null) {
+                            instanceCounts.put(host, instanceCounts.getOrDefault(host, 0) + 1);
+                        }
+                    } catch (IllegalArgumentException e) {
+                        Log.w(TAG, "Malformed account URL in diversity filter: " + s.account.url);
                     }
                 }
             }
@@ -1063,9 +1103,9 @@ class KitchenRanker {
             double similarity = comparator.getScore(s.id);
             boolean keep = false;
 
-            if (similarity >= RELEVANCE_TARGET_THRESHOLD) {
+            if (similarity >= FeedChefConstants.RELEVANCE_TARGET_THRESHOLD) {
                 keep = true;
-            } else if (similarity > RELEVANCE_HARD_FLOOR) {
+            } else if (similarity > FeedChefConstants.RELEVANCE_HARD_FLOOR) {
                 // Dynamic Inclusion: Check for at least one strong shared keyword
                 TFIDFCalculator.SparseVector candidateVector = feedVectors.get(s.id);
                 if (candidateVector != null && hasSignificantSharedTerm(referenceVector, candidateVector)) {
@@ -1081,7 +1121,8 @@ class KitchenRanker {
         }
 
         logWithTrace(String.format("Relevance Filter: kept %d, dropped %d (threshold=%.2f, floor=%.2f)",
-                filtered.size(), droppedCount, RELEVANCE_TARGET_THRESHOLD, RELEVANCE_HARD_FLOOR));
+                filtered.size(), droppedCount, FeedChefConstants.RELEVANCE_TARGET_THRESHOLD,
+                FeedChefConstants.RELEVANCE_HARD_FLOOR));
 
         Collections.sort(filtered, comparator);
 
@@ -1104,7 +1145,7 @@ class KitchenRanker {
         for (String term : v1.vector.keySet()) {
             // Ignore weak terms (synonyms/trigrams/low-weight keywords) for this check
             Double weight = v1.vector.get(term);
-            if (weight == null || weight < MIN_TERM_WEIGHT_FOR_SHARED_CHECK)
+            if (weight == null || weight < FeedChefConstants.MIN_TERM_WEIGHT_FOR_SHARED_CHECK)
                 continue;
 
             if (v2.vector.containsKey(term)) {
@@ -1152,17 +1193,10 @@ class KitchenRanker {
         return ids;
     }
 
-    /**
-     * Updates the IDF cache with eviction when cache size exceeds limit.
-     */
     private void updateIdfCache(String corpusHash, Map<String, Double> idfMap, Set<String> postIds) {
-        // Evict oldest entry if at capacity (simple eviction, not strictly LRU)
-        if (idfCache.size() >= MAX_IDF_CACHE_SIZE) {
-            // Remove first available key (approximate FIFO)
-            String keyToRemove = idfCache.keySet().iterator().next();
-            idfCache.remove(keyToRemove);
-        }
         // Store entry atomically with defensive copies to ensure thread safety
+        // Eviction is handled automatically by the synchronized LinkedHashMap in
+        // FeedEngineImpl
         idfCache.put(corpusHash, new IdfCacheEntry(
                 new HashMap<>(idfMap),
                 new HashSet<>(postIds)));
@@ -1238,5 +1272,96 @@ class KitchenRanker {
 
     private void logDebug(String message) {
         Log.d(TAG, message);
+    }
+
+    /**
+     * Calculates cohort statistics for Z-score normalization.
+     */
+    private Map<Integer, DecisionLog.CohortStats> calculateCohortStats(List<Status> input, java.time.Instant now) {
+        Map<Integer, DecisionLog.CohortStats> statsMap = new HashMap<>();
+        Map<Integer, List<Double>> cohortScores = new HashMap<>();
+
+        // Define buckets to ensure they exist even if empty
+        // 0: 0-2h, 1: 2-6h, 2: 6-12h, 3: 12h+
+        for (int i = 0; i < 4; i++) {
+            statsMap.put(i, new DecisionLog.CohortStats());
+            statsMap.get(i).id = i;
+            cohortScores.put(i, new ArrayList<>());
+        }
+
+        // Populate buckets
+        for (Status s : input) {
+            Status content = s.reblog != null ? s.reblog : s;
+            long ageMinutes = 0;
+            if (content.createdAt != null) {
+                ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
+            }
+
+            // Handle future posts (negative age) by clamping to 0
+            if (ageMinutes < 0)
+                ageMinutes = 0;
+
+            int cohortId = getCohortId(ageMinutes);
+
+            // Calculate raw interaction score - MUST MATCH calculateScore logic for
+            // consistency
+            double interactionScore = (content.favouritesCount * 1.0) +
+                    (content.reblogsCount * 2.5) +
+                    (content.repliesCount * 1.5);
+
+            cohortScores.get(cohortId).add(interactionScore);
+
+            DecisionLog.CohortStats stats = statsMap.get(cohortId);
+            stats.count++;
+
+            // Update min/max age range for logging
+            if (stats.count == 1) {
+                stats.minAgeMinutes = ageMinutes;
+                stats.maxAgeMinutes = ageMinutes;
+            } else {
+                stats.minAgeMinutes = Math.min(stats.minAgeMinutes, ageMinutes);
+                stats.maxAgeMinutes = Math.max(stats.maxAgeMinutes, ageMinutes);
+            }
+        }
+
+        // Compute stats
+        for (int i = 0; i < 4; i++) {
+            List<Double> scores = cohortScores.get(i);
+            DecisionLog.CohortStats stats = statsMap.get(i);
+
+            if (scores.isEmpty()) {
+                stats.meanScore = 0.0;
+                stats.stdDev = 1.0; // Avoid div by zero
+            } else {
+                double sum = 0.0;
+                for (double val : scores) {
+                    sum += val;
+                }
+                stats.meanScore = sum / scores.size();
+
+                double sumSqDiff = 0.0;
+                for (double val : scores) {
+                    sumSqDiff += Math.pow(val - stats.meanScore, 2);
+                }
+                stats.stdDev = Math.sqrt(sumSqDiff / scores.size());
+
+                // Avoid zero stdDev or very small stdDev
+                if (stats.stdDev < 1.0) {
+                    stats.stdDev = 1.0;
+                }
+            }
+        }
+
+        return statsMap;
+    }
+
+    private int getCohortId(long ageMinutes) {
+        if (ageMinutes < 120)
+            return 0; // 0-2h (Fresh)
+        if (ageMinutes < 360)
+            return 1; // 2-6h (Recent)
+        if (ageMinutes < 720)
+            return 2; // 6-12h (Shift)
+        return 3; // 12h+ (Daily/Archive)
     }
 }

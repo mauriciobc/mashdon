@@ -32,7 +32,7 @@ class DietFilter {
     private final NetworkReachCalculator networkReachCalculator;
     private final SimpleSentimentAnalyzer sentimentAnalyzer;
     private final AtomicReference<List<Pattern>> keywordBlocklistPatternsRef;
-    private final Map<String, Double> sentimentCache;
+    private final Map<String, SentimentCacheEntry> sentimentCache;
 
     /**
      * Creates a new DietFilter instance.
@@ -47,7 +47,7 @@ class DietFilter {
     DietFilter(String accountID, NetworkReachCalculator networkReachCalculator,
             SimpleSentimentAnalyzer sentimentAnalyzer,
             AtomicReference<List<Pattern>> keywordBlocklistPatternsRef,
-            Map<String, Double> sentimentCache) {
+            Map<String, SentimentCacheEntry> sentimentCache) {
         this.accountID = accountID;
         this.networkReachCalculator = networkReachCalculator;
         this.sentimentAnalyzer = sentimentAnalyzer;
@@ -385,8 +385,24 @@ class DietFilter {
         if (content.id == null) {
             return sentimentAnalyzer.analyzeSentiment(content);
         }
-        return sentimentCache.computeIfAbsent(
-                content.id,
-                id -> sentimentAnalyzer.analyzeSentiment(content));
+        SentimentCacheEntry entry = sentimentCache.get(content.id);
+        if (entry != null) {
+            // No expiration check here? DietFilter should probably respect expiration or
+            // assume maintained by FeedEngine.
+            // But FeedEngine maintains it.
+            // Just return score.
+            return entry.score;
+        }
+        // If not in cache, compute but DO NOT CACHE locally?
+        // Original code computed if absent.
+        // If we change it to computeIfAbsent here, we need to create new
+        // SentimentCacheEntry.
+        // But DietFilter shouldn't create entries with timestamps ideally, or it can.
+        // FeedEngineImpl shares the map.
+        // Let's replicate FeedEngine logic or just compute.
+        // "computed if not cached"
+        double score = sentimentAnalyzer.analyzeSentiment(content);
+        sentimentCache.put(content.id, new SentimentCacheEntry(score, System.currentTimeMillis()));
+        return score;
     }
 }

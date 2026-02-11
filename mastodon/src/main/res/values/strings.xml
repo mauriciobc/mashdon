@@ -58,6 +58,7 @@
 	<string name="profile_joined">Joined</string>
 	<string name="done">Done</string>
 	<string name="loading">Loading…</string>
+	<string name="load_error_generic">Failed to load content. Please try again later.</string>
 	<string name="loading_feed_preview">Loading feed preview</string>
 	<string name="feed_preview_title">Feed Preview</string>
 	<string name="feed_preview_description">Here is a taste of your feed based on current settings.</string>
@@ -893,4 +894,6 @@
     <string name="feed_chef_pantry_max_posts_unlimited">Unlimited (Risk of OOM)</string>
     <string name="feed_chef_pantry_include_trends">Mix Server Trends</string>
     <string name="feed_chef_pantry_include_trends_hint">Include trending posts from your server to ensure viral content isn\'t missed</string>
+    <string name="feed_chef_smart_age_normalization">Smart Age Normalization</string>
+    <string name="feed_chef_smart_age_normalization_desc">Fairly compare new posts against older viral hits</string>
 </resources>

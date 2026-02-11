@@ -243,6 +243,12 @@ public class FeedDecisionLogger {
         }
     }
 
+    public void logCohortStats(java.util.List<DecisionLog.CohortStats> stats) {
+        if (currentLog != null && currentLog.stages != null && currentLog.stages.kitchen != null) {
+            currentLog.stages.kitchen.cohortStats = stats;
+        }
+    }
+
     public void updateKitchenRanks(java.util.List<Status> finalFeed) {
         if (currentLog == null || currentLog.stages == null || currentLog.stages.kitchen == null)
             return;

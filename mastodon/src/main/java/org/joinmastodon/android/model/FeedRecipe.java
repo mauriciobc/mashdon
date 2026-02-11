@@ -262,6 +262,10 @@ public class FeedRecipe extends BaseModel {
             public Integer timeWindowHours;
             @SerializedName("growth_threshold")
             public Double growthThreshold;
+            @SerializedName("cohort_normalization")
+            public Boolean cohortNormalization;
+            @SerializedName("normalization_strength")
+            public Double normalizationStrength;
         }
     }
 

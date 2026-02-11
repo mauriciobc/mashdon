@@ -25,7 +25,7 @@ public class BackgroundJobCoordinator {
     private volatile boolean isShutdown = false;
 
     private BackgroundJobCoordinator() {
-        backgroundExecutor = Executors.newFixedThreadPool(2, r -> {
+        backgroundExecutor = Executors.newFixedThreadPool(4, r -> {
             Thread t = new Thread(r, "BackgroundJobCoordinator");
             t.setDaemon(true);
             t.setPriority(Thread.MIN_PRIORITY);

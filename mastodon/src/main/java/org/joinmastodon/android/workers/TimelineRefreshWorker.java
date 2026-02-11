@@ -59,7 +59,7 @@ public class TimelineRefreshWorker {
 
         try {
             FeedRecipeStorage storage = new FeedRecipeStorage(
-                org.joinmastodon.android.MastodonApp.context, accountID);
+                    org.joinmastodon.android.MastodonApp.context, accountID);
             FeedRecipe recipe = storage.getRecipeById(recipeId).orElse(null);
 
             if (recipe == null) {
@@ -89,7 +89,7 @@ public class TimelineRefreshWorker {
                 @Override
                 public void onCompleteWithResult(FeedResult feedResult) {
                     Log.d(TAG, "Recipe refresh completed with " +
-                        (feedResult.items != null ? feedResult.items.size() : 0) + " items");
+                            (feedResult.items != null ? feedResult.items.size() : 0) + " items");
                     result.set(feedResult.items != null ? feedResult.items : new ArrayList<>());
                     latch.countDown();
                 }
@@ -118,8 +118,8 @@ public class TimelineRefreshWorker {
             List<Status> statuses = result.get();
             if (statuses != null && !statuses.isEmpty()) {
                 AccountSessionManager.get(accountID)
-                    .getCacheController()
-                    .putHomeTimeline(statuses, true);
+                        .getCacheController()
+                        .putHomeTimeline(statuses, true);
                 Log.d(TAG, "Cached " + statuses.size() + " statuses from recipe refresh");
             }
 
@@ -133,6 +133,12 @@ public class TimelineRefreshWorker {
     public static void enqueueRefresh(String accountId, String recipeId) {
         if (accountId == null) {
             Log.e(TAG, "Cannot enqueue refresh - null accountId");
+            return;
+        }
+
+        if (recipeId == null || recipeId.isEmpty()) {
+            Log.w(TAG,
+                    "Ignoring enqueueRefresh for null/empty recipeId (algorithmic timeline refresh not supported via worker)");
             return;
         }
 

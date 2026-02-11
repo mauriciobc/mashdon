@@ -6,7 +6,13 @@ LOG_FILE="${1:-timewindow_analysis_*.log}"
 
 # Se for um padrão, pegar o mais recente
 if [[ "$LOG_FILE" == *"*"* ]]; then
-    LOG_FILE=$(ls -t $LOG_FILE 2>/dev/null | head -1)
+    shopt -s nullglob
+    files=($LOG_FILE)
+    if [ ${#files[@]} -gt 0 ]; then
+        LOG_FILE=$(ls -t "${files[@]}" | head -1)
+    else
+        LOG_FILE=""
+    fi
 fi
 
 if [ ! -f "$LOG_FILE" ]; then
@@ -61,7 +67,7 @@ if grep -q "Extended fetch.*completed" "$LOG_FILE"; then
     grep "Extended fetch.*completed" "$LOG_FILE" | tail -3 | sed 's/^/   /'
     
     # Extrair fetchHoursBack
-    FETCH_HOURS=$(grep -oP "Extended fetch.*hours=\K[0-9]+" "$LOG_FILE" | head -1)
+    FETCH_HOURS=$(grep "Extended fetch.*hours=" "$LOG_FILE" | sed -n 's/.*hours=\([0-9]*\).*/\1/p' | head -1)
     if [ ! -z "$FETCH_HOURS" ]; then
         echo "   Janela configurada: ${FETCH_HOURS} horas"
     fi
@@ -79,7 +85,7 @@ if [ -z "$KITCHEN_LOGS" ]; then
     echo "   Certifique-se de que a timeline Feed Chef foi atualizada"
 else
     # Calcular estatísticas de ageHours
-    echo "$KITCHEN_LOGS" | grep -oP 'ageHours=\K[0-9.]+' | awk '
+    echo "$KITCHEN_LOGS" | grep -oP 'ageHours=\K[0-9.]+' | awk -v expected_window="${FETCH_HOURS:-12}" '
     BEGIN {
         print "   Calculando estatísticas..."
     }
@@ -92,10 +98,13 @@ else
     }
     END {
         if (NR > 0) {
-            asort(ages)
-            median = (NR % 2 == 0) ? (ages[NR/2] + ages[NR/2+1])/2 : ages[int(NR/2)+1]
+            # Manual sort for POSIX compatibility
+            n = NR
+            for (i = 1; i <= n; i++)
+                for (j = i + 1; j <= n; j++)
+                    if (ages[i] > ages[j]) { t = ages[i]; ages[i] = ages[j]; ages[j] = t }
+            median = (n % 2 == 0) ? (ages[n/2] + ages[n/2+1])/2 : ages[int(n/2)+1]
             window = max - min
-            expected_window = '${FETCH_HOURS:-12}'
             coverage = expected_window > 0 ? (window/expected_window)*100 : 0
             
             printf "   Total de posts: %d\n", NR
@@ -123,6 +132,9 @@ else
             print "   Nenhum dado encontrado"
         }
     }'
+            print "   Nenhum dado encontrado"
+        }
+    }'
 fi
 echo ""
 
@@ -144,15 +156,20 @@ if [ -n "$KITCHEN_LOGS" ]; then
         if (total > 0) {
             printf "   %-10s %6s %8s\n", "Faixa", "Posts", "Percentual"
             printf "   %-10s %6s %8s\n", "--------", "------", "---------"
-            for(b in buckets) {
+            
+            # Sort buckets by count descending (requires gawk)
+            n = asorti(buckets, sorted_keys, "@val_num_desc")
+            for (i = 1; i <= n; i++) {
+                b = sorted_keys[i]
                 printf "   %-10s %6d %7.1f%%\n", b, buckets[b], (buckets[b]/total)*100
             }
+            
             printf "   %-10s %6s %8s\n", "--------", "------", "---------"
             printf "   %-10s %6d\n", "Total", total
         } else {
             print "   Nenhum dado encontrado"
         }
-    }' | sort -k2 -rn
+    }'
 else
     echo "   ⚠️  Nenhum dado disponível"
 fi
@@ -166,8 +183,8 @@ echo "2. ALGORITHMIC TIMELINE"
 echo "=========================================="
 echo ""
 
-ALGO_COUNT=$(echo "$ALGO_LOGS" | wc -l)
-if [ "$ALGO_COUNT" -gt 0 ]; then
+if [ -n "$ALGO_LOGS" ]; then
+    ALGO_COUNT=$(echo "$ALGO_LOGS" | wc -l)
     echo "✅ Logs do Algorithmic Timeline encontrados: $ALGO_COUNT linhas"
     echo ""
     echo "   Nota: O Algorithmic Timeline não usa Extended Fetch"
@@ -176,6 +193,7 @@ if [ "$ALGO_COUNT" -gt 0 ]; then
     echo "   Últimas linhas de log:"
     echo "$ALGO_LOGS" | tail -5 | sed 's/^/   /'
 else
+    ALGO_COUNT=0
     echo "⚠️  Nenhum log específico do Algorithmic Timeline encontrado"
     echo "   (Isso é esperado se a timeline não foi atualizada durante a captura)"
 fi
@@ -190,7 +208,7 @@ echo "=========================================="
 echo ""
 
 FEEDCHEF_POSTS=$(echo "$KITCHEN_LOGS" | grep -c "KITCHEN base_score" || echo "0")
-ALGO_LINES=$(echo "$ALGO_LOGS" | wc -l)
+ALGO_LINES=$(echo "$ALGO_LOGS" | grep -c . || echo 0)
 
 echo "Feed Chef 'Fed Trendy':"
 echo "   Posts analisados: $FEEDCHEF_POSTS"

@@ -52,49 +52,9 @@ import java.io.IOException;
 
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
-import org.joinmastodon.android.ui.text.HtmlParser;
 
 public class FeedEngineImpl implements FeedEngine {
     private static final String TAG = "FeedChef_Engine";
-
-    /**
-     * Duration to cache server trends to prevent rate limiting.
-     * Based on Mastodon API rate limits: 300 requests/5min authenticated.
-     * fetchServerTrends makes 2 requests (hashtags + statuses), so 4-minute
-     * refresh interval uses ~30 requests/hour, well below the limit.
-     */
-    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-
-    /**
-     * Interval for background refresh of trending data.
-     * Refreshes slightly before cache expires to ensure fresh data is always
-     * available.
-     * Based on rate limiting: 300 requests/5min authenticated, fetchServerTrends
-     * uses 2 requests.
-     */
-    private static final long TREND_REFRESH_INTERVAL_MS = 4 * 60 * 1000; // 4 minutes
-
-    /**
-     * Duration to cache "More Like This" search results to prevent rate limiting
-     * from repeated pull-to-refresh.
-     */
-    private static final long MORE_LIKE_THIS_CACHE_DURATION_MS = 30 * 1000; // 30 seconds
-
-    /**
-     * Relevance similarity thresholds for "More Like This" feature.
-     * HARD_FLOOR: Minimum similarity to consider (posts below this are always
-     * filtered)
-     * TARGET_THRESHOLD: Preferred similarity threshold (posts above this are always
-     * included)
-     */
-    private static final double RELEVANCE_HARD_FLOOR = 0.10;
-    private static final double RELEVANCE_TARGET_THRESHOLD = 0.15;
-
-    /**
-     * Minimum term weight for shared keyword check in relevance filtering.
-     * Used to identify "strong" keywords vs synonyms/trigrams.
-     */
-    private static final double MIN_TERM_WEIGHT_FOR_SHARED_CHECK = 0.8;
 
     private final String accountID;
     private final NetworkReachCalculator networkReachCalculator;
@@ -114,43 +74,11 @@ public class FeedEngineImpl implements FeedEngine {
     private final ScheduledExecutorService scheduledExecutor;
     private final AtomicReference<Future<?>> currentTask = new AtomicReference<>();
 
-    /**
-     * Scheduled task for background refresh of trending data.
-     */
-    private volatile java.util.concurrent.ScheduledFuture<?> trendRefreshTask = null;
+    // New services
+    private final TrendingService trendingService;
+    private final KeywordPatternManager keywordPatternManager;
 
-    /**
-     * Wrapper class for cached server trends and timestamp.
-     * Ensures atomic read/write of both fields together.
-     */
-    private static class TrendCache {
-        final TrendAnalyzer.ServerTrendContext trends;
-        final long timestamp;
-
-        TrendCache(TrendAnalyzer.ServerTrendContext trends, long timestamp) {
-            this.trends = trends;
-            this.timestamp = timestamp;
-        }
-    }
-
-    /**
-     * Cached server trends to reduce API calls.
-     * Wrapped in TrendCache for atomic read/write of both trends and timestamp
-     * together.
-     */
-    private final AtomicReference<TrendCache> cachedServerTrendsRef = new AtomicReference<>(new TrendCache(null, 0));
-
-    /**
-     * Pre-compiled regex patterns for keyword blocklist filtering.
-     * Compiled once per processFeed call to avoid recompilation in hot loop.
-     * 
-     * Uses AtomicReference for compatibility with DietFilter, which expects
-     * AtomicReference<List<Pattern>> in its constructor. DietFilter only performs
-     * get() operations, so this could theoretically be simplified to volatile,
-     * but AtomicReference is maintained for API compatibility.
-     */
-    private final AtomicReference<List<Pattern>> keywordBlocklistPatternsRef = new AtomicReference<>(
-            Collections.emptyList());
+    private String lastRecipeId = null;
 
     /**
      * Cache for IDF index to avoid recalculation when corpus hasn't changed.
@@ -160,14 +88,14 @@ public class FeedEngineImpl implements FeedEngine {
      * LRU eviction is handled manually in updateIdfCache() since ConcurrentHashMap
      * doesn't support removeEldestEntry().
      */
-    private static final int MAX_IDF_CACHE_SIZE = 10; // Limit cache size
-
-    private final ConcurrentHashMap<String, KitchenRanker.IdfCacheEntry> idfCache = new ConcurrentHashMap<>();
-
-    /**
-     * Maximum size for "More Like This" cache to prevent memory leaks.
-     */
-    private static final int MORE_LIKE_THIS_CACHE_MAX_SIZE = 50;
+    private final Map<String, KitchenRanker.IdfCacheEntry> idfCache = Collections.synchronizedMap(
+            new LinkedHashMap<String, KitchenRanker.IdfCacheEntry>(FeedChefConstants.MAX_IDF_CACHE_SIZE + 1, 0.75f,
+                    true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, KitchenRanker.IdfCacheEntry> eldest) {
+                    return size() > FeedChefConstants.MAX_IDF_CACHE_SIZE;
+                }
+            });
 
     /**
      * Cache for "More Like This" search results to prevent rate limiting.
@@ -180,16 +108,22 @@ public class FeedEngineImpl implements FeedEngine {
                 @Override
                 protected boolean removeEldestEntry(Map.Entry<String, PantryFetcher.CachedSearchResult> eldest) {
                     // Remove eldest entry if cache exceeds max size
-                    return size() > MORE_LIKE_THIS_CACHE_MAX_SIZE;
+                    return size() > FeedChefConstants.MORE_LIKE_THIS_CACHE_MAX_SIZE; // Use constant from new class?
                 }
             });
 
     /**
      * Cache for sentiment analysis results to avoid recomputation.
-     * Key: status ID, Value: sentiment score
-     * Cleared at the start of each processFeed call to avoid stale data.
+     * Key: status ID, Value: Cache entry with score and timestamp
      */
-    private final Map<String, Double> sentimentCache = new ConcurrentHashMap<>();
+    private final Map<String, SentimentCacheEntry> sentimentCache = Collections.synchronizedMap(
+            new LinkedHashMap<String, SentimentCacheEntry>(FeedChefConstants.MAX_SENTIMENT_CACHE_SIZE + 1, 0.75f,
+                    true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, SentimentCacheEntry> eldest) {
+                    return size() > FeedChefConstants.MAX_SENTIMENT_CACHE_SIZE;
+                }
+            });
 
     /**
      * Creates a new FeedEngine instance for the specified account.
@@ -227,12 +161,16 @@ public class FeedEngineImpl implements FeedEngine {
         this.rateLimitTracker = new RateLimitTracker();
         // Initialize pantry fetcher with shared cache and rate limit tracker
         this.pantryFetcher = new PantryFetcher(accountID, scheduledExecutor, moreLikeThisCache, rateLimitTracker);
+
+        this.keywordPatternManager = new KeywordPatternManager();
+        this.trendingService = new TrendingService(pantryFetcher, scheduledExecutor);
+
         // Initialize diet filter with shared dependencies
         this.dietFilter = new DietFilter(accountID, networkReachCalculator, sentimentAnalyzer,
-                keywordBlocklistPatternsRef, sentimentCache);
+                keywordPatternManager.getPatternsRef(), sentimentCache);
         // Initialize kitchen ranker with shared dependencies
         this.kitchenRanker = new KitchenRanker(trendAnalyzer, synonymDatabase, sentimentAnalyzer,
-                sentimentCache, idfCache, this::getCachedSentiment);
+                idfCache, this::getCachedSentiment);
         // Trigger background loading of resources (singletons will only load once)
         if (MastodonApp.context != null) {
             sentimentAnalyzer.loadFromResources(MastodonApp.context);
@@ -299,63 +237,12 @@ public class FeedEngineImpl implements FeedEngine {
                     Log.e(TAG, "Error preloading network reach data", e);
                 }
             });
-            // Start background refresh of trending data
-            startTrendRefresh();
+            // Start background refresh of trending data via service
+            trendingService.startTrendRefresh();
         }
     }
 
-    /**
-     * Starts periodic background refresh of trending data.
-     * Uses scheduledExecutor to refresh cache before it expires, ensuring fresh
-     * data
-     * is always available without blocking user requests.
-     * 
-     * Rate limiting considerations:
-     * - Authenticated: 300 requests/5min (600 requests/hour)
-     * - fetchServerTrends makes 2 requests (hashtags + statuses)
-     * - Refresh interval: 4 minutes
-     * - Usage: ~30 requests/hour, well below limit
-     */
-    private void startTrendRefresh() {
-        // Cancel existing task if any
-        if (trendRefreshTask != null) {
-            trendRefreshTask.cancel(false);
-        }
-
-        // Schedule periodic refresh
-        trendRefreshTask = scheduledExecutor.scheduleWithFixedDelay(
-                this::refreshTrendsInBackground,
-                0, // Initial delay: start immediately
-                TREND_REFRESH_INTERVAL_MS,
-                TimeUnit.MILLISECONDS);
-
-        Log.d(TAG, "Started background trending data refresh (interval: " +
-                (TREND_REFRESH_INTERVAL_MS / 1000) + "s)");
-    }
-
-    /**
-     * Refreshes trending data in the background without blocking.
-     * fetchServerTrends() already updates the cache, so we just call it and log the
-     * result.
-     * Errors are logged but don't interrupt the refresh schedule.
-     */
-    private void refreshTrendsInBackground() {
-        try {
-            Log.d(TAG, "Background refresh of trending data started");
-            TrendAnalyzer.ServerTrendContext result = fetchServerTrends();
-
-            // fetchServerTrends() already updates cachedServerTrends and
-            // cachedServerTrendsTimestamp
-            if (result != null) {
-                Log.d(TAG, "Background trending refresh completed: " +
-                        result.trendingHashtags.size() + " tags, " +
-                        result.trendingStatusIds.size() + " statuses");
-            }
-        } catch (Exception e) {
-            // Log error but don't interrupt refresh schedule
-            Log.w(TAG, "Error refreshing trending data in background", e);
-        }
-    }
+    // Removed moved trending methods (startTrendRefresh, refreshTrendsInBackground)
 
     @Override
     public void processFeed(FeedRecipe recipe, FeedEngineCallback callback) {
@@ -448,9 +335,12 @@ public class FeedEngineImpl implements FeedEngine {
         }
         logWithTrace("processFeed start for recipe: " + recipe.id);
 
-        // Clear sentiment cache at the start of each feed processing to avoid stale
-        // data
-        sentimentCache.clear();
+        // Clear sentiment cache only if recipe changed, to avoid stale data but allow
+        // reuse in 2-pass extended mode
+        if (lastRecipeId == null || !lastRecipeId.equals(recipe.id)) {
+            sentimentCache.clear();
+            lastRecipeId = recipe.id;
+        }
 
         cancelPreviousTask();
         executeFeedProcessing(recipe, maxId, minId, count, callback);
@@ -522,15 +412,14 @@ public class FeedEngineImpl implements FeedEngine {
             return;
 
         // Get trending data from cache (decoupled from timeline processing)
-        // Background refresh keeps cache updated, so we just use it directly
-        // This ensures timeline processing never blocks on trending API calls
-        TrendAnalyzer.ServerTrendContext trendContext = getCachedTrends(recipe.kitchen);
+        // Get trending data from cache via service
+        TrendAnalyzer.ServerTrendContext trendContext = trendingService.getCachedTrends();
 
         if (shouldCancel(taskCancelled))
             return;
 
-        // Pre-compile keyword blocklist patterns to avoid recompilation in hot loop
-        compileKeywordPatternsIfNeeded(recipe.diet);
+        // Pre-compile keyword blocklist patterns
+        keywordPatternManager.compileKeywordPatternsIfNeeded(recipe.diet);
 
         // Check for "Extended Mode" (initial load or refresh with fetchHoursBack > 0)
         // Extended mode works for:
@@ -548,18 +437,7 @@ public class FeedEngineImpl implements FeedEngine {
         }
     }
 
-    /**
-     * Compiles keyword blocklist patterns if needed.
-     * 
-     * @param dietConfig Diet configuration containing keyword blocklist
-     */
-    private void compileKeywordPatternsIfNeeded(FeedRecipe.DietConfig dietConfig) {
-        if (dietConfig != null && dietConfig.keywordBlocklist != null) {
-            compileKeywordPatterns(dietConfig.keywordBlocklist);
-        } else {
-            keywordBlocklistPatternsRef.set(Collections.emptyList());
-        }
-    }
+    // Removed moved compileKeywordPatternsIfNeeded
 
     /**
      * Checks if extended mode should be used (initial load or refresh with
@@ -863,9 +741,8 @@ public class FeedEngineImpl implements FeedEngine {
     public void shutdown() {
         cancel();
         // Cancel background refresh task
-        if (trendRefreshTask != null) {
-            trendRefreshTask.cancel(false);
-            trendRefreshTask = null;
+        if (trendingService != null) {
+            trendingService.stopTrendRefresh();
         }
         executor.shutdownNow();
         scheduledExecutor.shutdownNow();
@@ -912,23 +789,6 @@ public class FeedEngineImpl implements FeedEngine {
         return pantryFetcher.fetchPantry(config, kitchenConfig, maxId, minId, count, logger, taskCancelled,
                 ignoreExtendedFetch);
     }
-
-    /**
-     * Applies diet filters to a list of statuses.
-     * 
-     * This method filters posts based on the DietConfig:
-     * - Keyword blocklist: Removes posts containing blocked keywords
-     * - Hard filters: Media requirements, alt text, sensitive content, content
-     * length
-     * - Sentiment filter: Filters out negative posts if positiveOnly is enabled
-     * 
-     * Logs warnings if filters are too restrictive (removes >90% of posts).
-     * 
-     * @param input  The list of statuses to filter
-     * @param config The diet configuration (filters to apply)
-     * @param logger Decision logger for tracking filter decisions
-     * @return Filtered list of statuses that pass all diet filters
-     */
 
     /**
      * Applies kitchen ranking and sorting to a list of statuses.
@@ -1102,28 +962,6 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     /**
-     * Valida um valor double, garantindo que não seja NaN, Infinity ou negativo
-     * quando não permitido.
-     * 
-     * @param value         Valor a validar
-     * @param allowNegative Se true, permite valores negativos (mas ainda valida
-     *                      NaN/Infinity)
-     * @param defaultValue  Valor padrão a retornar se o valor for inválido
-     * @return Valor validado ou defaultValue se inválido
-     */
-    private double validateDouble(double value, boolean allowNegative, double defaultValue) {
-        if (Double.isNaN(value) || Double.isInfinite(value)) {
-            Log.w(TAG, "Invalid double value detected: " + value + ", using default: " + defaultValue);
-            return defaultValue;
-        }
-        if (!allowNegative && value < 0.0) {
-            Log.w(TAG, "Negative value not allowed: " + value + ", using default: " + defaultValue);
-            return defaultValue;
-        }
-        return value;
-    }
-
-    /**
      * Gets cached trending data without blocking or initiating new fetches.
      * This method is decoupled from timeline processing - it only reads from cache.
      * Background refresh maintains the cache, ensuring fresh data is always
@@ -1148,173 +986,14 @@ public class FeedEngineImpl implements FeedEngine {
             return TrendAnalyzer.ServerTrendContext.EMPTY;
         }
 
-        // Return cached data if available (even if slightly expired)
-        // Background refresh keeps it fresh, so we can use it even if a bit old
-        TrendCache cache = cachedServerTrendsRef.get();
-        if (cache.trends != null) {
-            long now = System.currentTimeMillis();
-            long cacheAge = now - cache.timestamp;
-
-            // Use cache if it's less than cache duration old
-            if (cacheAge < TREND_CACHE_DURATION_MS) {
-                Log.d(TAG, "Using cached server trends (age: " + (cacheAge / 1000) + "s)");
-                return cache.trends;
-            } else {
-                // Cache expired, but still better than nothing - use it anyway
-                // Background refresh will update it soon
-                Log.d(TAG,
-                        "Using expired cached server trends (age: " + (cacheAge / 1000) + "s, will be refreshed soon)");
-                return cache.trends;
-            }
+        // Return cached data from service
+        TrendAnalyzer.ServerTrendContext cached = trendingService.getCachedTrends();
+        if (cached != null) {
+            return cached;
         }
 
-        // No cache available - return empty (background refresh will populate it)
-        Log.d(TAG, "No cached trending data available, using empty (background refresh will populate)");
+        Log.d(TAG, "No cached trending data available, using empty");
         return TrendAnalyzer.ServerTrendContext.EMPTY;
-    }
-
-    private TrendAnalyzer.ServerTrendContext fetchServerTrends() {
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, String.format("fetchServerTrends entry: thread=%s", Thread.currentThread().getName()));
-        }
-        Set<String> trendingTags = Collections.synchronizedSet(new HashSet<>());
-        Set<String> trendingStatusIds = Collections.synchronizedSet(new HashSet<>());
-
-        CountDownLatch latch = new CountDownLatch(2);
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, "fetchServerTrends latch created: latchCount=2");
-        }
-
-        // Fetch Tags
-        new GetTrendingHashtags(20).setCallback(new Callback<>() {
-            @Override
-            public void onSuccess(List<Hashtag> result) {
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, String.format("GetTrendingHashtags onSuccess: resultSize=%d",
-                            result != null ? result.size() : 0));
-                }
-                if (result != null) {
-                    for (Hashtag h : result) {
-                        if (h.name != null)
-                            trendingTags.add(h.name.toLowerCase());
-                    }
-                }
-                latch.countDown();
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG,
-                            String.format("GetTrendingHashtags latch countDown: remainingCount=%d", latch.getCount()));
-                }
-            }
-
-            @Override
-            public void onError(ErrorResponse error) {
-                Log.w(TAG, "Error fetching trending tags: " + error);
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, String.format("GetTrendingHashtags onError: error=%s",
-                            error != null ? error.toString() : "null"));
-                }
-                latch.countDown();
-            }
-        }).exec(accountID);
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, "GetTrendingHashtags exec called");
-        }
-
-        // Fetch Statuses
-        new GetTrendingStatuses(0, 20).setCallback(new Callback<>() {
-            @Override
-            public void onSuccess(List<Status> result) {
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, String.format("GetTrendingStatuses onSuccess: resultSize=%d",
-                            result != null ? result.size() : 0));
-                }
-                if (result != null) {
-                    for (Status s : result) {
-                        if (s.id != null)
-                            trendingStatusIds.add(s.id);
-                    }
-                }
-                latch.countDown();
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG,
-                            String.format("GetTrendingStatuses latch countDown: remainingCount=%d", latch.getCount()));
-                }
-            }
-
-            @Override
-            public void onError(ErrorResponse error) {
-                Log.w(TAG, "Error fetching trending statuses: " + error);
-                if (BuildConfig.DEBUG) {
-                    Log.d(TAG, String.format("GetTrendingStatuses onError: error=%s",
-                            error != null ? error.toString() : "null"));
-                }
-                latch.countDown();
-            }
-        }).exec(accountID);
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, "GetTrendingStatuses exec called");
-        }
-
-        long awaitStartTime = System.currentTimeMillis();
-        boolean latchCompleted = false;
-        try {
-            // Wait up to configured timeout. Give API calls more time to complete as per
-            // user logs.
-            latchCompleted = latch.await(TimeoutConfig.TREND_FETCH_MS, TimeUnit.MILLISECONDS);
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, String.format("latch.await completed: completed=%s, waitTimeMs=%d, remainingCount=%d",
-                        latchCompleted, System.currentTimeMillis() - awaitStartTime, latch.getCount()));
-            }
-        } catch (InterruptedException e) {
-            Log.w(TAG, "Interrupted while waiting for server trends");
-            if (BuildConfig.DEBUG) {
-                Log.d(TAG, "latch.await interrupted");
-            }
-        }
-
-        TrendAnalyzer.ServerTrendContext result = new TrendAnalyzer.ServerTrendContext(trendingTags, trendingStatusIds);
-
-        // Cache the result to prevent rate limiting on subsequent calls
-        // Wrap both trends and timestamp in TrendCache for atomic read/write
-        cachedServerTrendsRef.set(new TrendCache(result, System.currentTimeMillis()));
-        Log.d(TAG, "Cached server trends: " + trendingTags.size() + " tags, " + trendingStatusIds.size() + " statuses");
-        if (BuildConfig.DEBUG) {
-            Log.d(TAG, String.format("fetchServerTrends returning: tagsCount=%d, statusesCount=%d",
-                    trendingTags.size(), trendingStatusIds.size()));
-        }
-
-        return result;
-    }
-
-    /**
-     * Pre-compile regex patterns for keyword blocklist to avoid recompilation
-     * in the hot loop (passDiet method).
-     * This method compiles all patterns once and stores them in a thread-safe list.
-     *
-     * @param keywords List of keywords to compile patterns for (can be null or
-     *                 empty)
-     */
-    private void compileKeywordPatterns(List<String> keywords) {
-        if (keywords == null || keywords.isEmpty()) {
-            keywordBlocklistPatternsRef.set(Collections.emptyList());
-            return;
-        }
-
-        List<Pattern> patterns = new ArrayList<>(keywords.size());
-        for (String word : keywords) {
-            String w = word.toLowerCase().trim();
-            if (w.isEmpty()) {
-                continue;
-            }
-
-            // Escape regex special chars and add word boundaries
-            // This prevents "ass" from matching "class", "grass", etc.
-            String patternStr = "\\b" + Pattern.quote(w) + "\\b";
-            patterns.add(Pattern.compile(patternStr, Pattern.CASE_INSENSITIVE));
-        }
-        keywordBlocklistPatternsRef.set(Collections.unmodifiableList(patterns));
-
-        Log.d(TAG, "Compiled " + patterns.size() + " keyword blocklist patterns");
     }
 
     /**
@@ -1374,8 +1053,22 @@ public class FeedEngineImpl implements FeedEngine {
         if (content.id == null) {
             return sentimentAnalyzer.analyzeSentiment(content);
         }
-        return sentimentCache.computeIfAbsent(
-                content.id,
-                id -> sentimentAnalyzer.analyzeSentiment(content));
+
+        // Check cache
+        SentimentCacheEntry entry = sentimentCache.get(content.id);
+        if (entry != null) {
+            // Check expiration
+            if (System.currentTimeMillis() - entry.timestamp > FeedChefConstants.SENTIMENT_CACHE_EXPIRATION_MS) {
+                sentimentCache.remove(content.id);
+            } else {
+                return entry.score;
+            }
+        }
+
+        // Compute and cache
+        double score = sentimentAnalyzer.analyzeSentiment(content);
+        sentimentCache.put(content.id, new SentimentCacheEntry(score, System.currentTimeMillis()));
+        return score;
     }
+
 }

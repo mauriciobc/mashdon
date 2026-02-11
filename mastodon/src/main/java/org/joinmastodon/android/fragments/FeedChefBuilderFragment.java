@@ -148,6 +148,10 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
     private SeekBar sentimentBoostSlider;
     private TextView sentimentBoostValue;
 
+    // Cohort Normalization
+    private LinearLayout cohortRow;
+    private M3Switch cohortSwitch;
+
     // Trending Topics
     private LinearLayout trendingRow;
     private M3Switch trendingSwitch;
@@ -472,6 +476,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                 heatLabel = tabView.findViewById(R.id.kitchen_heat_label);
                 freshnessCheck = tabView.findViewById(R.id.kitchen_freshness_check);
 
+                cohortRow = tabView.findViewById(R.id.kitchen_cohort_row);
+                cohortSwitch = tabView.findViewById(R.id.kitchen_cohort_switch);
+
                 similarityRow = tabView.findViewById(R.id.kitchen_similarity_row);
                 similaritySwitch = tabView.findViewById(R.id.kitchen_similarity_switch);
                 similarityControls = tabView.findViewById(R.id.kitchen_similarity_controls);
@@ -592,7 +599,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     historySlider.setProgress(progress);
                     updateHistoryValue(progress);
 
-                    if (historyFreshSwitch != null) {
+                    if (historyFreshSwitch != null && historyFreshRow != null) {
                         boolean fetchFresh = true; // Default
                         if (currentRecipe.pantry != null) {
                             fetchFresh = currentRecipe.pantry.fetchFreshOnTop;
@@ -963,9 +970,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                         public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                             int multiplier = Math.max(1, progress);
                             updateExtendedMultiplierValue(multiplier);
-                            if (currentRecipe.pantry != null) {
-                                currentRecipe.pantry.extendedFetchMultiplier = multiplier;
-                            }
+                            if (currentRecipe.pantry == null)
+                                currentRecipe.pantry = new FeedRecipe.PantryConfig();
+                            currentRecipe.pantry.extendedFetchMultiplier = multiplier;
                         }
 
                         @Override
@@ -984,9 +991,9 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                         public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                             int limit = mapProgressToMaxPosts(progress);
                             updateMaxPostsValue(limit);
-                            if (currentRecipe.pantry != null) {
-                                currentRecipe.pantry.maxExtendedPosts = limit;
-                            }
+                            if (currentRecipe.pantry == null)
+                                currentRecipe.pantry = new FeedRecipe.PantryConfig();
+                            currentRecipe.pantry.maxExtendedPosts = limit;
                         }
 
                         @Override
@@ -1315,6 +1322,18 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
         }
         if (freshnessCheck != null) {
             freshnessCheck.setOnCheckedChangeListener((buttonView, isChecked) -> updateFreshnessModifier(isChecked));
+        }
+
+        // Cohort Normalization
+        if (cohortRow != null) {
+            cohortRow.setOnClickListener(l -> {
+                if (cohortSwitch != null) {
+                    cohortSwitch.setChecked(!cohortSwitch.isChecked());
+                }
+            });
+        }
+        if (cohortSwitch != null) {
+            cohortSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> updateCohortModifier(isChecked));
         }
 
         // Similarity
@@ -1737,6 +1756,10 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                         if (freshnessCheck != null) {
                             freshnessCheck.setChecked(true);
                         }
+                    } else if ("cohort_normalization".equals(mod.type)) {
+                        if (cohortSwitch != null) {
+                            cohortSwitch.setChecked(true);
+                        }
                     } else if ("similarity_cluster".equals(mod.type)) {
                         if (similaritySwitch != null) {
                             similaritySwitch.setChecked(true);
@@ -1866,6 +1889,18 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             });
         } else {
             removeModifier("freshness");
+        }
+    }
+
+    private void updateCohortModifier(boolean enabled) {
+        if (enabled) {
+            updateModifier("cohort_normalization", mod -> {
+                mod.cohortNormalization = true;
+                // We can add strength parameter here later if needed
+                // mod.normalizationStrength = 1.0;
+            });
+        } else {
+            removeModifier("cohort_normalization");
         }
     }
 

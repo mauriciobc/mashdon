@@ -55,13 +55,13 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private String recipeId;
     private List<String> activeFocusKeywords = new ArrayList<>();
     private String moreLikeThisSourceStatusId = null;
-    private Set<String> hotPostIds = new HashSet<>();
+    private final Set<String> hotPostIds = ConcurrentHashMap.newKeySet();
 
     private final Set<String> allSeenPostIds = Collections.synchronizedSet(new LinkedHashSet<>());
     private static final int MAX_SEEN_POSTS_CACHE = 200;
 
     private final MoreLikeThisAnalytics mltAnalytics = new MoreLikeThisAnalytics();
-    private Map<String, Double> accumulatedScores = new java.util.HashMap<>();
+    private final Map<String, Double> accumulatedScores = new ConcurrentHashMap<>();
     private boolean headerAddedInCurrentBuild = false;
 
     // Flag para controlar se é o primeiro carregamento
@@ -135,7 +135,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         try {
             String requestId = "refresh_" + refreshRequestCounter.incrementAndGet();
-            String previousRequestId = currentRefreshRequestId.getAndSet(requestId);
+            currentRefreshRequestId.getAndSet(requestId);
 
             // Cancel any existing background job
             // BackgroundJobCoordinator.getInstance().cancelAllJobsOfType(REFRESH_JOB_TYPE);
@@ -246,8 +246,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                     refreshInProgress = false;
                     return;
                 }
-                Log.d(TAG, "onError: " + e.getMessage());
-                Toast.makeText(getActivity(), "Error: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                Log.e(TAG, "onError", e);
+                Toast.makeText(getActivity(), R.string.load_error_generic, Toast.LENGTH_LONG).show();
                 onDataLoaded(new ArrayList<>(), false);
                 refreshDone();
                 if (refreshLayout != null) {
@@ -317,7 +317,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         sortPostsByScore(mergedFeed, new java.util.HashMap<>());
 
         TimelineOrderLogger.logTimelineOrder(accountID, TimelineOrderLogger.TIMELINE_FEED_CHEF,
-                recipeId, mergedFeed, accumulatedScores, TimelineOrderLogger.EVENT_ORDERED, sessionId);
+                recipeId, mergedFeed, new java.util.HashMap<>(accumulatedScores), TimelineOrderLogger.EVENT_ORDERED,
+                sessionId);
 
         // Final Deduplication usando método helper
         List<Status> finalDeduplicatedFeed = deduplicateByContentId(mergedFeed);
@@ -361,7 +362,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         }
 
         TimelineOrderLogger.logTimelineOrder(accountID, TimelineOrderLogger.TIMELINE_FEED_CHEF,
-                recipeId, finalDeduplicatedFeed, accumulatedScores, TimelineOrderLogger.EVENT_DISPLAYED, sessionId);
+                recipeId, finalDeduplicatedFeed, new java.util.HashMap<>(accumulatedScores),
+                TimelineOrderLogger.EVENT_DISPLAYED, sessionId);
 
         // Reset refresh flag after processing is complete
         refreshInProgress = false;
@@ -492,10 +494,11 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     @Override
     public void onAttach(android.app.Activity activity) {
         super.onAttach(activity);
-        Log.d(TAG, "onAttach: recipeId=" + getArguments().getString("recipe_id"));
-        if (getArguments() != null) {
-            recipeId = getArguments().getString("recipe_id");
-            accountID = getArguments().getString("account");
+        Bundle args = getArguments();
+        if (args != null) {
+            Log.d(TAG, "onAttach: recipeId=" + args.getString("recipe_id"));
+            recipeId = args.getString("recipe_id");
+            accountID = args.getString("account");
         }
         // Initialize parent reference
         if (getParentFragment() instanceof HomeTabFragment home) {
@@ -1035,7 +1038,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private FeedResult createOrderedFeedResultFromCache(List<Status> cachedPosts) {
         List<Status> sorted = new ArrayList<>(cachedPosts);
         sortPostsByScore(sorted, new java.util.HashMap<>());
-        return new FeedResult(sorted, null, false, accumulatedScores, false, null, hotPostIds);
+        return new FeedResult(sorted, null, false, new java.util.HashMap<>(accumulatedScores), false, null,
+                new java.util.HashSet<>(hotPostIds));
     }
 
     /**

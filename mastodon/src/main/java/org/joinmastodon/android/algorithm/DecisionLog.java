@@ -126,6 +126,9 @@ public class DecisionLog {
         @SerializedName("ranking_diagnostics")
         public Map<String, Object> rankingDiagnostics;
 
+        @SerializedName("cohort_stats")
+        public List<CohortStats> cohortStats;
+
         @SerializedName("decisions")
         public List<KitchenDecision> decisions = new ArrayList<>();
     }
@@ -187,5 +190,26 @@ public class DecisionLog {
 
         @SerializedName("final_score")
         public double finalScore;
+
+        @SerializedName("z_score")
+        public Double zScore;
+
+        @SerializedName("cohort_id")
+        public Integer cohortId;
+    }
+
+    public static class CohortStats {
+        @SerializedName("id")
+        public int id;
+        @SerializedName("min_age_minutes")
+        public long minAgeMinutes;
+        @SerializedName("max_age_minutes")
+        public long maxAgeMinutes;
+        @SerializedName("count")
+        public int count;
+        @SerializedName("mean_score")
+        public double meanScore;
+        @SerializedName("std_dev")
+        public double stdDev;
     }
 }

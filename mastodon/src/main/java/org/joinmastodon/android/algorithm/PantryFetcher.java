@@ -198,79 +198,71 @@ class PantryFetcher {
         List<Status> hashtagResults = new CopyOnWriteArrayList<>();
         List<Status> moreLikeThisResults = new CopyOnWriteArrayList<>();
 
-        // Check if extended fetch is enabled
+        // 1. Extended Fetch (from cache or API history)
+        // Returns true if extended fetch succeeded and we should skip standard scope
+        // fetch
+        boolean extendedFetchSucceeded = fetchExtendedIfNeeded(config, kitchenConfig, count, logger, taskCancelled,
+                ignoreExtendedFetch, maxId, minId, scopeResults);
+
+        // 2. Fetch Scope and Hashtags (Parallel)
+        fetchScopeAndHashtags(config, count, logger, taskCancelled, maxId, minId,
+                extendedFetchSucceeded, scopeResults, hashtagResults);
+
+        // 3. "More Like This" Search
+        fetchMoreLikeThisIfNeeded(kitchenConfig, maxId, logger, taskCancelled, moreLikeThisResults);
+
+        // Pre-normalize hashtag sets ONCE
+        Set<String> excludeSet = normalizeHashtagList(config.hashtagsExclude);
+        Set<String> includeSet = normalizeHashtagList(config.hashtagsInclude);
+
+        // Filter scope results specifically (this is where "hashtagFilteredCount" comes
+        // from)
+        List<Status> filteredScopeResults = filterScopeResults(scopeResults, includeSet, excludeSet);
+        int hashtagFilteredCount = scopeResults.size() - filteredScopeResults.size();
+
+        // Merge all sources, apply exclude filter to others, and deduplicate
+        List<Status> unique = mergeAndDeduplicate(config, filteredScopeResults, hashtagResults, moreLikeThisResults,
+                excludeSet);
+
+        int fetchedCount = scopeResults.size() + hashtagResults.size() + moreLikeThisResults.size();
+        int deduplicatedCount = unique.size();
+
+        // Log warning if filtering removed all scope posts
+        if (unique.isEmpty() && !scopeResults.isEmpty() && hashtagResults.isEmpty() && filteredScopeResults.isEmpty()) {
+            Log.w(TAG, String.format("Hashtag filter removed all %d scope posts. Required hashtags: %s",
+                    scopeResults.size(), config.hashtagsInclude));
+        }
+
+        if (logger != null) {
+            // FIX: Pass actual hashtagFilteredCount instead of unique.size()
+            logger.endPantry(fetchedCount, deduplicatedCount, hashtagFilteredCount);
+        }
+        return unique;
+    }
+
+    /**
+     * Helper to handle Extended Fetch logic.
+     */
+    private boolean fetchExtendedIfNeeded(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
+            int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled,
+            boolean ignoreExtendedFetch, String maxId, String minId, List<Status> scopeResults)
+            throws InterruptedException {
         // Extended fetch works when:
         // - ignoreExtendedFetch is false (Pass 2 of Extended Mode)
         // - fetchHoursBack > 0 (extended mode is configured)
         // - maxId == null (not pagination, but can be refresh)
-        // - minId == null (required for Extended Fetch to work - it needs to fetch full
-        // time window)
-        // Extended fetch now works with ANY scope (home, local, federated, list)
-        boolean extendedFetchSucceeded = false;
+        // - minId == null (required for Extended Fetch to work - fetching full window)
+        // Extended fetch now works with ANY scope
         if (!ignoreExtendedFetch && config.fetchHoursBack > 0 && maxId == null && minId == null) {
             ExtendedFetchResult extendedResult = fetchPantryExtended(config, kitchenConfig, count, logger,
                     taskCancelled);
             if (extendedResult.succeeded && !extendedResult.posts.isEmpty()) {
                 scopeResults.addAll(extendedResult.posts);
-                extendedFetchSucceeded = true;
 
-                // Check if MAX_PAGES limit was hit
-                if (extendedResult.reachedMaxPages) {
-                    Log.w(TAG,
-                            String.format("Extended fetch hit MAX_PAGES limit for %dh window, data may be incomplete",
-                                    config.fetchHoursBack));
-                    if (logger != null) {
-                        logger.logFallback("Extended fetch reached MAX_PAGES limit");
-                    }
-                }
+                // Check for warnings (MAX_PAGES limit, low coverage)
+                checkExtendedFetchWarnings(config, extendedResult, logger);
 
-                // Check temporal coverage
-                double coverage = calculateTemporalCoverage(extendedResult.posts, config.fetchHoursBack);
-                int postCount = extendedResult.posts.size();
-
-                // Only warn if coverage < 80% AND (maxPages was hit OR postCount <
-                // MIN_EXPECTED)
-                // This prevents false warnings when coverage is low due to natural low activity
-                boolean shouldWarn = (coverage < 0.8) &&
-                        (extendedResult.reachedMaxPages || postCount < MIN_EXPECTED_POSTS);
-
-                if (shouldWarn) {
-                    if (extendedResult.reachedMaxPages) {
-                        Log.w(TAG, String.format(
-                                "Extended fetch temporal coverage low: %.1f%% (requested %dh, achieved ~%.1fh) due to PAGE LIMIT reached. "
-                                        +
-                                        "Data may be incomplete. Increase page cap?",
-                                coverage * 100, config.fetchHoursBack,
-                                coverage * config.fetchHoursBack));
-                        if (logger != null) {
-                            logger.logFallback(
-                                    String.format("Extended fetch low temporal coverage: %.1f%% (page limit reached)",
-                                            coverage * 100));
-                        }
-                    } else if (postCount < MIN_EXPECTED_POSTS) {
-                        Log.w(TAG, String.format(
-                                "Extended fetch returned only %d posts (expected at least %d) for %dh window. " +
-                                        "Coverage: %.1f%%. Timeline may have low activity or data may be incomplete.",
-                                postCount, MIN_EXPECTED_POSTS, config.fetchHoursBack, coverage * 100));
-                        if (logger != null) {
-                            logger.logFallback(String.format(
-                                    "Extended fetch insufficient posts: %d (expected %d), coverage: %.1f%%",
-                                    postCount, MIN_EXPECTED_POSTS, coverage * 100));
-                        }
-                    }
-                } else if (coverage < 0.8) {
-                    // Coverage is low but it's natural (we fetched all available data, just low
-                    // activity)
-                    Log.i(TAG,
-                            String.format(
-                                    "Extended fetch temporal coverage: %.1f%% (requested %dh, achieved ~%.1fh), " +
-                                            "but fetched all available API data (low activity period).",
-                                    coverage * 100, config.fetchHoursBack, coverage * config.fetchHoursBack));
-                } else if (BuildConfig.DEBUG) {
-                    Log.d(TAG,
-                            String.format("Extended fetch temporal coverage: %.1f%% (%dh requested, ~%.1fh achieved)",
-                                    coverage * 100, config.fetchHoursBack, coverage * config.fetchHoursBack));
-                }
+                return true; // Succeeded
             } else if (!extendedResult.succeeded) {
                 // Explicit logging when extended fetch fails
                 Log.w(TAG, "Extended fetch failed: " + extendedResult.failureReason +
@@ -280,8 +272,61 @@ class PantryFetcher {
                 }
             }
         }
+        return false;
+    }
 
-        // Track active requests to cancel them on timeout or manual cancellation
+    private void checkExtendedFetchWarnings(FeedRecipe.PantryConfig config, ExtendedFetchResult extendedResult,
+            FeedDecisionLogger logger) {
+        if (extendedResult.reachedMaxPages) {
+            Log.w(TAG, String.format("Extended fetch hit MAX_PAGES limit for %dh window, data may be incomplete",
+                    config.fetchHoursBack));
+            if (logger != null) {
+                logger.logFallback("Extended fetch reached MAX_PAGES limit");
+            }
+        }
+
+        double coverage = calculateTemporalCoverage(extendedResult.posts, config.fetchHoursBack);
+        int postCount = extendedResult.posts.size();
+        boolean shouldWarn = (coverage < 0.8) &&
+                (extendedResult.reachedMaxPages || postCount < MIN_EXPECTED_POSTS);
+
+        if (shouldWarn) {
+            if (extendedResult.reachedMaxPages) {
+                Log.w(TAG, String.format(
+                        "Extended fetch temporal coverage low: %.1f%% (requested %dh) due to PAGE LIMIT reached.",
+                        coverage * 100, config.fetchHoursBack));
+                if (logger != null) {
+                    logger.logFallback(
+                            String.format("Extended fetch low temporal coverage: %.1f%% (page limit reached)",
+                                    coverage * 100));
+                }
+            } else if (postCount < MIN_EXPECTED_POSTS) {
+                Log.w(TAG, String.format(
+                        "Extended fetch returned only %d posts (expected at least %d) for %dh window. Coverage: %.1f%%.",
+                        postCount, MIN_EXPECTED_POSTS, config.fetchHoursBack, coverage * 100));
+                if (logger != null) {
+                    logger.logFallback(String.format(
+                            "Extended fetch insufficient posts: %d (expected %d), coverage: %.1f%%",
+                            postCount, MIN_EXPECTED_POSTS, coverage * 100));
+                }
+            }
+        } else if (coverage < 0.8) {
+            Log.i(TAG, String.format(
+                    "Extended fetch temporal coverage: %.1f%% (requested %dh), fetched all available API data (low activity).",
+                    coverage * 100, config.fetchHoursBack));
+        } else if (BuildConfig.DEBUG) {
+            Log.d(TAG, String.format("Extended fetch temporal coverage: %.1f%% (%dh requested)",
+                    coverage * 100, config.fetchHoursBack));
+        }
+    }
+
+    /**
+     * Helper to fetch Scope and Hashtags in parallel.
+     */
+    private void fetchScopeAndHashtags(FeedRecipe.PantryConfig config, int count, FeedDecisionLogger logger,
+            AtomicBoolean taskCancelled, String maxId, String minId, boolean extendedFetchSucceeded,
+            List<Status> scopeResults, List<Status> hashtagResults) throws InterruptedException {
+
         List<MastodonAPIRequest<?>> activeRequests = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean isTimedOut = new AtomicBoolean(false);
 
@@ -292,78 +337,39 @@ class PantryFetcher {
 
         CountDownLatch latch = new CountDownLatch(totalTasks);
 
-        // 1. Main Scope Fetch with pagination (only if extended fetch didn't already do
-        // it)
+        // 1. Main Scope Fetch (only if extended fetch didn't already do it)
         if (!extendedFetchSucceeded) {
             fetchScopeWithPagination(config, count, scopeResults, latch, isTimedOut, accountID, scheduledExecutor,
                     maxId, minId);
         }
 
-        // 2. Hashtags Fetch (only on first page, not when paginating/refreshing history
-        // with maxId)
-        // Note: For refresh (minId), we might want to refresh hashtags too, but for now
-        // logic is kept to fetch on first page.
-        // Actually if minId is present (refresh), we probably want fresh hashtag
-        // results too.
-        // But the original logic was: "if (hashtagCount > 0 && maxId == null)".
-        // If we are refreshing (minId != null, maxId == null), we SHOULD fetch
-        // hashtags.
+        // 2. Hashtags Fetch
+        // Fetch hashtags on first page (maxId == null).
         if (hashtagCount > 0 && maxId == null) {
             for (int i = 0; i < hashtagCount; i++) {
-                // Hashtag API supports min_id/max_id too but fetchHashtag helper signature uses
-                // maxId.
-                // We should probably update fetchHashtag too if we want true refresh on
-                // invalidation.
-                // For now, let's keep basic hashtag fetch or update it if needed.
-                // Passing minId to hashtag fetch if we updated it.
-                // Assuming we just fetch latest (maxId=null) for hashtags on refresh for now.
-                MastodonAPIRequest<?> tagReq = fetchHashtag(config.hashtagsInclude.get(i), null, count, hashtagResults,
-                        latch, isTimedOut, accountID, scheduledExecutor);
+                MastodonAPIRequest<?> tagReq = fetchHashtag(config.hashtagsInclude.get(i), null, count,
+                        hashtagResults, latch, isTimedOut, accountID, scheduledExecutor);
                 if (tagReq != null)
                     activeRequests.add(tagReq);
             }
         } else {
-            // When paginating (maxId != null), skip hashtag fetches and just count down
+            // Skip hashtag fetches
             for (int i = 0; i < hashtagCount; i++) {
                 latch.countDown();
             }
         }
 
-        // 3. More Like This Search (only on first page/refresh, not when paginating)
-        if (maxId == null && kitchenConfig != null) {
-            List<String> hashtags = (kitchenConfig.activeFocusHashtags != null) ? kitchenConfig.activeFocusHashtags
-                    : Collections.emptyList();
-            List<String> keywords = (kitchenConfig.activeFocusKeywords != null) ? kitchenConfig.activeFocusKeywords
-                    : Collections.emptyList();
-            if (!hashtags.isEmpty() || !keywords.isEmpty()) {
-                try {
-                    Status sourcePost = null;
-                    List<Status> moreLikeThis = fetchMoreLikeThisSearch(kitchenConfig, logger, taskCancelled,
-                            sourcePost, accountID, scheduledExecutor, moreLikeThisCache);
-                    moreLikeThisResults.addAll(moreLikeThis);
-                } catch (InterruptedException e) {
-                    // Cancellation is fine, just continue
-                } catch (Exception e) {
-                    // Graceful fallback: log error but continue with feed normal
-                    Log.w(TAG, "More Like This search failed (continuing with feed normal): " + e.getMessage());
-                    if (logger != null) {
-                        logger.logFallback("More Like This search exception: " + e.toString());
-                    }
-                }
-            }
-        }
-
-        // Calculate timeout dynamically: base 30s + 10s per hashtag request
+        // Wait for tasks
         long timeoutMs = TimeoutConfig.getPantryTimeout(hashtagCount);
         boolean completed = latch.await(timeoutMs, TimeUnit.MILLISECONDS);
 
-        if (!completed || taskCancelled.get() || Thread.interrupted()) {
+        if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
             if (!completed)
                 isTimedOut.set(true);
             Log.w(TAG, String.format(
-                    "Pantry fetch stopped (timeout=%b, cancelled=%b). Tasks completed: %d/%d. Fetched scope: %d, tags: %d, moreLikeThis: %d",
+                    "Pantry fetch stopped (timeout=%b, cancelled=%b). Tasks: %d/%d. Scope: %d, Tags: %d",
                     isTimedOut.get(), taskCancelled.get(), totalTasks - (int) latch.getCount(), totalTasks,
-                    scopeResults.size(), hashtagResults.size(), moreLikeThisResults.size()));
+                    scopeResults.size(), hashtagResults.size()));
 
             // Cancel pending requests
             synchronized (activeRequests) {
@@ -376,41 +382,75 @@ class PantryFetcher {
                 }
             }
 
-            if (taskCancelled.get() || Thread.interrupted()) {
+            if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Pantry fetch cancelled");
             }
         }
+    }
 
-        int fetchedCount = scopeResults.size() + hashtagResults.size() + moreLikeThisResults.size();
+    /**
+     * Helper to fetch More Like This results if needed.
+     */
+    private void fetchMoreLikeThisIfNeeded(FeedRecipe.KitchenConfig kitchenConfig, String maxId,
+            FeedDecisionLogger logger, AtomicBoolean taskCancelled, List<Status> moreLikeThisResults) {
+        // Only on first page/refresh, not when paginating
+        if (maxId == null && kitchenConfig != null) {
+            List<String> hashtags = (kitchenConfig.activeFocusHashtags != null) ? kitchenConfig.activeFocusHashtags
+                    : Collections.emptyList();
+            List<String> keywords = (kitchenConfig.activeFocusKeywords != null) ? kitchenConfig.activeFocusKeywords
+                    : Collections.emptyList();
+            if (!hashtags.isEmpty() || !keywords.isEmpty()) {
+                try {
+                    Status sourcePost = null;
+                    List<Status> moreLikeThis = fetchMoreLikeThisSearch(kitchenConfig, logger, taskCancelled,
+                            sourcePost, accountID, scheduledExecutor, moreLikeThisCache);
+                    moreLikeThisResults.addAll(moreLikeThis);
+                } catch (InterruptedException e) {
+                    // Cancellation is fine
+                } catch (Exception e) {
+                    // Graceful fallback
+                    Log.w(TAG, "More Like This search failed: " + e.getMessage());
+                    if (logger != null) {
+                        logger.logFallback("More Like This search exception: " + e.toString());
+                    }
+                }
+            }
+        }
+    }
 
-        // Pre-normalize hashtag sets ONCE (not per-post)
-        Set<String> excludeSet = normalizeHashtagList(config.hashtagsExclude);
-        Set<String> includeSet = normalizeHashtagList(config.hashtagsInclude);
-
-        // Filter scope results by hashtags (include/exclude)
-        List<Status> filteredScopeResults = new ArrayList<>();
+    /**
+     * Filters scope results by include/exclude hashtags.
+     */
+    private List<Status> filterScopeResults(List<Status> scopeResults, Set<String> includeSet,
+            Set<String> excludeSet) {
+        List<Status> filtered = new ArrayList<>();
         for (Status s : scopeResults) {
             // 1. Check Exclusion
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                 continue; // Skip excluded posts
             }
-
             // 2. Check Inclusion
             if (!includeSet.isEmpty()) {
                 if (FeedChefUtils.hasMatchingHashtag(s, includeSet)) {
-                    filteredScopeResults.add(s);
+                    filtered.add(s);
                 }
             } else {
                 // No specific includes required
-                filteredScopeResults.add(s);
+                filtered.add(s);
             }
         }
+        return filtered;
+    }
 
-        // Merge unique posts
+    /**
+     * Merges results from all sources and deduplicates.
+     */
+    private List<Status> mergeAndDeduplicate(FeedRecipe.PantryConfig config, List<Status> filteredScopeResults,
+            List<Status> hashtagResults, List<Status> moreLikeThisResults, Set<String> excludeSet) {
         LinkedHashSet<String> seenIds = new LinkedHashSet<>();
         List<Status> unique = new ArrayList<>();
 
-        // Add More Like This search results first (most relevant to user's focus)
+        // Add More Like This search results first (most relevant)
         for (Status s : moreLikeThisResults) {
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                 continue;
@@ -420,7 +460,7 @@ class PantryFetcher {
             }
         }
 
-        // 4. Server Trends Injection (if enabled in recipe)
+        // Server Trends Injection (if enabled in recipe)
         if (config.includeServerTrends) {
             Log.d(TAG, "Pantry: Injecting server trends as requested by recipe");
             List<Status> trends = fetchServerTrends(40);
@@ -429,18 +469,14 @@ class PantryFetcher {
                 if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                     continue;
                 }
-                // Deduplication: only add if not already in feed
+                // Deduplication
                 if (seenIds.add(s.id)) {
                     unique.add(s);
                 }
             }
-            if (BuildConfig.DEBUG) {
-                int trendingAdded = trends.size();
-                Log.d(TAG, "Spice Injection: Added " + trendingAdded + " trending posts to feed");
-            }
         }
 
-        // Add hashtag results (likely more relevant if explicitly searched)
+        // Add hashtag results
         for (Status s : hashtagResults) {
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                 continue;
@@ -457,15 +493,6 @@ class PantryFetcher {
             }
         }
 
-        int deduplicatedCount = unique.size();
-
-        // Log warning if filtering removed all scope posts
-        if (unique.isEmpty() && !scopeResults.isEmpty() && hashtagResults.isEmpty()) {
-            Log.w(TAG, String.format("Hashtag filter removed all %d scope posts. Required hashtags: %s",
-                    scopeResults.size(), config.hashtagsInclude));
-        }
-
-        logger.endPantry(fetchedCount, deduplicatedCount, unique.size());
         return unique;
     }
 
@@ -869,6 +896,48 @@ class PantryFetcher {
     }
 
     /**
+     * Fetches currently trending tags from the server.
+     * 
+     * @param limit Maximum number of tags to fetch
+     * @return List of trending hashtags
+     */
+    List<org.joinmastodon.android.model.Hashtag> fetchServerTrendingTags(int limit) {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicReference<List<org.joinmastodon.android.model.Hashtag>> resultRef = new AtomicReference<>(
+                Collections.emptyList());
+
+        try {
+            waitForRateLimit("trends");
+            // Use Callback pattern as synchronous execute() is not available
+            new org.joinmastodon.android.api.requests.trends.GetTrendingHashtags(limit)
+                    .setCallback(new Callback<>() {
+                        @Override
+                        public void onSuccess(List<org.joinmastodon.android.model.Hashtag> result) {
+                            if (result != null) {
+                                resultRef.set(result);
+                            }
+                            latch.countDown();
+                        }
+
+                        @Override
+                        public void onError(ErrorResponse error) {
+                            Log.w(TAG, "Failed to fetch server trending tags: " + error);
+                            latch.countDown();
+                        }
+                    })
+                    .exec(accountID);
+
+            latch.await(FeedChefConstants.TRENDING_TAGS_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            Log.w(TAG, "Trending tags fetch interrupted");
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to fetch server trending tags: " + e.getMessage());
+        }
+        return resultRef.get();
+    }
+
+    /**
      * Fetches scope with automatic pagination until the requested count is reached.
      * 
      * @throws InterruptedException if fetch is cancelled or times out
@@ -902,8 +971,11 @@ class PantryFetcher {
                                 (PAGINATION_TIMEOUT_MS / 1000) + "s timeout");
                     }
 
+                    // Only pass minId on the first page of pagination
+                    String effectiveMinId = (currentMaxId == null || pagesFetched == 0) ? minId : null;
+
                     // Make synchronous API call
-                    List<Status> pageResult = fetchScopeSync(config.scope, config.listId, currentMaxId, minId,
+                    List<Status> pageResult = fetchScopeSync(config.scope, config.listId, currentMaxId, effectiveMinId,
                             API_PAGE_SIZE, accountID);
 
                     if (pageResult == null || pageResult.isEmpty()) {
@@ -1436,13 +1508,22 @@ class PantryFetcher {
      */
     private static void updateMoreLikeThisCache(String cacheKey, List<Status> results,
             Map<String, CachedSearchResult> moreLikeThisCache) {
-        // LinkedHashMap with removeEldestEntry handles LRU eviction automatically
         // Remove expired entries first to free up space
         synchronized (moreLikeThisCache) {
             moreLikeThisCache.entrySet()
                     .removeIf(entry -> entry.getValue().isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS * 2));
 
-            // Add new entry - LinkedHashMap will automatically evict eldest if over limit
+            // Enforce size limit by removing oldest entries if needed
+            while (moreLikeThisCache.size() >= MORE_LIKE_THIS_CACHE_MAX_SIZE) {
+                var iterator = moreLikeThisCache.entrySet().iterator();
+                if (iterator.hasNext()) {
+                    iterator.next();
+                    iterator.remove();
+                } else {
+                    break;
+                }
+            }
+
             moreLikeThisCache.put(cacheKey, new CachedSearchResult(results, System.currentTimeMillis()));
         }
     }

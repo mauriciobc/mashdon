@@ -317,6 +317,44 @@
                         android:text="+20%"/>
                 </LinearLayout>
 
+                <!-- COHORT NORMALIZATION -->
+                <LinearLayout
+                    android:id="@+id/kitchen_cohort_row"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:layout_marginTop="8dp">
+                    
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/feed_chef_smart_age_normalization"
+                            android:textAppearance="@style/m3_body_large"
+                            android:textColor="?colorM3OnSurface"/>
+                        
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/feed_chef_smart_age_normalization_desc"
+                            android:textAppearance="@style/m3_body_small"
+                            android:textColor="?colorM3OnSurfaceVariant"/>
+                    </LinearLayout>
+                    
+                    <org.joinmastodon.android.ui.views.M3Switch
+                        android:id="@+id/kitchen_cohort_switch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="16dp"/>
+                </LinearLayout>
+
                 <!-- TRENDING TOPICS -->
                 <LinearLayout
                     android:id="@+id/kitchen_trending_row"
