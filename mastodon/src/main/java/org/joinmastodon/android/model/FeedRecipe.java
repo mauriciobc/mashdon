@@ -195,7 +195,7 @@ public class FeedRecipe extends BaseModel {
         if (diet != null && diet.legacyMinContentLength != null) {
             // Only migrate if hardFilters.minContentLength hasn't been explicitly set
             // (primitive int defaults to 0, so we check if it's still at default)
-            if (diet.hardFilters.minContentLength == 0) {
+            if (diet.hardFilters.minContentLength == 0 && diet.legacyMinContentLength > 0) {
                 diet.hardFilters.minContentLength = diet.legacyMinContentLength;
             }
             // Clear legacy field after migration

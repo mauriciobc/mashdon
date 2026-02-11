@@ -6,6 +6,7 @@ import android.util.Log;
 
 import androidx.annotation.WorkerThread;
 
+import org.joinmastodon.android.BuildConfig;
 import org.joinmastodon.android.MastodonApp;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.api.MastodonAPIRequest;
@@ -419,12 +420,6 @@ public class FeedEngineImpl implements FeedEngine {
         return normalized;
     }
 
-    private List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedDecisionLogger logger,
-            AtomicBoolean taskCancelled)
-            throws InterruptedException {
-        return fetchPantry(config, null, null, 80, logger, taskCancelled);
-    }
-
     protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, 
             String maxId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled)
             throws InterruptedException {
@@ -495,7 +490,7 @@ public class FeedEngineImpl implements FeedEngine {
         boolean completed = latch.await(timeoutSeconds, TimeUnit.SECONDS);
         logWithTrace("Pantry latch wait completed. Success: " + completed);
 
-        if (!completed || taskCancelled.get() || Thread.interrupted()) {
+        if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
             if (!completed)
                 isTimedOut.set(true);
             Log.w(TAG, String.format(
@@ -515,7 +510,7 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             }
 
-            if (taskCancelled.get() || Thread.interrupted()) {
+            if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Pantry fetch cancelled");
             }
         }
@@ -594,11 +589,6 @@ public class FeedEngineImpl implements FeedEngine {
         return unique;
     }
 
-    private MastodonAPIRequest<?> fetchScope(FeedRecipe.PantryConfig config, List<Status> result, CountDownLatch latch,
-            AtomicBoolean isTimedOut) {
-        return fetchScope(config, null, 80, result, latch, isTimedOut);
-    }
-
     private MastodonAPIRequest<?> fetchScope(FeedRecipe.PantryConfig config, String maxId, int count,
             List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut) {
         Callback<List<Status>> cb = new Callback<>() {
@@ -644,14 +634,9 @@ public class FeedEngineImpl implements FeedEngine {
         return req;
     }
 
-    private MastodonAPIRequest<?> fetchHashtag(String tag, List<Status> result, CountDownLatch latch,
-            AtomicBoolean isTimedOut) {
-        return fetchHashtag(tag, null, 80, result, latch, isTimedOut);
-    }
-
     private MastodonAPIRequest<?> fetchHashtag(String tag, String maxId, int count, List<Status> result,
             CountDownLatch latch, AtomicBoolean isTimedOut) {
-        // Normalizar hashtag removendo '#' antes de buscar na API
+        // Normalize hashtag: remove '#' prefix before API lookup
         String normalizedTag = FeedChefUtils.normalizeHashtag(tag);
         if (normalizedTag == null || normalizedTag.isEmpty()) {
             Log.w(TAG, "Invalid hashtag: " + tag);
@@ -822,7 +807,7 @@ public class FeedEngineImpl implements FeedEngine {
         long timeoutSeconds = 15L; // Reasonable timeout for search API
         boolean completed = searchLatch.await(timeoutSeconds, TimeUnit.SECONDS);
         
-        if (!completed || taskCancelled.get() || Thread.interrupted()) {
+        if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
             if (!completed) {
                 isTimedOut.set(true);
                 logWarning("More Like This search timed out after " + timeoutSeconds + "s");
@@ -839,7 +824,7 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             }
             
-            if (taskCancelled.get() || Thread.interrupted()) {
+            if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("More Like This search cancelled");
             }
             
@@ -1100,7 +1085,7 @@ public class FeedEngineImpl implements FeedEngine {
 
         NetworkReachCalculator.CacheStatus cacheStatus = networkReachCalculator.getCacheStatus();
 
-        Log.i(TAG, String.format(
+        if (BuildConfig.DEBUG) Log.i(TAG, String.format(
                 "Network reach filter: cache=%s, fallback=%s. Stats: %d included, %d excluded, %d unknown (%d included, %d excluded). Config includeUnknown=%s",
                 cacheStatus, fallbackActive,
                 includedCount, excludedCount, unknownCount, unknownIncluded, unknownExcluded, config.includeUnknown));
@@ -1146,61 +1131,86 @@ public class FeedEngineImpl implements FeedEngine {
             scored.add(new StatusWithScore(s, score));
         }
 
-        // 2. Apply Percentile Threshold (Heat Filter)
-        if (config.modifiers != null) {
-            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
-                if ("heat".equals(mod.type) && mod.percentileThreshold != null) {
-                    int beforeCount = scored.size();
-                    double threshold = calculatePercentile(scored, mod.percentileThreshold);
-
-                    // Use <= for threshold comparison to properly filter posts AT the threshold
-                    // This ensures that with P50, approximately 50% of posts are filtered
-                    // (those at or below the median score)
-                    final double finalThreshold = threshold;
-
-                    // Count how many would be filtered
-                    long wouldFilter = scored.stream().filter(sws -> sws.score <= finalThreshold).count();
-
-                    // Safety check: don't filter ALL posts (keep at least 1)
-                    if (wouldFilter >= beforeCount && beforeCount > 0) {
-                        // Would filter everything - fall back to strict < to keep posts at the
-                        // threshold
-                        Log.w(TAG, String.format(
-                                "KITCHEN heat: P%d threshold=%.2f would filter ALL posts, falling back to < comparison",
-                                mod.percentileThreshold, threshold));
-                        scored.removeIf(sws -> sws.score < finalThreshold);
-                    } else {
-                        scored.removeIf(sws -> sws.score <= finalThreshold);
-                    }
-
-                    int afterCount = scored.size();
-                    int filteredCount = beforeCount - afterCount;
-                    double filterRate = beforeCount > 0 ? (filteredCount * 100.0 / beforeCount) : 0;
-
-                    Log.i(TAG, String.format(
-                            "KITCHEN heat: P%d threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
-                            mod.percentileThreshold, threshold, beforeCount, afterCount, filteredCount, filterRate));
-
-                    if (logger != null) {
-                        logger.logHeatFilter(mod.percentileThreshold, threshold, beforeCount, afterCount);
-                    }
-                }
-            }
-        }
-
-        // Unwrap scored for clustering steps
+        // 2. Unwrap scored for clustering/diversity (before heat filter)
         List<Status> currentList = new ArrayList<>();
         for (StatusWithScore sws : scored) {
             currentList.add(sws.status);
         }
 
-        // NEW: Apply Clustering and Diversity
+        // 3. Apply Clustering and Diversity (before heat filter so clusters keep
+        // their best representatives even if near the heat threshold)
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("similarity_cluster".equals(mod.type)) {
                     currentList = applySimilarityClustering(currentList, mod);
                 } else if ("diversity".equals(mod.type)) {
                     currentList = applyDiversity(currentList, mod, logger);
+                }
+            }
+        }
+
+        // 4. Apply Percentile Threshold (Heat Filter) on post-clustering list
+        if (config.modifiers != null) {
+            for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
+                if ("heat".equals(mod.type) && mod.percentileThreshold != null) {
+                    // Build score lookup from scored list
+                    Map<String, Double> heatLookup = new HashMap<>();
+                    for (StatusWithScore sws : scored) {
+                        if (sws.status.id != null) {
+                            heatLookup.put(sws.status.id, sws.score);
+                        }
+                    }
+
+                    // Calculate threshold from currentList scores
+                    List<Double> currentScores = new ArrayList<>();
+                    for (Status s : currentList) {
+                        Double sc = heatLookup.get(s.id);
+                        if (sc != null) currentScores.add(sc);
+                    }
+
+                    if (currentScores.isEmpty()) break;
+
+                    Collections.sort(currentScores);
+                    int idx = (int) Math.ceil(mod.percentileThreshold / 100.0 * currentScores.size()) - 1;
+                    double threshold = currentScores.get(Math.max(0, idx));
+                    final double finalThreshold = threshold;
+
+                    int beforeCount = currentList.size();
+
+                    // Count how many would be filtered
+                    long wouldFilter = currentList.stream()
+                            .filter(s -> {
+                                Double sc = heatLookup.get(s.id);
+                                return sc != null && sc <= finalThreshold;
+                            }).count();
+
+                    // Safety check: don't filter ALL posts (keep at least 1)
+                    if (wouldFilter >= beforeCount && beforeCount > 0) {
+                        Log.w(TAG, String.format(
+                                "KITCHEN heat: P%d threshold=%.2f would filter ALL posts, falling back to < comparison",
+                                mod.percentileThreshold, threshold));
+                        currentList.removeIf(s -> {
+                            Double sc = heatLookup.get(s.id);
+                            return sc != null && sc < finalThreshold;
+                        });
+                    } else {
+                        currentList.removeIf(s -> {
+                            Double sc = heatLookup.get(s.id);
+                            return sc != null && sc <= finalThreshold;
+                        });
+                    }
+
+                    int afterCount = currentList.size();
+                    int filteredCount = beforeCount - afterCount;
+                    double filterRate = beforeCount > 0 ? (filteredCount * 100.0 / beforeCount) : 0;
+
+                    if (BuildConfig.DEBUG) Log.i(TAG, String.format(
+                            "KITCHEN heat: P%d threshold=%.2f, before=%d, after=%d, filtered=%d (%.1f%%)",
+                            mod.percentileThreshold, threshold, beforeCount, afterCount, filteredCount, filterRate));
+
+                    if (logger != null) {
+                        logger.logHeatFilter(mod.percentileThreshold, threshold, beforeCount, afterCount);
+                    }
                 }
             }
         }
@@ -1349,12 +1359,34 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             }
 
-            if (allow) {
-                // Track instance counts for logging
+            // Enforce instance dimension limit if configured
+            if (allow && mod.diversityDimensions != null
+                    && mod.diversityDimensions.contains("instance")) {
                 if (s.account != null && s.account.url != null) {
-                    String host = java.net.URI.create(s.account.url).getHost();
-                    if (host != null) {
-                        instanceCounts.put(host, instanceCounts.getOrDefault(host, 0) + 1);
+                    try {
+                        String host = java.net.URI.create(s.account.url).getHost();
+                        if (host != null) {
+                            int instCount = instanceCounts.getOrDefault(host, 0);
+                            if (instCount >= maxPerDimension) {
+                                allow = false;
+                            } else {
+                                instanceCounts.put(host, instCount + 1);
+                            }
+                        }
+                    } catch (Exception e) {
+                        // Malformed URL, skip instance check
+                    }
+                }
+            } else if (allow) {
+                // Track instance counts for logging even if not filtering by instance
+                if (s.account != null && s.account.url != null) {
+                    try {
+                        String host = java.net.URI.create(s.account.url).getHost();
+                        if (host != null) {
+                            instanceCounts.put(host, instanceCounts.getOrDefault(host, 0) + 1);
+                        }
+                    } catch (Exception e) {
+                        // ignore
                     }
                 }
             }
@@ -1369,28 +1401,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
 
         return result;
-    }
-
-    /**
-     * Applies relevance-based sorting using saved focus keywords.
-     * 
-     * This is the core of the "More Like This" persistence feature:
-     * 1. If the user has saved focus keywords (from clicking "More Like This"),
-     * we recreate a pseudo-vector from those keywords
-     * 2. We calculate TF-IDF vectors for all posts in the feed
-     * 3. We sort posts by cosine similarity to the reference vector
-     * 
-     * This allows the "More Like This" focus to survive app restarts because
-     * we save keywords (human-readable intent) instead of raw vectors (math).
-     * 
-     * @param posts         The list of posts to sort
-     * @param focusKeywords The saved keywords representing user's focus (e.g.,
-     *                      ["linux", "code"])
-     * @param logger        Optional logger for decision tracking
-     * @return Posts sorted by relevance to the focus keywords
-     */
-    private List<Status> applyRelevanceSort(List<Status> posts, List<String> focusKeywords, FeedDecisionLogger logger) {
-        return applyRelevanceSort(posts, focusKeywords, null, true, logger);
     }
 
     /**
@@ -1427,7 +1437,8 @@ public class FeedEngineImpl implements FeedEngine {
         Map<String, TFIDFCalculator.SparseVector> feedVectors = new HashMap<>();
         for (Status s : posts) {
             if (s.id != null) {
-                feedVectors.put(s.id, tfidfCalculator.calculateTFIDFVector(s));
+                Status content = s.reblog != null ? s.reblog : s;
+                feedVectors.put(s.id, tfidfCalculator.calculateTFIDFVector(content));
             }
         }
 
@@ -1508,14 +1519,13 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     /**
-     * Valida um valor double, garantindo que não seja NaN, Infinity ou negativo
-     * quando não permitido.
+     * Validates a double value, ensuring it is not NaN, Infinity, or negative
+     * when not allowed.
      * 
-     * @param value         Valor a validar
-     * @param allowNegative Se true, permite valores negativos (mas ainda valida
-     *                      NaN/Infinity)
-     * @param defaultValue  Valor padrão a retornar se o valor for inválido
-     * @return Valor validado ou defaultValue se inválido
+     * @param value         Value to validate
+     * @param allowNegative If true, allows negative values (still validates NaN/Infinity)
+     * @param defaultValue  Default value to return if value is invalid
+     * @return Validated value or defaultValue if invalid
      */
     private double validateDouble(double value, boolean allowNegative, double defaultValue) {
         if (Double.isNaN(value) || Double.isInfinite(value)) {
@@ -1536,9 +1546,6 @@ public class FeedEngineImpl implements FeedEngine {
         Status content = status.reblog != null ? status.reblog : status;
         double score = (content.favouritesCount * 1.0) + (content.reblogsCount * 2.5) + (content.repliesCount * 1.5);
 
-        // Validar score base
-        // score = validateDouble(score, false, 0.0);
-
         DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
         breakdown.base = score;
 
@@ -1549,13 +1556,13 @@ public class FeedEngineImpl implements FeedEngine {
                     long ageMinutes = java.time.temporal.ChronoUnit.MINUTES.between(content.createdAt, now);
                     if (ageMinutes < 0) {
                         breakdown.freshnessFactor = 1.0;
-                        Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min (future post), factor=1.0",
+                        if (BuildConfig.DEBUG) Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min (future post), factor=1.0",
                                 status.id, ageMinutes));
                     } else {
                         double factor = Math.max(0.0, Math.min(1.0, 1.0 - ((double) ageMinutes / mod.decayMinutes)));
                         score *= factor;
                         breakdown.freshnessFactor = factor;
-                        Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min, decay=%d min, factor=%.2f",
+                        if (BuildConfig.DEBUG) Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min, decay=%d min, factor=%.2f",
                                 status.id, ageMinutes, mod.decayMinutes, factor));
                     }
                 }
@@ -1568,11 +1575,11 @@ public class FeedEngineImpl implements FeedEngine {
                         double boost = 1.0 + (sentiment * validSentimentBoost);
                         score *= boost;
                         breakdown.sentimentBoost = boost;
-                        Log.v(TAG,
+                        if (BuildConfig.DEBUG) Log.v(TAG,
                                 String.format("KITCHEN sentiment: id=%s sentiment=%.2f, boost_mult=%.2f, result=%.2f",
                                         status.id, sentiment, validSentimentBoost, boost));
                     } else {
-                        Log.v(TAG,
+                        if (BuildConfig.DEBUG) Log.v(TAG,
                                 String.format(
                                         "KITCHEN sentiment: id=%s sentiment=%.2f (not boosted, <= 0.0 or invalid)",
                                         status.id, sentiment));
@@ -1599,7 +1606,7 @@ public class FeedEngineImpl implements FeedEngine {
                         // For "trending" modifier, it usually expects a score.
                         // Let's add a big fixed score to make sure it passes thresholds.
                         postTrendScore += 5.0;
-                        Log.v(TAG, "KITCHEN trending: id=" + content.id + " is in GLOBAL TRENDING STATUSES. Boosted.");
+                        if (BuildConfig.DEBUG) Log.v(TAG, "KITCHEN trending: id=" + content.id + " is in GLOBAL TRENDING STATUSES. Boosted.");
                     }
 
                     postTrendScore = validateDouble(postTrendScore, false, 0.0);
@@ -1612,15 +1619,15 @@ public class FeedEngineImpl implements FeedEngine {
                         score *= boost;
 
                         breakdown.trendBoost = boost;
-                        Log.v(TAG, String.format("KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f, boost=%.2f",
+                        if (BuildConfig.DEBUG) Log.v(TAG, String.format("KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f, boost=%.2f",
                                 status.id, postTrendScore, threshold, boost));
                     } else {
-                        Log.v(TAG, String.format(
+                        if (BuildConfig.DEBUG) Log.v(TAG, String.format(
                                 "KITCHEN trending: id=%s trend_score=%.2f, threshold=%.2f (not boosted, below threshold)",
                                 status.id, postTrendScore, threshold));
                     }
                 } else if ("trending".equals(mod.type)) {
-                    Log.v(TAG, String.format("KITCHEN trending: id=%s (not analyzed: trendScores=%s)",
+                    if (BuildConfig.DEBUG) Log.v(TAG, String.format("KITCHEN trending: id=%s (not analyzed: trendScores=%s)",
                             status.id, trendScores == null ? "null" : "empty"));
                 }
             }

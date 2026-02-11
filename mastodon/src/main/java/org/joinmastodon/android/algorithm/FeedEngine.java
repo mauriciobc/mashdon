@@ -30,7 +30,9 @@ public interface FeedEngine {
     void shutdown();
 
     interface FeedEngineCallback {
-        void onStageComplete(Stage stage, List<Status> intermediate);
+        default void onStageComplete(Stage stage, List<Status> intermediate) {
+            // Override to observe intermediate pipeline stages
+        }
 
         /**
          * Called when processing is complete with the final sorted/filtered feed.

@@ -49,7 +49,11 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
 
     private final TrendAnalyzer analyzer = new TrendAnalyzer();
     private volatile TrendAnalyzer.ServerTrendContext cachedTrendContext;
-    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "AlgoTimeline-bg");
+        t.setDaemon(true);
+        return t;
+    });
 
     /**
      * LruCache for cross-page score memory.
@@ -183,6 +187,7 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         lastTrendFetchTime = System.currentTimeMillis();
         final Set<String> tags = Collections.synchronizedSet(new HashSet<>());
         final Set<String> statuses = Collections.synchronizedSet(new HashSet<>());
+        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(2);
 
         Callback<List<Hashtag>> tagCallback = new Callback<>() {
             @Override
@@ -193,11 +198,12 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                             tags.add(h.name.toLowerCase());
                     }
                 }
-                updateTrendContext(tags, statuses);
+                latch.countDown();
             }
 
             @Override
             public void onError(ErrorResponse error) {
+                latch.countDown();
             }
         };
 
@@ -210,20 +216,28 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                             statuses.add(s.id);
                     }
                 }
-                updateTrendContext(tags, statuses);
+                latch.countDown();
             }
 
             @Override
             public void onError(ErrorResponse error) {
+                latch.countDown();
             }
         };
 
         new GetTrendingHashtags(20).setCallback(tagCallback).exec(accountID);
         new GetTrendingStatuses(0, 20).setCallback(statusCallback).exec(accountID);
-    }
 
-    private void updateTrendContext(Set<String> tags, Set<String> statuses) {
-        cachedTrendContext = new TrendAnalyzer.ServerTrendContext(new HashSet<>(tags), new HashSet<>(statuses));
+        // Wait for both callbacks before updating context atomically
+        backgroundExecutor.execute(() -> {
+            try {
+                latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                // Interrupted, use whatever data we have
+            }
+            cachedTrendContext = new TrendAnalyzer.ServerTrendContext(
+                    new HashSet<>(tags), new HashSet<>(statuses));
+        });
     }
 
     @Override
@@ -406,31 +420,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             Collections.sort(list, sorter);
         } catch (Exception e) {
             Log.e(TAG, "Error sorting timeline", e);
-            // Fallback to chronological order on error
-            list.sort((a, b) -> {
-                Status contentA = a.reblog != null ? a.reblog : a;
-                Status contentB = b.reblog != null ? b.reblog : b;
-                if (contentB.createdAt == null)
-                    return -1;
-                if (contentA.createdAt == null)
-                    return 1;
-                return contentB.createdAt.compareTo(contentA.createdAt);
-            });
-        }
-    }
-
-    private void applyAlgorithm(List<Status> list) {
-        TrendAnalyzer.ServerTrendContext context = this.cachedTrendContext;
-        if (context == null)
-            context = new TrendAnalyzer.ServerTrendContext(Collections.emptySet(), Collections.emptySet());
-
-        Map<String, Double> scoreMap = FeedEngineImpl.calculateVelocityScores(list, analyzer, context);
-        Comparator<Status> sorter = FeedEngineImpl.createScoreComparator(scoreMap, null);
-
-        try {
-            Collections.sort(list, sorter);
-        } catch (Exception e) {
-            Log.e("AlgoTimeline", "Error sorting timeline", e);
             // Fallback to chronological order on error
             list.sort((a, b) -> {
                 Status contentA = a.reblog != null ? a.reblog : a;

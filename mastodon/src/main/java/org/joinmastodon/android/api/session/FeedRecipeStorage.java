@@ -23,15 +23,17 @@ public class FeedRecipeStorage {
     private static final String PREFS_SUFFIX = "_feed_recipes";
     private static final String KEY_RECIPES = "recipes";
     
+    private static final java.util.concurrent.ConcurrentHashMap<String, Object> LOCK_MAP
+            = new java.util.concurrent.ConcurrentHashMap<>();
+
     private final SharedPreferences prefs;
     private final Gson gson;
-    // Lock for in-memory synchronization (prevents race conditions between threads)
-    private final Object lock = new Object(); 
+    private final Object lock;
 
     public FeedRecipeStorage(Context context, String accountID) {
         this.prefs = context.getSharedPreferences(accountID + PREFS_SUFFIX, Context.MODE_PRIVATE);
-        // Dependency Injection preferred, but using Singleton access for now to match your arch
-        this.gson = MastodonAPIController.gson; 
+        this.gson = MastodonAPIController.gson;
+        this.lock = LOCK_MAP.computeIfAbsent(accountID, k -> new Object());
     }
 
     /**
