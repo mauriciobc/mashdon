@@ -15,14 +15,14 @@
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/bg_filled_card">
+            android:layout_marginBottom="24dp"
+            android:background="@drawable/bg_feed_chef_filled_card">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="16dp">
+                android:padding="24dp">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -65,6 +65,36 @@
                         android:elevation="0dp"/>
                 </org.joinmastodon.android.ui.views.FloatingHintEditTextLayout>
                 
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/feed_chef_pantry_time_window_hours"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textColor="?colorM3OnSurface"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="4dp"/>
+
+                <SeekBar
+                    android:id="@+id/pantry_time_window_hours_slider"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="11"
+                    android:progress="0"
+                    android:layout_marginTop="4dp"
+                    android:contentDescription="@string/feed_chef_pantry_time_window_hours"/>
+
+                <TextView
+                    android:id="@+id/pantry_time_window_hours_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:textAppearance="@style/m3_body_large"
+                    android:textStyle="bold"
+                    android:textColor="?colorM3Primary"
+                    android:layout_marginTop="4dp"
+                    android:layout_marginBottom="16dp"
+                    android:text="@string/feed_chef_pantry_time_window_1h"/>
+
                 <org.joinmastodon.android.ui.views.FloatingHintEditTextLayout
                     android:id="@+id/pantry_list_input_layout"
                     android:layout_width="match_parent"

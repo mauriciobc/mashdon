@@ -26,6 +26,46 @@ public class DecisionLog {
     @SerializedName("stages")
     public Stages stages = new Stages();
 
+    @SerializedName("expected_outcome")
+    public ExpectedOutcome expectedOutcome;
+
+    @SerializedName("actual_vs_expected")
+    public ActualVsExpected actualVsExpected;
+
+    public static class ExpectedOutcome {
+        @SerializedName("cache_window_expected_complete")
+        public Boolean cacheWindowExpectedComplete;
+
+        @SerializedName("expected_min_pantry_items")
+        public Integer expectedMinPantryItems;
+
+        @SerializedName("expected_min_diet_output")
+        public Integer expectedMinDietOutput;
+
+        @SerializedName("expected_max_diet_filter_rate")
+        public Double expectedMaxDietFilterRate;
+
+        @SerializedName("expected_min_final_items")
+        public Integer expectedMinFinalItems;
+    }
+
+    public static class ActualVsExpected {
+        @SerializedName("cache_window_complete_ok")
+        public Boolean cacheWindowCompleteOk;
+
+        @SerializedName("pantry_count_ok")
+        public Boolean pantryCountOk;
+
+        @SerializedName("diet_output_ok")
+        public Boolean dietOutputOk;
+
+        @SerializedName("diet_filter_rate_ok")
+        public Boolean dietFilterRateOk;
+
+        @SerializedName("final_count_ok")
+        public Boolean finalCountOk;
+    }
+
     public static class Stages {
         @SerializedName("pantry")
         public PantryStats pantry = new PantryStats();
@@ -57,6 +97,33 @@ public class DecisionLog {
 
         @SerializedName("duration_ms")
         public long durationMs;
+
+        @SerializedName("time_window_hours")
+        public Integer timeWindowHours;
+
+        @SerializedName("cache_window_complete")
+        public Boolean cacheWindowComplete;
+
+        @SerializedName("cache_window_stopped_reason")
+        public String cacheWindowStoppedReason;
+
+        @SerializedName("cache_window_pages_fetched")
+        public Integer cacheWindowPagesFetched;
+
+        @SerializedName("cache_window_oldest_post_timestamp")
+        public String cacheWindowOldestPostTimestamp;
+
+        @SerializedName("pantry_latch_completed")
+        public Boolean pantryLatchCompleted;
+
+        @SerializedName("pantry_timed_out")
+        public Boolean pantryTimedOut;
+
+        @SerializedName("pantry_cancelled")
+        public Boolean pantryCancelled;
+
+        @SerializedName("pantry_has_more")
+        public Boolean pantryHasMore;
     }
 
     public static class DietStats {
@@ -95,10 +162,10 @@ public class DecisionLog {
         public String author;
 
         @SerializedName("verdict")
-        public String verdict; // "FILTERED" or "PASSED"
+        public String verdict;
 
         @SerializedName("reason")
-        public String reason; // e.g., "keyword_blocklist"
+        public String reason;
 
         @SerializedName("details")
         public String details;

@@ -1,0 +1,19 @@
+03-09 08:36:31.894 D/FeedChefTimeline( 7070): FEED_AUDIT: doLoadData isRefreshRequest=false paginationMaxID=null data.size=0 (isRefreshRequest=true → full replace path)
+03-09 08:36:31.895 D/FeedEngine( 7070): FEED_AUDIT: processFeed called recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6 maxId=null count=40 (null maxId = refresh/first load, non-null = pagination)
+03-09 08:36:32.444 D/FeedEngine( 7070): FEED_AUDIT: fast path: returning first 20 items, recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6, scope=federated, time_window_hours=10
+03-09 08:36:32.444 D/FeedEngine( 7070): FEED_AUDIT: background full-window fetch submitted for recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6
+03-09 08:36:32.444 D/FeedEngine( 7070): FEED_AUDIT: background full-window fetch started for recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6
+03-09 08:36:32.451 D/FeedChefTimeline( 7070): FEED_AUDIT: onCompleteWithResult items=20 hasMore=true (wasRefreshRequest=false → will append)
+03-09 08:36:38.180 D/FeedEngine( 7070): FEED_AUDIT: background full-window fetch completed, pantry=398, kitchen=315, notifying cache updated
+03-09 08:36:38.184 D/FeedEngine( 7070): FEED_AUDIT: invoking onTimelineCacheUpdated, items=315
+03-09 08:36:38.185 D/FeedChefTimeline( 7070): FEED_AUDIT: onTimelineCacheUpdated REPLACING list: prev data.size=20 → new items=315 (full overwrite, no merge)
+03-09 08:37:13.855 D/FeedChefTimeline( 7070): FEED_AUDIT: doLoadData isRefreshRequest=true paginationMaxID=null data.size=335 (isRefreshRequest=true → full replace path)
+03-09 08:37:13.855 D/FeedEngine( 7070): FEED_AUDIT: processFeed called recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6 maxId=null count=40 (null maxId = refresh/first load, non-null = pagination)
+03-09 08:37:14.515 D/FeedEngine( 7070): FEED_AUDIT: fast path: returning first 20 items, recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6, scope=federated, time_window_hours=10
+03-09 08:37:14.515 D/FeedEngine( 7070): FEED_AUDIT: background full-window fetch submitted for recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6
+03-09 08:37:14.515 D/FeedEngine( 7070): FEED_AUDIT: background full-window fetch started for recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6
+03-09 08:37:14.537 D/FeedChefTimeline( 7070): FEED_AUDIT: onCompleteWithResult items=20 hasMore=true (wasRefreshRequest=true → will replace then background overwrites)
+03-09 08:37:14.568 D/FeedChefTimeline( 7070): FEED_AUDIT: doLoadData isRefreshRequest=false paginationMaxID=116199006390093181 data.size=15 (isRefreshRequest=true → full replace path)
+03-09 08:37:14.568 D/FeedEngine( 7070): FEED_AUDIT: processFeed called recipe_id=bbae658b-62c2-47c5-bf58-68db9ddee4e6 maxId=116199006390093181 count=40 (null maxId = refresh/first load, non-null = pagination)
+03-09 08:37:14.569 D/FeedEngine( 7070): FEED_AUDIT: background full-window fetch cancelled (interrupted)
+03-09 08:37:15.167 D/FeedChefTimeline( 7070): FEED_AUDIT: onCompleteWithResult items=38 hasMore=true (wasRefreshRequest=false → will append)

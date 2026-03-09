@@ -1,35 +1,41 @@
 package org.joinmastodon.android.algorithm;
 
 import android.content.Context;
+
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
-import org.robolectric.RuntimeEnvironment;
 
 import java.util.Set;
 
 import static org.junit.Assert.*;
-import static org.mockito.Mockito.*;
 
 /**
  * Testes para SynonymDatabase com suporte multilíngue.
+ * Usa contexto real do app (ApplicationProvider) em dispositivo/emulador.
  */
-@RunWith(RobolectricTestRunner.class)
+@RunWith(AndroidJUnit4.class)
 public class SynonymDatabaseTest {
-    
+
     private SynonymDatabase synonymDatabase;
-    
+
+    private static Context getContext() {
+        return ApplicationProvider.getApplicationContext();
+    }
+
     @Before
     public void setUp() {
         synonymDatabase = new SynonymDatabase();
     }
-    
+
     @Test
     public void testLoadMonolingualFormat() {
         // Este teste requer um arquivo de recursos de teste
         // Por enquanto, apenas verifica que não lança exceção
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Verificar que carregou (mesmo que vazio)
@@ -38,7 +44,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testGetSynonymsMonolingual() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Testar busca (pode retornar vazio se não houver dados)
@@ -48,7 +54,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testGetSynonymsWithLanguage() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Testar busca com idioma específico
@@ -62,7 +68,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testLanguageNormalization() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Testar normalização pt-BR -> pt
@@ -84,7 +90,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testFallbackBetweenLanguages() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Testar fallback: se não encontrar em pt, tenta en, depois de
@@ -95,7 +101,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testIsLanguageAvailable() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Verificar disponibilidade de idiomas
@@ -109,7 +115,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testGetAvailableLanguages() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         Set<String> languages = synonymDatabase.getAvailableLanguages();
@@ -121,13 +127,12 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testSetLanguageResolver() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
-        // Testar definição de resolvedor de idioma
-        org.joinmastodon.android.utils.MastodonLanguage.LanguageResolver resolver = 
-            mock(org.joinmastodon.android.utils.MastodonLanguage.LanguageResolver.class);
-        
+        // Usar resolver real (null = fallback para inglês). Evita Mockito em instrumented test.
+        org.joinmastodon.android.utils.MastodonLanguage.LanguageResolver resolver =
+            new org.joinmastodon.android.utils.MastodonLanguage.LanguageResolver(null);
         synonymDatabase.setLanguageResolver(resolver);
         
         // Verificar que não lança exceção ao usar
@@ -137,7 +142,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testEmptyQuery() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Testar com query vazia
@@ -152,7 +157,7 @@ public class SynonymDatabaseTest {
     
     @Test
     public void testCaseInsensitive() {
-        Context context = RuntimeEnvironment.getApplication();
+        Context context = getContext();
         synonymDatabase.loadFromResources(context);
         
         // Testar que busca é case-insensitive

@@ -1,0 +1,219 @@
+03-09 14:23:18.487 D/FeedChefTimeline( 3804): FEED_AUDIT: doLoadData requestMode=INITIAL_FAST isRefreshRequest=false paginationMaxID=null sinceID=null data.size=0
+03-09 14:23:18.487 D/FeedEngine( 3804): FEED_AUDIT: processFeed called recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881 mode=INITIAL_FAST maxId=null sinceId=null count=40
+03-09 14:23:18.488 D/FeedEngine( 3804): FEED_TRACE: processFeed start for recipe: e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_TRACE: Starting PANTRY stage
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_AUDIT: parallel pantry started scope=federated totalTasks=1 (scope=1, hashtags=0) useFederatedLocalTimeWindow=true
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_AUDIT: parallel pantry submitted federated/local time-window maxPages=1 windowHours=5
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_AUDIT: parallel pantry awaiting latch totalTasks=1 timeoutSec=30
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_AUDIT: time-window fetch started scope=federated maxPages=1 pageSize=40
+03-09 14:23:18.489 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=0 maxId=null
+03-09 14:23:19.051 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=0 items=40
+03-09 14:23:19.051 D/FeedEngine( 3804): FEED_AUDIT: time-window fetch finished totalItems=40
+03-09 14:23:19.051 D/FeedEngine( 3804): FEED_AUDIT: parallel pantry federated/local task done items=40
+03-09 14:23:19.051 D/FeedEngine( 3804): FEED_TRACE: Pantry latch wait completed. Success: true
+03-09 14:23:19.051 D/FeedEngine( 3804): FEED_AUDIT: parallel pantry done scope=40 hashtags=0 moreLikeThis=0 completed=true cancelled=false
+03-09 14:23:19.052 D/FeedEngine( 3804): FEED_TRACE: Pantry time window (federated/local): 5h, posts after filter: 38
+03-09 14:23:19.052 D/FeedEngine( 3804): FEED_TRACE: Finished PANTRY stage, items: 38
+03-09 14:23:19.052 D/FeedEngine( 3804): FEED_TRACE: Starting DIET stage
+03-09 14:23:19.053 D/FeedEngine( 3804): FEED_TRACE: Finished DIET stage, items: 31
+03-09 14:23:19.053 D/FeedEngine( 3804): FEED_TRACE: Starting KITCHEN stage
+03-09 14:23:19.055 D/FeedEngine( 3804): FEED_AUDIT: fast path: returning first 20 items, recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881, scope=federated, time_window_hours=5
+03-09 14:23:19.055 D/FeedEngine( 3804): FEED_AUDIT: background full-window fetch submitted for recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:23:19.055 D/FeedEngine( 3804): FEED_AUDIT: background full-window fetch started for recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:23:19.055 D/FeedEngine( 3804): FEED_AUDIT: background full-window paginating until window scope=federated windowHours=5
+03-09 14:23:19.056 D/FeedEngine( 3804): FEED_AUDIT: time-window fetch started scope=federated maxPages=10 pageSize=40
+03-09 14:23:19.056 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=0 maxId=null
+03-09 14:23:19.068 D/FeedChefTimeline( 3804): FEED_AUDIT: onCompleteWithResult mode=INITIAL_FAST items=20 hasMore=true
+03-09 14:23:19.116 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:19.124 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:19.568 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=0 items=40
+03-09 14:23:19.571 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=27
+03-09 14:23:19.571 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=1 maxId=116200367310581571
+03-09 14:23:19.584 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=20 incoming=27
+03-09 14:23:19.636 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:19.638 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:20.051 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=1 items=40
+03-09 14:23:20.056 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=45
+03-09 14:23:20.056 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=2 maxId=116200362356871938
+03-09 14:23:20.068 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=27 incoming=45
+03-09 14:23:20.129 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:20.534 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=2 items=40
+03-09 14:23:20.541 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=68
+03-09 14:23:20.541 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=3 maxId=116200358718844230
+03-09 14:23:20.551 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=45 incoming=68
+03-09 14:23:20.620 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:21.101 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=3 items=40
+03-09 14:23:21.111 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=92
+03-09 14:23:21.111 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=4 maxId=116200351865787505
+03-09 14:23:21.118 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=68 incoming=92
+03-09 14:23:21.208 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:21.568 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=4 items=40
+03-09 14:23:21.577 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=118
+03-09 14:23:21.577 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=5 maxId=116200346295534329
+03-09 14:23:21.584 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=92 incoming=118
+03-09 14:23:21.673 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:22.301 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=5 items=40
+03-09 14:23:22.313 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=142
+03-09 14:23:22.313 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=6 maxId=116200340094383816
+03-09 14:23:22.318 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=118 incoming=142
+03-09 14:23:22.431 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:23.251 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=6 items=40
+03-09 14:23:23.263 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=165
+03-09 14:23:23.263 D/FeedEngine( 3804): FEED_AUDIT: time-window page fetch page=7 maxId=116200335449441301
+03-09 14:23:23.268 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=142 incoming=165
+03-09 14:23:23.367 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:24.368 D/FeedEngine( 3804): FEED_AUDIT: time-window page done page=7 items=40
+03-09 14:23:24.381 D/FeedEngine( 3804): FEED_AUDIT: background full-window page update, notifying cache items=184
+03-09 14:23:24.381 D/FeedEngine( 3804): FEED_AUDIT: time-window reached cutoff page=7 stopping
+03-09 14:23:24.381 D/FeedEngine( 3804): FEED_AUDIT: time-window fetch finished totalItems=320
+03-09 14:23:24.381 D/FeedEngine( 3804): FEED_AUDIT: background full-window fetch completed, pantry=320 (timeline updated per page)
+03-09 14:23:24.385 D/FeedChefTimeline( 3804): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=165 incoming=184
+03-09 14:23:24.488 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:30.538 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:37.002 D/FeedChefTimeline( 3804): FEED_AUDIT: doLoadData requestMode=REFRESH_NEWER isRefreshRequest=true paginationMaxID=null sinceID=116200373965889791 data.size=184
+03-09 14:23:37.003 D/FeedEngine( 3804): FEED_AUDIT: processFeed called recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881 mode=REFRESH_NEWER maxId=null sinceId=116200373965889791 count=40
+03-09 14:23:37.003 D/FeedEngine( 3804): FEED_TRACE: processFeed start for recipe: e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:23:37.003 D/FeedEngine( 3804): FEED_TRACE: Starting PANTRY stage
+03-09 14:23:37.003 D/FeedEngine( 3804): FEED_AUDIT: pantry newer started scope=federated sinceId=116200373965889791 count=40
+03-09 14:23:37.319 D/FeedEngine( 3804): FEED_AUDIT: scope fetch success scope=federated,sinceId items=7
+03-09 14:23:37.319 D/FeedEngine( 3804): FEED_AUDIT: pantry newer done scopeResults=6 unique=6
+03-09 14:23:37.319 D/FeedEngine( 3804): FEED_TRACE: Finished PANTRY stage, items: 6
+03-09 14:23:37.319 D/FeedEngine( 3804): FEED_TRACE: Starting DIET stage
+03-09 14:23:37.319 D/FeedEngine( 3804): FEED_TRACE: Finished DIET stage, items: 4
+03-09 14:23:37.319 D/FeedEngine( 3804): FEED_TRACE: Starting KITCHEN stage
+03-09 14:23:37.336 D/FeedChefTimeline( 3804): FEED_AUDIT: onCompleteWithResult mode=REFRESH_NEWER items=4 hasMore=false
+03-09 14:23:37.433 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:37.436 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:39.409 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:39.720 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:40.654 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:40.786 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:40.903 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:41.670 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:43.119 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:43.169 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:43.203 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:44.436 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:44.453 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:23:44.470 D/MoreLikeThis( 3804): parentFragment: FeedChefTimelineFragment
+03-09 14:38:36.643 D/FeedChefTimeline( 4506): FEED_AUDIT: doLoadData requestMode=INITIAL_FAST isRefreshRequest=false paginationMaxID=null sinceID=null data.size=0
+03-09 14:38:36.643 D/FeedEngine( 4506): FEED_AUDIT: processFeed called recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881 mode=INITIAL_FAST maxId=null sinceId=null count=40
+03-09 14:38:36.643 D/FeedEngine( 4506): FEED_TRACE: processFeed start for recipe: e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:38:36.644 D/FeedEngine( 4506): FEED_TRACE: Starting PANTRY stage
+03-09 14:38:36.644 D/FeedEngine( 4506): FEED_AUDIT: parallel pantry started scope=federated totalTasks=1 (scope=1, hashtags=0) useFederatedLocalTimeWindow=true
+03-09 14:38:36.644 D/FeedEngine( 4506): FEED_AUDIT: parallel pantry submitted federated/local time-window maxPages=1 windowHours=5
+03-09 14:38:36.645 D/FeedEngine( 4506): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-09 14:38:36.645 D/FeedEngine( 4506): FEED_AUDIT: parallel pantry awaiting latch totalTasks=1 timeoutSec=30
+03-09 14:38:36.645 D/FeedEngine( 4506): FEED_AUDIT: time-window fetch started scope=federated maxPages=1 pageSize=40
+03-09 14:38:36.645 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=0 maxId=null
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=0 items=40
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_AUDIT: time-window fetch finished totalItems=40 completedByCutoff=false stoppedReason=max_pages pagesFetched=1 oldestPostTimestamp=2026-03-09T16:18:03Z
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_AUDIT: parallel pantry federated/local task done items=40
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_TRACE: Pantry latch wait completed. Success: true
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_AUDIT: parallel pantry done scope=40 hashtags=0 moreLikeThis=0 completed=true cancelled=false
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_TRACE: Pantry time window (federated/local): 5h, posts after filter: 40
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_TRACE: Finished PANTRY stage, items: 40
+03-09 14:38:37.168 D/FeedEngine( 4506): FEED_TRACE: Starting DIET stage
+03-09 14:38:37.170 D/FeedEngine( 4506): FEED_TRACE: Finished DIET stage, items: 34
+03-09 14:38:37.170 D/FeedEngine( 4506): FEED_TRACE: Starting KITCHEN stage
+03-09 14:38:37.172 D/FeedEngine( 4506): FEED_AUDIT: fast path: returning first 20 items, recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881, scope=federated, time_window_hours=5
+03-09 14:38:37.172 D/FeedEngine( 4506): FEED_AUDIT: background full-window fetch submitted for recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:38:37.172 D/FeedEngine( 4506): FEED_AUDIT: background full-window fetch started for recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 14:38:37.172 D/FeedEngine( 4506): FEED_AUDIT: background full-window paginating until window scope=federated windowHours=5
+03-09 14:38:37.172 D/FeedEngine( 4506): FEED_AUDIT: time-window fetch started scope=federated maxPages=10 pageSize=40
+03-09 14:38:37.172 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=0 maxId=null
+03-09 14:38:37.184 D/FeedChefTimeline( 4506): FEED_AUDIT: onCompleteWithResult mode=INITIAL_FAST items=20 hasMore=true
+03-09 14:38:37.239 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:37.247 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:37.718 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=0 items=40
+03-09 14:38:37.721 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=33
+03-09 14:38:37.722 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=1 maxId=116200428789690444
+03-09 14:38:37.734 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=20 incoming=33
+03-09 14:38:37.792 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:37.794 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:38.251 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=1 items=40
+03-09 14:38:38.256 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=64
+03-09 14:38:38.256 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=2 maxId=116200424702247416
+03-09 14:38:38.268 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=33 incoming=64
+03-09 14:38:38.345 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:38.349 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:39.018 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=2 items=40
+03-09 14:38:39.026 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=93
+03-09 14:38:39.026 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=3 maxId=116200419309042128
+03-09 14:38:39.035 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=64 incoming=93
+03-09 14:38:39.126 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:39.128 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:39.634 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=3 items=40
+03-09 14:38:39.644 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=117
+03-09 14:38:39.644 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=4 maxId=116200413354213645
+03-09 14:38:39.651 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=93 incoming=117
+03-09 14:38:39.738 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:39.740 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:40.201 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=4 items=40
+03-09 14:38:40.212 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=138
+03-09 14:38:40.212 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=5 maxId=116200407307128295
+03-09 14:38:40.218 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=117 incoming=138
+03-09 14:38:40.328 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:40.331 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:40.984 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=5 items=40
+03-09 14:38:40.995 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=160
+03-09 14:38:40.995 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=6 maxId=116200402354284142
+03-09 14:38:41.001 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=138 incoming=160
+03-09 14:38:41.095 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:41.097 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:41.668 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=6 items=40
+03-09 14:38:41.682 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=183
+03-09 14:38:41.682 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=7 maxId=116200398321914226
+03-09 14:38:41.685 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=160 incoming=183
+03-09 14:38:41.801 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:41.803 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:42.518 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=7 items=40
+03-09 14:38:42.535 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=201
+03-09 14:38:42.535 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=8 maxId=116200393345001720
+03-09 14:38:42.552 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=183 incoming=201
+03-09 14:38:42.665 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:42.667 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:43.318 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=8 items=40
+03-09 14:38:43.333 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=228
+03-09 14:38:43.333 D/FeedEngine( 4506): FEED_AUDIT: time-window page fetch page=9 maxId=116200387838295344
+03-09 14:38:43.335 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=201 incoming=228
+03-09 14:38:43.443 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:43.445 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:44.268 D/FeedEngine( 4506): FEED_AUDIT: time-window page done page=9 items=40
+03-09 14:38:44.287 D/FeedEngine( 4506): FEED_AUDIT: background full-window page update, notifying cache items=248
+03-09 14:38:44.288 D/FeedEngine( 4506): FEED_AUDIT: time-window fetch finished totalItems=400 completedByCutoff=false stoppedReason=max_pages pagesFetched=10 oldestPostTimestamp=2013-10-11T13:33:14Z
+03-09 14:38:44.288 D/FeedEngine( 4506): FEED_AUDIT: background full-window fetch completed, pantry=400 (timeline updated per page)
+03-09 14:38:44.301 D/FeedChefTimeline( 4506): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=228 incoming=248
+03-09 14:38:49.619 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:49.753 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:49.876 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:52.456 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:54.488 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:55.631 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:55.793 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:55.851 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:55.918 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:56.110 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:56.407 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:56.668 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:57.603 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:58.703 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:38:58.770 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:00.153 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:00.236 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:00.251 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:00.279 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:00.338 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:00.537 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:01.603 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:01.652 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:01.721 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:01.811 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:01.920 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:10.918 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:10.937 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:10.969 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:11.002 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:11.019 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment
+03-09 14:39:11.052 D/MoreLikeThis( 4506): parentFragment: FeedChefTimelineFragment

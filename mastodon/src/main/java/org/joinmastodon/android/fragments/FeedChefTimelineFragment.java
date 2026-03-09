@@ -1,8 +1,11 @@
 package org.joinmastodon.android.fragments;
 
+import android.app.Activity;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+
+import androidx.annotation.NonNull;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
@@ -12,8 +15,11 @@ import android.widget.Toast;
 
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.joinmastodon.android.BuildConfig;
+import org.joinmastodon.android.GlobalUserPreferences;
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.algorithm.FeedEngine;
+import org.joinmastodon.android.algorithm.FeedEngineFactory;
 import org.joinmastodon.android.algorithm.FeedEngineImpl;
 import org.joinmastodon.android.algorithm.FeedResult;
 import org.joinmastodon.android.api.session.AccountSessionManager;
@@ -22,20 +28,30 @@ import org.joinmastodon.android.model.FeedRecipe;
 import org.joinmastodon.android.model.FilterContext;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.displayitems.MoreLikeThisHandler;
+import org.parceler.Parcels;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
+import java.util.stream.Collectors;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
+import me.grishka.appkit.Nav;
 import me.grishka.appkit.utils.MergeRecyclerAdapter;
-import me.grishka.appkit.utils.SingleViewRecyclerAdapter;
 import me.grishka.appkit.utils.V;
+import org.joinmastodon.android.ui.utils.HideableSingleViewRecyclerAdapter;
 
 public class FeedChefTimelineFragment extends StatusListFragment implements MoreLikeThisHandler {
     private static final String TAG = "FeedChefTimeline";
 
+    private HomeTabFragment parent;
     private FeedRecipe recipe;
     private FeedEngine engine;
     private volatile boolean isEngineShutdown = false;
@@ -47,13 +63,16 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     private View headerView;
     private LinearLayout focusKeywordsContainer;
     private View moreLikeThisHeader;
+    private HideableSingleViewRecyclerAdapter headerAdapter;
 
-    // Executor for background TF-IDF extraction (CPU-bound operation)
+    private final Map<String, Double> scoreMapForSorting = new HashMap<>();
+
     private final ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "FeedChefTF-IDF");
         t.setDaemon(true);
         return t;
     });
+    private final AtomicInteger requestGeneration = new AtomicInteger(0);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -64,10 +83,25 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
     }
 
     @Override
+    public void onAttach(Activity activity) {
+        super.onAttach(activity);
+        if (getParentFragment() instanceof HomeTabFragment home) parent = home;
+    }
+
+    @Override
     public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Early return if prerequisites are missing
+        list.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                if (parent != null && parent.isNewPostsBtnShown() && list.getChildCount() > 0
+                        && list.getChildAdapterPosition(list.getChildAt(0)) <= getMainAdapterOffset()) {
+                    parent.hideNewPostsButton();
+                }
+            }
+        });
+
         if (getActivity() == null || accountID == null || recipeId == null) {
             onDataLoaded(new ArrayList<>(), false);
             return;
@@ -87,9 +121,7 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
                 return;
             }
 
-            FeedEngineImpl engineImpl = new FeedEngineImpl(accountID);
-            engine = engineImpl;
-            engineImpl.initPreload();
+            engine = FeedEngineFactory.getOrCreate(accountID);
         } catch (Exception e) {
             if (getActivity() != null) {
                 Toast.makeText(getActivity(),
@@ -102,10 +134,8 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
     @Override
     public void onDestroyView() {
-        if (engine != null) {
-            isEngineShutdown = true;
-            engine.shutdown();
-        }
+        isEngineShutdown = true;
+        scoreMapForSorting.clear();
         if (!backgroundExecutor.isShutdown()) {
             backgroundExecutor.shutdownNow();
         }
@@ -114,7 +144,76 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
     @Override
     protected String getMaxID() {
+        if (refreshing)
+            return null;
         return maxID;
+    }
+
+    private String getNewestKnownID() {
+        String newest = null;
+        for (Status s : data) {
+            if (s == null || s.id == null) {
+                continue;
+            }
+            if (newest == null || compareSnowflakeIds(s.id, newest) > 0) {
+                newest = s.id;
+            }
+        }
+        return newest;
+    }
+
+    private int compareSnowflakeIds(String left, String right) {
+        if (left.length() != right.length()) {
+            return Integer.compare(left.length(), right.length());
+        }
+        return left.compareTo(right);
+    }
+
+    private List<Status> dedupeAgainstCurrent(List<Status> incoming) {
+        if (incoming == null || incoming.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<String> existingIds = data.stream()
+                .filter(s -> s != null && s.id != null)
+                .map(s -> s.id)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        return incoming.stream()
+                .filter(s -> s != null && s.id != null && !existingIds.contains(s.id))
+                .collect(Collectors.toList());
+    }
+
+    private void mergeReplaceWithRebuild(List<Status> incomingOrdered) {
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        List<Status> merged = new ArrayList<>();
+        for (Status s : incomingOrdered) {
+            if (s != null && s.id != null && seen.add(s.id)) {
+                merged.add(s);
+            }
+        }
+        for (Status s : data) {
+            if (s != null && s.id != null && seen.add(s.id)) {
+                merged.add(s);
+            }
+        }
+        data.clear();
+        data.addAll(merged);
+        rebuildAllDisplayItems();
+    }
+
+    /**
+     * Sorts {@link #data} by score descending (higher score first).
+     * Items without a score in {@link #scoreMapForSorting} are ordered at the end.
+     */
+    private void sortDataByScore() {
+        data.sort((a, b) -> {
+            double scoreA = (a == null || a.id == null)
+                    ? Double.NEGATIVE_INFINITY
+                    : scoreMapForSorting.getOrDefault(a.id, Double.NEGATIVE_INFINITY);
+            double scoreB = (b == null || b.id == null)
+                    ? Double.NEGATIVE_INFINITY
+                    : scoreMapForSorting.getOrDefault(b.id, Double.NEGATIVE_INFINITY);
+            return Double.compare(scoreB, scoreA);
+        });
     }
 
     @Override
@@ -130,27 +229,100 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         }
 
         String paginationMaxID = getMaxID();
+        String sinceID = getNewestKnownID();
         int requestCount = (count > 0) ? count : 20;
+        final boolean isRefreshRequest = refreshing;
+        final int generation = requestGeneration.incrementAndGet();
+        final FeedEngine.RequestMode requestMode;
+        if (isRefreshRequest && sinceID != null) {
+            requestMode = FeedEngine.RequestMode.REFRESH_NEWER;
+        } else if (paginationMaxID != null) {
+            requestMode = FeedEngine.RequestMode.PAGINATION_OLDER;
+        } else {
+            requestMode = FeedEngine.RequestMode.INITIAL_FAST;
+        }
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: doLoadData requestMode=" + requestMode
+                    + " isRefreshRequest=" + isRefreshRequest
+                    + " paginationMaxID=" + (paginationMaxID != null ? paginationMaxID : "null")
+                    + " sinceID=" + (sinceID != null ? sinceID : "null")
+                    + " data.size=" + data.size());
+        }
 
-        engine.processFeed(recipe, paginationMaxID, requestCount, new FeedEngine.FeedEngineCallback() {
+        engine.processFeed(recipe, requestMode, paginationMaxID,
+                requestMode == FeedEngine.RequestMode.REFRESH_NEWER ? sinceID : null,
+                requestCount, new FeedEngine.FeedEngineCallback() {
             @Override
             public void onCompleteWithResult(FeedResult result) {
                 if (getActivity() == null)
                     return;
+                if (generation != requestGeneration.get()) {
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: ignoring stale onCompleteWithResult generation=" + generation);
+                    }
+                    return;
+                }
 
-                // Use pagination info from FeedResult (based on raw chronological order,
-                // not the last displayed item after sorting)
                 maxID = result.nextPageMaxID;
 
                 AccountSessionManager.get(accountID)
                         .filterStatuses(result.items, getFilterContext());
 
-                onDataLoaded(result.items, result.hasMore);
+                if (result.scoreMap != null) {
+                    scoreMapForSorting.putAll(result.scoreMap);
+                }
+
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: onCompleteWithResult mode=" + requestMode + " items=" + result.items.size()
+                            + " hasMore=" + result.hasMore);
+                }
+
+                List<Status> itemsToShow = dedupeAgainstCurrent(result.items);
+                if (requestMode == FeedEngine.RequestMode.REFRESH_NEWER) {
+                    if (!itemsToShow.isEmpty()) {
+                        for (Status s : itemsToShow) {
+                            addAccountToKnown(s);
+                        }
+                        loadRelationships(itemsToShow.stream()
+                                .map(Status::getAccountID)
+                                .filter(Objects::nonNull)
+                                .collect(Collectors.toSet()));
+                        data.addAll(itemsToShow);
+                        sortDataByScore();
+                        rebuildAllDisplayItems();
+                    }
+                    refreshDone();
+                    if (parent != null && GlobalUserPreferences.showNewPostsButton && !isOnTop()) {
+                        parent.showNewPostsButton();
+                    }
+                    return;
+                }
+                onDataLoaded(itemsToShow, result.hasMore);
             }
 
             @Override
-            public void onComplete(List<Status> finalFeed) {
-                // Unused - onCompleteWithResult handles pagination properly
+            public void onTimelineCacheUpdated(FeedResult fullResult) {
+                if (getActivity() == null || !isAdded())
+                    return;
+                if (generation != requestGeneration.get()) {
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: ignoring stale onTimelineCacheUpdated generation=" + generation);
+                    }
+                    return;
+                }
+                AccountSessionManager.get(accountID)
+                        .filterStatuses(fullResult.items, getFilterContext());
+                if (fullResult.nextPageMaxID != null) {
+                    maxID = fullResult.nextPageMaxID;
+                }
+                if (fullResult.scoreMap != null) {
+                    scoreMapForSorting.putAll(fullResult.scoreMap);
+                }
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: onTimelineCacheUpdated mode=" + requestMode + " MERGE+REORDER: prev data.size="
+                            + data.size() + " incoming=" + fullResult.items.size());
+                }
+                mergeReplaceWithRebuild(fullResult.items);
             }
 
             @Override
@@ -172,49 +344,33 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
         clearButton.setOnClickListener(v -> onClearMoreLikeThis());
 
+        headerAdapter = new HideableSingleViewRecyclerAdapter(headerView);
+        headerAdapter.setVisible(false);
+
         updateHeader();
 
         MergeRecyclerAdapter mergeAdapter = new MergeRecyclerAdapter();
-        mergeAdapter.addAdapter(new SingleViewRecyclerAdapter(headerView));
+        mergeAdapter.addAdapter(headerAdapter);
         mergeAdapter.addAdapter(super.getAdapter());
         return mergeAdapter;
     }
 
     @Override
     protected int getMainAdapterOffset() {
-        return 1;
+        return (headerAdapter != null && headerAdapter.isVisible()) ? 1 : 0;
     }
 
+    /** "More like this" now opens a dedicated timeline; header is never shown. */
     private void updateHeader() {
-        if (headerView == null || focusKeywordsContainer == null || moreLikeThisHeader == null)
-            return;
-
-        if (activeFocusKeywords.isEmpty()) {
-            moreLikeThisHeader.setVisibility(View.GONE);
-        } else {
-            moreLikeThisHeader.setVisibility(View.VISIBLE);
-            focusKeywordsContainer.removeAllViews();
-
-            for (String keyword : activeFocusKeywords) {
-                TextView chip = new TextView(getContext());
-                chip.setText(keyword);
-                chip.setBackgroundResource(R.drawable.bg_filter_chip);
-                chip.setPadding(V.dp(12), V.dp(6), V.dp(12), V.dp(6));
-                chip.setTextAppearance(R.style.m3_body_medium);
-
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT,
-                        ViewGroup.LayoutParams.WRAP_CONTENT);
-                params.setMarginEnd(V.dp(8));
-                chip.setLayoutParams(params);
-
-                focusKeywordsContainer.addView(chip);
-            }
-        }
+        if (moreLikeThisHeader == null || headerAdapter == null) return;
+        moreLikeThisHeader.setVisibility(View.GONE);
+        headerAdapter.setVisible(false);
     }
 
     @Override
     public void onRefresh() {
+        if (parent != null) parent.hideNewPostsButton();
+        requestGeneration.incrementAndGet();
         if (engine != null) {
             engine.cancel();
         }
@@ -231,8 +387,6 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
         return null;
     }
 
-    // ==================== MoreLikeThisHandler Implementation ====================
-
     @Override
     public boolean canHandleMoreLikeThis() {
         return recipe != null && engine instanceof FeedEngineImpl;
@@ -240,114 +394,13 @@ public class FeedChefTimelineFragment extends StatusListFragment implements More
 
     @Override
     public void onMoreLikeThis(Status status) {
-        Log.d(TAG, "onMoreLikeThis called");
-        if (!canHandleMoreLikeThis() || status == null || recipe == null) {
-            Log.w(TAG, "Cannot handle More Like This: prerequisites not met");
+        if (!canHandleMoreLikeThis() || status == null || getActivity() == null) {
             return;
         }
-
-        moreLikeThisSourceStatusId = status.id;
-
-        // Extract hashtags from status tags (priority 1 - works on all instances)
-        List<String> hashtagsList = new ArrayList<>();
-        Status contentStatus = status.getContentStatus();
-        if (contentStatus.tags != null && !contentStatus.tags.isEmpty()) {
-            for (org.joinmastodon.android.model.Hashtag tag : contentStatus.tags) {
-                if (tag.name != null && !tag.name.isEmpty()) {
-                    hashtagsList.add(tag.name.toLowerCase());
-                }
-            }
-            if (hashtagsList.size() > 3) {
-                hashtagsList = hashtagsList.subList(0, 3);
-            }
-        }
-        final List<String> hashtags = new ArrayList<>(hashtagsList);
-
-        List<Status> currentFeed = new ArrayList<>(getData());
-
-        if (recipe.kitchen == null) {
-            recipe.kitchen = new FeedRecipe.KitchenConfig();
-        }
-
-        // Extract keywords using TF-IDF in background thread (CPU-bound operation)
-        if (engine instanceof FeedEngineImpl feedEngineImpl) {
-            backgroundExecutor.execute(() -> {
-                try {
-                    List<String> extractedKeywords = feedEngineImpl.extractFocusKeywords(
-                            contentStatus, currentFeed, 5);
-
-                    if (getActivity() != null) {
-                        getActivity().runOnUiThread(() -> {
-                            activeFocusKeywords.clear();
-                            activeFocusKeywords.addAll(extractedKeywords);
-
-                            recipe.kitchen.activeFocusHashtags = hashtags.isEmpty() ? null : new ArrayList<>(hashtags);
-                            recipe.kitchen.activeFocusKeywords = activeFocusKeywords.isEmpty() ? null : new ArrayList<>(activeFocusKeywords);
-
-                            Log.d(TAG, "Extracted keywords via TF-IDF: " + activeFocusKeywords);
-
-                            // Save recipe immediately after updating state
-                            try {
-                                FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-                                storage.saveRecipe(recipe);
-                            } catch (Exception e) {
-                                Log.e(TAG, "Error saving recipe", e);
-                            }
-
-                            updateHeader();
-                            boolean hasData = !activeFocusKeywords.isEmpty()
-                                    || (recipe.kitchen.activeFocusHashtags != null
-                                        && !recipe.kitchen.activeFocusHashtags.isEmpty());
-                            if (hasData) {
-                                refresh();
-                            }
-                        });
-                    }
-                } catch (Exception e) {
-                    Log.e(TAG, "Error extracting keywords via TF-IDF", e);
-                    // Fallback: use hashtags only if TF-IDF fails
-                    if (getActivity() != null) {
-                        getActivity().runOnUiThread(() -> {
-                            if (!hashtags.isEmpty()) {
-                                activeFocusKeywords.clear();
-                                recipe.kitchen.activeFocusHashtags = new ArrayList<>(hashtags);
-                                recipe.kitchen.activeFocusKeywords = null;
-
-                                try {
-                                    FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-                                    storage.saveRecipe(recipe);
-                                } catch (Exception saveError) {
-                                    Log.e(TAG, "Error saving recipe", saveError);
-                                }
-                            }
-
-                            updateHeader();
-                            if (!hashtags.isEmpty()) {
-                                refresh();
-                            }
-                        });
-                    }
-                }
-            });
-        } else {
-            // Fallback if engine is not FeedEngineImpl
-            Log.w(TAG, "Engine is not FeedEngineImpl, using hashtags only");
-            activeFocusKeywords.clear();
-            recipe.kitchen.activeFocusHashtags = hashtags.isEmpty() ? null : new ArrayList<>(hashtags);
-            recipe.kitchen.activeFocusKeywords = null;
-
-            try {
-                FeedRecipeStorage storage = new FeedRecipeStorage(getActivity(), accountID);
-                storage.saveRecipe(recipe);
-            } catch (Exception e) {
-                Log.e(TAG, "Error saving recipe", e);
-            }
-
-            updateHeader();
-            if (!hashtags.isEmpty()) {
-                refresh();
-            }
-        }
+        Bundle args = new Bundle();
+        args.putString("account", accountID);
+        args.putParcelable("status", Parcels.wrap(status));
+        Nav.go(getActivity(), MoreLikeThisTimelineFragment.class, args);
     }
 
     @Override

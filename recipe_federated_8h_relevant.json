@@ -1,0 +1,57 @@
+{
+  "id": "a1b2c3d4-e5f6-4789-a012-3fedcba98765",
+  "meta": {
+    "name": "Federada 8h – Relevante",
+    "icon": "🌐",
+    "author": null,
+    "version": 1
+  },
+  "pantry": {
+    "scope": "federated",
+    "list_id": null,
+    "hashtags_include": [],
+    "hashtags_exclude": [],
+    "fetch_strategy": "mix",
+    "time_window_hours": 8,
+    "network_reach": {
+      "enabled": false,
+      "max_degrees": null,
+      "include_self": true,
+      "include_unknown": false
+    }
+  },
+  "diet": {
+    "hard_filters": {
+      "must_have_media": false,
+      "must_have_alt_text": false,
+      "no_sensitive_media": false,
+      "min_content_length": 0,
+      "positive_only": false
+    },
+    "keyword_blocklist": []
+  },
+  "kitchen": {
+    "base_sort": "score",
+    "modifiers": [
+      {
+        "type": "freshness",
+        "decay_minutes": 480
+      },
+      {
+        "type": "diversity",
+        "diversity_dimensions": ["author"],
+        "max_per_cluster": 3
+      },
+      {
+        "type": "trending",
+        "time_window_hours": 8,
+        "growth_threshold": 1.5
+      }
+    ],
+    "active_focus_keywords": null,
+    "active_focus_weights": null,
+    "active_focus_hashtags": null,
+    "focus_decay": 1.0,
+    "enable_fuzzy_matching": true
+  }
+}

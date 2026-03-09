@@ -1,5 +1,6 @@
 package org.joinmastodon.android.algorithm;
 
+import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -10,6 +11,7 @@ import org.joinmastodon.android.BuildConfig;
 import org.joinmastodon.android.MastodonApp;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.api.MastodonAPIRequest;
+import org.joinmastodon.android.api.MastodonErrorResponse;
 import org.joinmastodon.android.api.requests.search.GetSearchResults;
 import org.joinmastodon.android.api.requests.timelines.GetHashtagTimeline;
 import org.joinmastodon.android.api.requests.timelines.GetHomeTimeline;
@@ -22,6 +24,8 @@ import org.joinmastodon.android.model.Hashtag;
 import org.joinmastodon.android.model.SearchResults;
 import org.joinmastodon.android.model.Status;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -31,15 +35,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 import me.grishka.appkit.api.Callback;
@@ -48,16 +55,43 @@ import me.grishka.appkit.api.ErrorResponse;
 public class FeedEngineImpl implements FeedEngine {
     private static final String TAG = "FeedEngine";
 
+    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000;
+    private static final long MORE_LIKE_THIS_CACHE_DURATION_MS = 30 * 1000;
+    /** Minimum freshness factor when recipe has trending modifier; avoids old viral posts being zeroed so a recent low-engagement post doesn't rank first. */
+    private static final double FRESHNESS_FLOOR_FOR_TRENDING = 0.2;
+    /** Weight of freshness in score blend (0–1). Relevance keeps (1 - this) of the score; freshness modulates the rest. Lower = freshness less important. */
+    private static final double FRESHNESS_BLEND_WEIGHT = 0.4;
+    /** Pages to fetch per hour of time window (ratio); max pages = timeWindowHours * PAGES_PER_HOUR, capped. */
+    private static final int PAGES_PER_HOUR = 10;
+    /** Upper bound for time-window page count (safety cap). */
+    private static final int MAX_PAGES_CAP = 100;
+    /** Minimum pages when using time-window ratio (e.g. very short windows). */
+    private static final int MIN_PAGES_TIME_WINDOW = 5;
+
+    /** Max pages for full-window fetch from time window hours: ratio-based, capped and floored. */
+    private static int maxPagesForTimeWindow(int timeWindowHours) {
+        return Math.max(MIN_PAGES_TIME_WINDOW, Math.min(MAX_PAGES_CAP, timeWindowHours * PAGES_PER_HOUR));
+    }
+
     /**
-     * Duration to cache server trends to prevent rate limiting.
+     * Builds a synthetic Snowflake-style ID from a cutoff instant for use as {@code since_id} in the public timeline API.
+     * Mastodon uses Snowflake IDs where the high bits encode timestamp (ms); (timestamp << 16) gives a lower-bound ID.
+     * Servers may use a different epoch; this is best-effort so the server can filter. Client-side created_at filtering remains authoritative.
      */
-    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
-    
-    /**
-     * Duration to cache "More Like This" search results to prevent rate limiting
-     * from repeated pull-to-refresh.
-     */
-    private static final long MORE_LIKE_THIS_CACHE_DURATION_MS = 30 * 1000; // 30 seconds
+    private static String toSnowflakeSinceId(Instant cutoff) {
+        if (cutoff == null) return null;
+        long ms = cutoff.toEpochMilli();
+        if (ms < 0) return null;
+        long id = ms << 16;
+        return String.valueOf(id);
+    }
+
+    /** Page size for each public timeline request when filling time window. */
+    private static final int PUBLIC_TIMELINE_PAGE_SIZE = 40;
+    /** Mobile-safe retry budget for temporary rate-limit/server busy responses. */
+    private static final int MAX_RETRY_ATTEMPTS = 2;
+    private static final long RETRY_BASE_DELAY_MS = 400L;
+    private static final long RETRY_JITTER_MS = 300L;
 
     private final String accountID;
     private final NetworkReachCalculator networkReachCalculator;
@@ -67,23 +101,19 @@ public class FeedEngineImpl implements FeedEngine {
     private volatile boolean cancelled = false;
     private final Handler uiHandler;
     private final AtomicBoolean preloadInitiated = new AtomicBoolean(false);
-    // Use single-threaded executor since we enforce mutual exclusion anyway
-    // This prevents thread proliferation and is more resource-efficient
     private final ExecutorService executor;
+    /** Dedicated executor for trend fetch so it runs in parallel with processFeed (which uses the single-threaded executor). */
+    private final ExecutorService trendExecutor;
+    /** Dedicated executor for "More like this" fetch so it is not blocked by processFeed on the main executor. */
+    private final ExecutorService moreLikeThisExecutor;
     private final AtomicReference<Future<?>> currentTask = new AtomicReference<>();
+    private final AtomicReference<Future<?>> backgroundFullWindowTask = new AtomicReference<>();
+    private final AtomicReference<AtomicBoolean> backgroundCancelledRef = new AtomicReference<>();
     private final AtomicReference<Future<TrendAnalyzer.ServerTrendContext>> currentTrendTask = new AtomicReference<>();
 
-    /**
-     * Cached server trends to reduce API calls.
-     */
     private volatile TrendAnalyzer.ServerTrendContext cachedServerTrends = null;
     private volatile long cachedServerTrendsTimestamp = 0;
-    
-    /**
-     * Cache for "More Like This" search results to prevent rate limiting.
-     * Key: combination of hashtags/keywords used for search
-     * Value: cached search results with timestamp
-     */
+
     private static class CachedSearchResult {
         final List<Status> results;
         final long timestamp;
@@ -107,9 +137,8 @@ public class FeedEngineImpl implements FeedEngine {
         this.trendAnalyzer = new TrendAnalyzer();
         this.synonymDatabase = createSynonymDatabase();
         this.uiHandler = createUiHandler();
-        // Initialize executor after accountID is set
         this.executor = new ThreadPoolExecutor(
-                1, 1, // Single thread for sequential processing
+                1, 1,
                 0L, TimeUnit.MILLISECONDS,
                 new LinkedBlockingQueue<>(),
                 r -> {
@@ -117,16 +146,22 @@ public class FeedEngineImpl implements FeedEngine {
                     t.setDaemon(true);
                     return t;
                 });
-        // Trigger background loading of resources (singletons will only load once)
+        this.trendExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "FeedEngine-trends-" + accountID.hashCode());
+            t.setDaemon(true);
+            return t;
+        });
+        this.moreLikeThisExecutor = Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "FeedEngine-moreLikeThis-" + accountID.hashCode());
+            t.setDaemon(true);
+            return t;
+        });
         if (MastodonApp.context != null) {
             sentimentAnalyzer.loadFromResources(MastodonApp.context);
             synonymDatabase.loadFromResources(MastodonApp.context);
         }
-        // Preload is now triggered asynchronously via initPreload() to avoid blocking
-        // the main thread
     }
 
-    // Factory methods kept for testability, but now return singletons in production
     protected SynonymDatabase createSynonymDatabase() {
         return SynonymDatabase.getInstance();
     }
@@ -143,11 +178,6 @@ public class FeedEngineImpl implements FeedEngine {
         return new Handler(Looper.getMainLooper());
     }
 
-    /**
-     * Initializes preloading of network reach data in a background thread.
-     * This method is safe to call multiple times; preload will only run once.
-     * Should be called after construction to prepare the network reach calculator.
-     */
     public void initPreload() {
         if (preloadInitiated.compareAndSet(false, true)) {
             executor.submit(() -> {
@@ -162,11 +192,10 @@ public class FeedEngineImpl implements FeedEngine {
 
     @Override
     public void processFeed(FeedRecipe recipe, FeedEngineCallback callback) {
-        processFeed(recipe, null, 80, callback);
+        processFeed(recipe, RequestMode.INITIAL_FAST, null, null, 80, callback);
     }
 
     protected void logWithTrace(String message) {
-        // Removed costly Throwable creation that was causing OOM and high CPU
         Log.d(TAG, "FEED_TRACE: " + message);
     }
 
@@ -186,17 +215,7 @@ public class FeedEngineImpl implements FeedEngine {
         return new FeedDecisionLogger(recipeId);
     }
 
-    /**
-     * Helper method to check if the current task should be cancelled.
-     * Checks both the task-specific cancellation flag and the thread interrupt
-     * status.
-     * 
-     * @param taskCancelled The task-specific cancellation flag
-     * @return true if the task should be cancelled, false otherwise
-     */
     private boolean shouldCancel(AtomicBoolean taskCancelled) {
-        // Use isInterrupted() instead of interrupted() to avoid clearing the flag,
-        // which was causing cancellation signals to be lost on subsequent checks.
         return taskCancelled.get() || Thread.currentThread().isInterrupted();
     }
 
@@ -206,65 +225,88 @@ public class FeedEngineImpl implements FeedEngine {
 
     @Override
     public void processFeed(FeedRecipe recipe, String maxId, int count, FeedEngineCallback callback) {
+        RequestMode mode = maxId == null ? RequestMode.INITIAL_FAST : RequestMode.PAGINATION_OLDER;
+        processFeed(recipe, mode, maxId, null, count, callback);
+    }
+
+    @Override
+    public void processFeed(FeedRecipe recipe, RequestMode mode, String maxId, String sinceId, int count, FeedEngineCallback callback) {
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: processFeed called recipe_id=" + recipe.id
+                    + " mode=" + mode
+                    + " maxId=" + (maxId != null ? maxId : "null")
+                    + " sinceId=" + (sinceId != null ? sinceId : "null")
+                    + " count=" + count);
+        }
         logWithTrace("processFeed start for recipe: " + recipe.id);
 
-        // Cancel any existing task to prevent "multiple connections" and resource
-        // overlap
         Future<?> previousTask = currentTask.getAndSet(null);
         if (previousTask != null) {
             logDebug("Cancelling previous processFeed task");
             previousTask.cancel(true);
         }
+        Future<?> prevBg = backgroundFullWindowTask.getAndSet(null);
+        if (prevBg != null) {
+            prevBg.cancel(true);
+            AtomicBoolean bgCancelled = backgroundCancelledRef.getAndSet(null);
+            if (bgCancelled != null) {
+                bgCancelled.set(true);
+            }
+        }
 
-        // Create a task-specific cancellation signal to avoid interference from other
-        // tasks
         final AtomicBoolean taskCancelled = new AtomicBoolean(false);
 
-        // Run on a separate executor to avoid blocking the MastodonAPIController thread
-        // which causes a deadlock because API requests are dispatched on that same
-        // thread.
         final Future<?> taskFuture = executor.submit(() -> {
             FeedDecisionLogger logger = createLogger(recipe.id);
             try {
+                if (recipe.expectedOutcome != null) {
+                    logger.setExpectedOutcome(recipe.expectedOutcome.expectCacheWindowComplete,
+                            recipe.expectedOutcome.minPantryItems, recipe.expectedOutcome.minDietOutput,
+                            recipe.expectedOutcome.maxDietFilterRate, recipe.expectedOutcome.minFinalItems);
+                }
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // TRIGGER ASYNC TREND FETCH (if needed by Kitchen)
                 Future<TrendAnalyzer.ServerTrendContext> trendFuture = startServerTrendFetch(recipe.kitchen);
-                // Store trend future to allow cancellation if this main task is cancelled
                 currentTrendTask.set(trendFuture);
 
-                // Check for cancellation immediately after starting async work
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // STAGE 1: PANTRY
                 logger.startPantry();
                 logWithTrace("Starting PANTRY stage");
-                List<Status> pantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, count, logger, taskCancelled);
+                Integer timeWindowMaxPages = null;
+                boolean isTimeWindowFastPath = mode == RequestMode.INITIAL_FAST && maxId == null && recipe.pantry.timeWindowHours != null
+                        && ("federated".equals(recipe.pantry.scope) || "local".equals(recipe.pantry.scope));
+                if (isTimeWindowFastPath) {
+                    timeWindowMaxPages = 1;
+                }
+                List<Status> pantry;
+                if (mode == RequestMode.REFRESH_NEWER && sinceId != null && !sinceId.isEmpty()) {
+                    pantry = fetchPantryNewer(recipe.pantry, sinceId, count, logger, taskCancelled);
+                } else {
+                    pantry = fetchPantry(recipe.pantry, recipe.kitchen, maxId, count, logger, taskCancelled, timeWindowMaxPages);
+                }
                 logWithTrace("Finished PANTRY stage, items: " + pantry.size());
 
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // Track pagination info from raw pantry results BEFORE any sorting
-                // Find the chronologically oldest status to use as maxID for next page
                 String nextPageMaxID = findOldestStatusId(pantry);
-                // If we received fewer items than requested, we've reached the end of the feed
-                boolean hasMoreItems = pantry.size() >= count;
+                boolean hasMoreItems = mode == RequestMode.PAGINATION_OLDER
+                        ? (pantry.size() >= count)
+                        : isTimeWindowFastPath;
 
                 reportStage(Stage.PANTRY, pantry, callback);
 
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // STAGE 2: DIET
                 logger.startDiet();
                 logWithTrace("Starting DIET stage");
                 logger.setDietInputCount(pantry.size());
                 List<Status> diet = applyDiet(pantry, recipe.diet, logger);
 
-                // Apply Network Reach Filter
                 if (recipe.pantry.networkReach != null && recipe.pantry.networkReach.enabled) {
                     logWithTrace("Applying Network Reach Filter");
                     diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach, logger);
@@ -278,17 +320,13 @@ public class FeedEngineImpl implements FeedEngine {
                 if (shouldCancel(taskCancelled))
                     return;
 
-                // STAGE 3: KITCHEN
                 logger.startKitchen();
                 logWithTrace("Starting KITCHEN stage");
 
-                // Resolve Trends
                 TrendAnalyzer.ServerTrendContext trendContext = TrendAnalyzer.ServerTrendContext.EMPTY;
                 if (trendFuture != null) {
                     try {
-                        // We already waited during pantry/diet stages, so this should be instant or
-                        // fast
-                        trendContext = trendFuture.get(500, TimeUnit.MILLISECONDS);
+                        trendContext = trendFuture.get(2000, TimeUnit.MILLISECONDS);
                     } catch (Exception e) {
                         logWarning("Failed to get server trends: " + e);
                     }
@@ -301,12 +339,12 @@ public class FeedEngineImpl implements FeedEngine {
                 logger.setKitchenOutputCount(kitchen.size());
                 logger.updateKitchenRanks(kitchen);
 
-                // Store original size before limiting for pagination detection
                 int originalKitchenSize = kitchen.size();
 
-                // Limit results to requested count for pagination
-                if (count > 0 && kitchen.size() > count) {
-                    kitchen = kitchen.subList(0, count);
+                int trimTo = count;
+                if (isTimeWindowFastPath && trimTo > 20) trimTo = 20;
+                if (trimTo > 0 && kitchen.size() > trimTo) {
+                    kitchen = kitchen.subList(0, trimTo);
                 }
 
                 logger.endKitchen();
@@ -315,18 +353,30 @@ public class FeedEngineImpl implements FeedEngine {
                 if (shouldCancel(taskCancelled))
                     return;
 
+                List<Status> dedupedKitchen = new ArrayList<>();
+                Set<String> kitchenSeenIds = new LinkedHashSet<>();
+                for (Status s : kitchen) {
+                    if (s != null && s.id != null && kitchenSeenIds.add(s.id)) {
+                        dedupedKitchen.add(s);
+                    }
+                }
+
                 logger.persist();
-                final List<Status> finalKitchen = kitchen;
+                final List<Status> finalKitchen = dedupedKitchen;
                 final String finalNextPageMaxID = nextPageMaxID;
                 final boolean finalHasMore = hasMoreItems;
                 final Map<String, Double> finalScoreMap = scoreMap;
 
-                // Use the new onCompleteWithResult for proper pagination support
                 FeedResult result = new FeedResult(finalKitchen, finalNextPageMaxID, finalHasMore, finalScoreMap);
+                if (BuildConfig.DEBUG && isTimeWindowFastPath) {
+                    Log.d(TAG, "FEED_AUDIT: fast path: returning first " + finalKitchen.size() + " items, recipe_id=" + recipe.id + ", scope=" + recipe.pantry.scope + ", time_window_hours=" + recipe.pantry.timeWindowHours);
+                }
                 postToUi(() -> callback.onCompleteWithResult(result));
 
+                if (isTimeWindowFastPath) {
+                    scheduleBackgroundFullWindowFetch(recipe, callback, count);
+                }
             } catch (InterruptedException e) {
-                // Restore interrupt status as per best practices
                 Thread.currentThread().interrupt();
                 logDebug("Feed processing interrupted");
             } catch (Exception e) {
@@ -336,21 +386,15 @@ public class FeedEngineImpl implements FeedEngine {
                     postToUi(() -> callback.onError(e));
                 }
             } finally {
-                // Task cleanup is handled by the next processFeed call via getAndSet(null)
+                try {
+                    logger.close();
+                } catch (java.io.IOException ignored) {
+                }
             }
         });
-        // Set currentTask immediately to prevent race condition
         currentTask.set(taskFuture);
     }
 
-    /**
-     * Finds the ID of the chronologically oldest status in the list.
-     * This is used for proper pagination - we need the oldest item's ID
-     * to request the next page of results from the API.
-     * 
-     * @param statuses List of statuses (may be in any order)
-     * @return The ID of the oldest status, or null if the list is empty
-     */
     private String findOldestStatusId(List<Status> statuses) {
         if (statuses == null || statuses.isEmpty()) {
             return null;
@@ -375,11 +419,171 @@ public class FeedEngineImpl implements FeedEngine {
         return oldest != null ? oldest.id : null;
     }
 
+    /**
+     * Schedules a background task to fetch the full time window via pagination (page by page,
+     * like the algorithmic timeline), stopping when the oldest post in a page is before the
+     * window boundary. Uses content (original) createdAt for the boundary, ignoring boost time.
+     * Then runs Diet/Kitchen and notifies via onTimelineCacheUpdated. Cancellable via cancel() or new processFeed.
+     */
+    private void scheduleBackgroundFullWindowFetch(FeedRecipe recipe, FeedEngineCallback callback, int count) {
+        AtomicBoolean backgroundCancelled = new AtomicBoolean(false);
+        backgroundCancelledRef.set(backgroundCancelled);
+
+        Future<?> future = executor.submit(() -> {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "FEED_AUDIT: background full-window fetch started for recipe_id=" + recipe.id);
+            }
+            FeedDecisionLogger bgLogger = createLogger(recipe.id);
+            try {
+                if (backgroundCancelled.get()) {
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: background full-window fetch cancelled (before pantry)");
+                    }
+                    return;
+                }
+                bgLogger.startPantry();
+                List<Status> pantry;
+                FeedRecipe.PantryConfig config = recipe.pantry;
+                boolean isFederatedLocalTimeWindow = config.timeWindowHours != null
+                        && ("federated".equals(config.scope) || "local".equals(config.scope));
+                if (isFederatedLocalTimeWindow) {
+                    // Paginate backwards page by page; after each page append cache to timeline (diet/kitchen + onTimelineCacheUpdated).
+                    java.time.Instant cutoff = java.time.Instant.now().minus(config.timeWindowHours, java.time.temporal.ChronoUnit.HOURS);
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: background full-window paginating until window scope=" + config.scope + " windowHours=" + config.timeWindowHours);
+                    }
+                    Consumer<List<Status>> onAfterEachPage = (accumulator) -> {
+                        if (backgroundCancelled.get()) return;
+                        List<Status> filtered = new ArrayList<>(accumulator);
+                        filtered.removeIf(s -> {
+                            Status c = s.reblog != null ? s.reblog : s;
+                            return c == null || c.createdAt == null || c.createdAt.isBefore(cutoff);
+                        });
+                        if (filtered.isEmpty()) return;
+                        List<Status> diet = applyDiet(filtered, recipe.diet, bgLogger);
+                        if (recipe.pantry.networkReach != null && recipe.pantry.networkReach.enabled) {
+                            diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach, bgLogger);
+                        }
+                        KitchenResult kr = applyKitchen(diet, recipe.kitchen, bgLogger, TrendAnalyzer.ServerTrendContext.EMPTY);
+                        List<Status> kitchen = kr.items;
+                        List<Status> deduped = new ArrayList<>();
+                        Set<String> seen = new LinkedHashSet<>();
+                        for (Status s : kitchen) {
+                            if (s != null && s.id != null && seen.add(s.id)) deduped.add(s);
+                        }
+                        FeedResult feedResult = new FeedResult(deduped, findOldestStatusId(deduped), false, kr.scoreMap);
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "FEED_AUDIT: background full-window page update, notifying cache items=" + deduped.size());
+                        }
+                        postToUi(() -> callback.onTimelineCacheUpdated(feedResult));
+                    };
+                    int maxPages = maxPagesForTimeWindow(config.timeWindowHours);
+                    CacheWindowResult timeWindowResult = fetchFederatedOrLocalWithTimeWindow(config, PUBLIC_TIMELINE_PAGE_SIZE, cutoff, backgroundCancelled, maxPages, onAfterEachPage);
+                    pantry = timeWindowResult.items;
+                    if (backgroundCancelled.get()) {
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "FEED_AUDIT: background full-window fetch cancelled (after pantry)");
+                        }
+                        return;
+                    }
+                    List<Status> inWindow = new ArrayList<>(timeWindowResult.items);
+                    inWindow.removeIf(s -> {
+                        Status c = s.reblog != null ? s.reblog : s;
+                        return c == null || c.createdAt == null || c.createdAt.isBefore(cutoff);
+                    });
+                    String[] oldestInWindow = oldestIdAndTimestampFromList(inWindow);
+                    String oldestTsForLog = (oldestInWindow != null && oldestInWindow.length > 1 && oldestInWindow[1] != null)
+                            ? oldestInWindow[1] : timeWindowResult.oldestPostTimestamp;
+                    bgLogger.setPantryCacheWindow(config.timeWindowHours, timeWindowResult.completedByCutoff, timeWindowResult.stoppedReason, timeWindowResult.pagesFetched, oldestTsForLog);
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: background full-window fetch completed, pantry=" + pantry.size() + " (timeline updated per page)");
+                    }
+                    bgLogger.persist();
+                    return;
+                } else {
+                    pantry = fetchPantry(recipe.pantry, recipe.kitchen, null, count, bgLogger, backgroundCancelled, null);
+                }
+                if (backgroundCancelled.get()) {
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: background full-window fetch cancelled (after pantry)");
+                    }
+                    return;
+                }
+                bgLogger.startDiet();
+                bgLogger.setDietInputCount(pantry.size());
+                List<Status> diet = applyDiet(pantry, recipe.diet, bgLogger);
+                if (recipe.pantry.networkReach != null && recipe.pantry.networkReach.enabled) {
+                    diet = applyNetworkReachFilter(diet, recipe.pantry.networkReach, bgLogger);
+                }
+                bgLogger.setDietOutputCount(diet.size());
+                bgLogger.endDiet();
+                if (backgroundCancelled.get()) return;
+                bgLogger.startKitchen();
+                bgLogger.setKitchenInputCount(diet.size());
+                KitchenResult kitchenResult = applyKitchen(diet, recipe.kitchen, bgLogger, TrendAnalyzer.ServerTrendContext.EMPTY);
+                List<Status> kitchen = kitchenResult.items;
+                bgLogger.setKitchenOutputCount(kitchen.size());
+                bgLogger.endKitchen();
+                bgLogger.persist();
+
+                List<Status> deduped = new ArrayList<>();
+                Set<String> seen = new LinkedHashSet<>();
+                for (Status s : kitchen) {
+                    if (s != null && s.id != null && seen.add(s.id)) {
+                        deduped.add(s);
+                    }
+                }
+                String nextMaxId = findOldestStatusId(deduped);
+                FeedResult fullResult = new FeedResult(deduped, nextMaxId, false, kitchenResult.scoreMap);
+
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: background full-window fetch completed, pantry=" + pantry.size() + ", kitchen=" + deduped.size() + ", notifying cache updated");
+                }
+                final FeedResult resultToSend = fullResult;
+                postToUi(() -> {
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: invoking onTimelineCacheUpdated, items=" + resultToSend.items.size());
+                    }
+                    callback.onTimelineCacheUpdated(resultToSend);
+                });
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: background full-window fetch cancelled (interrupted)");
+                }
+            } catch (Exception e) {
+                if (!backgroundCancelled.get()) {
+                    logError("Background full-window fetch error", e);
+                    bgLogger.logError(e.toString());
+                    postToUi(() -> callback.onError(e));
+                }
+            } finally {
+                try {
+                    bgLogger.close();
+                } catch (java.io.IOException ignored) {
+                }
+                backgroundFullWindowTask.set(null);
+            }
+        });
+        backgroundFullWindowTask.set(future);
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: background full-window fetch submitted for recipe_id=" + recipe.id);
+        }
+    }
+
     @Override
     public void cancel() {
         Future<?> task = currentTask.getAndSet(null);
         if (task != null) {
             task.cancel(true);
+        }
+        Future<?> bgTask = backgroundFullWindowTask.getAndSet(null);
+        if (bgTask != null) {
+            bgTask.cancel(true);
+            AtomicBoolean bgCancelled = backgroundCancelledRef.getAndSet(null);
+            if (bgCancelled != null) {
+                bgCancelled.set(true);
+            }
         }
         Future<TrendAnalyzer.ServerTrendContext> trendTask = currentTrendTask.getAndSet(null);
         if (trendTask != null) {
@@ -390,6 +594,8 @@ public class FeedEngineImpl implements FeedEngine {
     @Override
     public void shutdown() {
         cancel();
+        trendExecutor.shutdownNow();
+        moreLikeThisExecutor.shutdownNow();
         executor.shutdownNow();
     }
 
@@ -402,10 +608,6 @@ public class FeedEngineImpl implements FeedEngine {
         postToUi(() -> callback.onStageComplete(stage, data));
     }
 
-    /**
-     * Pre-normalizes a list of hashtags into a Set for O(1) lookup.
-     * Returns empty set for null/empty input.
-     */
     private static Set<String> normalizeHashtagList(List<String> tags) {
         if (tags == null || tags.isEmpty()) {
             return Collections.emptySet();
@@ -420,62 +622,102 @@ public class FeedEngineImpl implements FeedEngine {
         return normalized;
     }
 
-    protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, 
-            String maxId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled)
-            throws InterruptedException {
-        // Use thread-safe lists for concurrent access
+    protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig,
+            String maxId, int count, FeedDecisionLogger logger, AtomicBoolean taskCancelled,
+            Integer timeWindowMaxPages) throws InterruptedException {
+        boolean useCacheWindow = config.timeWindowHours != null && maxId == null && "home".equals(config.scope);
+        if (useCacheWindow) {
+            return fetchPantryFromCacheWindow(config, logger, taskCancelled);
+        }
+
+        int effectiveCount = count;
+        boolean useFederatedLocalTimeWindow = maxId == null && config.timeWindowHours != null
+                && ("federated".equals(config.scope) || "local".equals(config.scope));
+
         List<Status> scopeResults = new CopyOnWriteArrayList<>();
         List<Status> hashtagResults = new CopyOnWriteArrayList<>();
         List<Status> moreLikeThisResults = new CopyOnWriteArrayList<>();
 
-        // Track active requests to cancel them on timeout or manual cancellation
         List<MastodonAPIRequest<?>> activeRequests = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean isTimedOut = new AtomicBoolean(false);
 
-        // Determine number of tasks
-        int hashtagCount = (config.hashtagsInclude != null) ? Math.min(config.hashtagsInclude.size(), 3) : 0;
-        int totalTasks = 1 + hashtagCount; // 1 for scope + hashtags
+        int maxParallelHashtags = useFederatedLocalTimeWindow ? 1 : 3;
+        int hashtagCount = (config.hashtagsInclude != null) ? Math.min(config.hashtagsInclude.size(), maxParallelHashtags) : 0;
+        int totalTasks = 1 + hashtagCount;
 
         CountDownLatch latch = new CountDownLatch(totalTasks);
 
-        // 1. Main Scope Fetch
-        MastodonAPIRequest<?> scopeReq = fetchScope(config, maxId, count, scopeResults, latch, isTimedOut);
-        if (scopeReq != null)
-            activeRequests.add(scopeReq);
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: parallel pantry started scope=" + config.scope
+                    + " totalTasks=" + totalTasks + " (scope=1, hashtags=" + hashtagCount + ")"
+                    + " useFederatedLocalTimeWindow=" + useFederatedLocalTimeWindow);
+        }
 
-        // 2. Hashtags Fetch (only on first page, not when paginating)
+        final CacheWindowResult[] fedTimeWindowHolder = new CacheWindowResult[1];
+        if (useFederatedLocalTimeWindow) {
+            int maxPages = timeWindowMaxPages != null ? timeWindowMaxPages : maxPagesForTimeWindow(config.timeWindowHours);
+            Instant cutoff = Instant.now().minus(config.timeWindowHours, ChronoUnit.HOURS);
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "FEED_AUDIT: parallel pantry submitted federated/local time-window maxPages=" + maxPages + " windowHours=" + config.timeWindowHours);
+            }
+            trendExecutor.submit(() -> {
+                try {
+                    CacheWindowResult result = fetchFederatedOrLocalWithTimeWindow(config, PUBLIC_TIMELINE_PAGE_SIZE, cutoff, taskCancelled, maxPages, null);
+                    scopeResults.addAll(result.items);
+                    fedTimeWindowHolder[0] = result;
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: parallel pantry federated/local task done items=" + result.items.size());
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: parallel pantry federated/local task cancelled");
+                } finally {
+                    latch.countDown();
+                }
+            });
+        } else {
+            MastodonAPIRequest<?> scopeReq = fetchScope(config, maxId, null, effectiveCount, scopeResults, latch, isTimedOut, false);
+            if (scopeReq != null)
+                activeRequests.add(scopeReq);
+        }
+
         if (hashtagCount > 0 && maxId == null) {
             for (int i = 0; i < hashtagCount; i++) {
-                MastodonAPIRequest<?> tagReq = fetchHashtag(config.hashtagsInclude.get(i), null, count, hashtagResults,
+                String tag = config.hashtagsInclude.get(i);
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: parallel pantry hashtag fetch started tag=" + tag + " index=" + i);
+                }
+                MastodonAPIRequest<?> tagReq = fetchHashtag(tag, null, count, hashtagResults,
                         latch, isTimedOut);
                 if (tagReq != null)
                     activeRequests.add(tagReq);
-                // Thread.sleep(1000) removed to improve performance
             }
         } else {
-            // When paginating, skip hashtag fetches and just count down
             for (int i = 0; i < hashtagCount; i++) {
                 latch.countDown();
             }
         }
-        
-        // 3. More Like This Search (only on first page, not when paginating, and only if focus is active)
-        // This runs in parallel with other fetches but has its own graceful error handling
+
         if (maxId == null && kitchenConfig != null) {
             List<String> hashtags = (kitchenConfig.activeFocusHashtags != null) ? kitchenConfig.activeFocusHashtags : Collections.emptyList();
             List<String> keywords = (kitchenConfig.activeFocusKeywords != null) ? kitchenConfig.activeFocusKeywords : Collections.emptyList();
             if (!hashtags.isEmpty() || !keywords.isEmpty()) {
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: parallel pantry moreLikeThis search started (sync before latch)");
+                }
                 try {
-                    // Fetch More Like This search (with graceful fallback - errors don't break feed)
                     List<Status> moreLikeThis = fetchMoreLikeThisSearch(kitchenConfig, logger, taskCancelled);
                     moreLikeThisResults.addAll(moreLikeThis);
                     logWithTrace("More Like This search returned " + moreLikeThis.size() + " statuses");
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: parallel pantry moreLikeThis done items=" + moreLikeThis.size());
+                    }
                 } catch (InterruptedException e) {
-                    // Cancellation is fine, just continue
                     logWithTrace("More Like This search was cancelled");
+                    if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: parallel pantry moreLikeThis cancelled");
                 } catch (Exception e) {
-                    // Graceful fallback: log error but continue with feed normal
                     logWarning("More Like This search failed (continuing with feed normal): " + e.getMessage());
+                    if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: parallel pantry moreLikeThis error: " + e.getMessage());
                     if (logger != null) {
                         logger.logFallback("More Like This search exception: " + e.toString());
                     }
@@ -483,12 +725,18 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
-        // Calculate timeout dynamically: base 30s + 10s per hashtag request
-        // This gives more time when multiple requests are made in parallel
         long timeoutSeconds = 30L + (hashtagCount * 10L);
         logWithTrace("Waiting for pantry latch. Timeout: " + timeoutSeconds + "s");
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: parallel pantry awaiting latch totalTasks=" + totalTasks + " timeoutSec=" + timeoutSeconds);
+        }
         boolean completed = latch.await(timeoutSeconds, TimeUnit.SECONDS);
         logWithTrace("Pantry latch wait completed. Success: " + completed);
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: parallel pantry done scope=" + scopeResults.size()
+                    + " hashtags=" + hashtagResults.size() + " moreLikeThis=" + moreLikeThisResults.size()
+                    + " completed=" + completed + " cancelled=" + taskCancelled.get());
+        }
 
         if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
             if (!completed)
@@ -499,7 +747,6 @@ public class FeedEngineImpl implements FeedEngine {
                     scopeResults.size(),
                     hashtagResults.size(), moreLikeThisResults.size()));
 
-            // Cancel pending requests
             synchronized (activeRequests) {
                 for (MastodonAPIRequest<?> req : activeRequests) {
                     try {
@@ -517,49 +764,39 @@ public class FeedEngineImpl implements FeedEngine {
 
         int fetchedCount = scopeResults.size() + hashtagResults.size() + moreLikeThisResults.size();
 
-        // Pre-normalize hashtag sets ONCE (not per-post)
         Set<String> excludeSet = normalizeHashtagList(config.hashtagsExclude);
         Set<String> includeSet = normalizeHashtagList(config.hashtagsInclude);
 
-        // Filter scope results by hashtags (include/exclude)
         List<Status> filteredScopeResults = new ArrayList<>();
 
         for (Status s : scopeResults) {
-            // 1. Check Exclusion
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
-                continue; // Skip excluded posts
+                continue;
             }
 
-            // 2. Check Inclusion
             if (!includeSet.isEmpty()) {
                 if (FeedChefUtils.hasMatchingHashtag(s, includeSet)) {
                     filteredScopeResults.add(s);
                 }
             } else {
-                // No specific includes required
                 filteredScopeResults.add(s);
             }
         }
 
-        // Merge unique posts
         LinkedHashSet<String> seenIds = new LinkedHashSet<>();
         List<Status> unique = new ArrayList<>();
 
-        // Add More Like This search results first (most relevant to user's focus)
         for (Status s : moreLikeThisResults) {
-            // Apply exclusion to More Like This results too
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                 continue;
             }
-            
+
             if (seenIds.add(s.id)) {
                 unique.add(s);
             }
         }
-        
-        // Add hashtag results (likely more relevant if explicitly searched)
+
         for (Status s : hashtagResults) {
-            // Apply exclusion to explicit hashtag fetches too
             if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) {
                 continue;
             }
@@ -569,63 +806,386 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
-        // Add filtered scope results
         for (Status s : filteredScopeResults) {
             if (seenIds.add(s.id)) {
                 unique.add(s);
             }
         }
 
+        if (maxId == null && config.timeWindowHours != null && ("federated".equals(config.scope) || "local".equals(config.scope))) {
+            java.time.Instant cutoff = java.time.Instant.now().minus(config.timeWindowHours, java.time.temporal.ChronoUnit.HOURS);
+            unique.removeIf(s -> {
+                Status content = s.reblog != null ? s.reblog : s;
+                return content.createdAt == null || content.createdAt.isBefore(cutoff);
+            });
+            if (fedTimeWindowHolder[0] != null) {
+                CacheWindowResult r = fedTimeWindowHolder[0];
+                String[] oldestInWindow = oldestIdAndTimestampFromList(unique);
+                String oldestTsForLog = (oldestInWindow != null && oldestInWindow.length > 1 && oldestInWindow[1] != null)
+                        ? oldestInWindow[1] : r.oldestPostTimestamp;
+                logger.setPantryCacheWindow(config.timeWindowHours, r.completedByCutoff, r.stoppedReason, r.pagesFetched, oldestTsForLog);
+            } else {
+                logger.setPantryCacheWindow(config.timeWindowHours, null, null, null, null);
+            }
+            logWithTrace("Pantry time window (federated/local): " + config.timeWindowHours + "h, posts after filter: " + unique.size());
+        }
+
         int deduplicatedCount = unique.size();
 
-        // Log warning if filtering removed all scope posts (and we had no hashtag
-        // posts)
         if (unique.isEmpty() && !scopeResults.isEmpty() && hashtagResults.isEmpty()) {
             Log.w(TAG, String.format("Hashtag filter removed all %d scope posts. Required hashtags: %s",
                     scopeResults.size(), config.hashtagsInclude));
         }
 
+        Boolean hasMore = (totalTasks == 1 && effectiveCount > 0 && scopeResults.size() >= effectiveCount) ? Boolean.TRUE : null;
+        logger.setPantryLatchFlags(completed, isTimedOut.get(), taskCancelled.get(), hasMore);
         logger.endPantry(fetchedCount, deduplicatedCount, unique.size());
         return unique;
     }
 
-    private MastodonAPIRequest<?> fetchScope(FeedRecipe.PantryConfig config, String maxId, int count,
-            List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut) {
-        Callback<List<Status>> cb = new Callback<>() {
+    protected List<Status> fetchPantryNewer(FeedRecipe.PantryConfig config, String sinceId, int count,
+            FeedDecisionLogger logger, AtomicBoolean taskCancelled) throws InterruptedException {
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: pantry newer started scope=" + config.scope + " sinceId=" + sinceId + " count=" + count);
+        }
+        List<Status> scopeResults = new CopyOnWriteArrayList<>();
+        CountDownLatch latch = new CountDownLatch(1);
+        AtomicBoolean timedOut = new AtomicBoolean(false);
+
+        fetchScope(config, null, sinceId, count, scopeResults, latch, timedOut, true);
+
+        boolean completed = latch.await(30, TimeUnit.SECONDS);
+        if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
+            if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("Pantry newer fetch cancelled");
+            }
+            return Collections.emptyList();
+        }
+
+        // CopyOnWriteArrayList does not support removeIf (iterator is read-only). Use a mutable copy for filtering.
+        List<Status> toFilter = new ArrayList<>(scopeResults);
+
+        // Keep window strict: newer fetch still respects recipe's configured time window.
+        if (config.timeWindowHours != null) {
+            Instant cutoff = Instant.now().minus(config.timeWindowHours, ChronoUnit.HOURS);
+            toFilter.removeIf(s -> {
+                Status content = s.reblog != null ? s.reblog : s;
+                return content.createdAt == null || content.createdAt.isBefore(cutoff);
+            });
+            logger.setPantryCacheWindow(config.timeWindowHours, null, null, null, null);
+        }
+
+        Set<String> excludeSet = normalizeHashtagList(config.hashtagsExclude);
+        Set<String> includeSet = normalizeHashtagList(config.hashtagsInclude);
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        List<Status> unique = new ArrayList<>();
+        for (Status s : toFilter) {
+            if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) continue;
+            if (!includeSet.isEmpty() && !FeedChefUtils.hasMatchingHashtag(s, includeSet)) continue;
+            if (s != null && s.id != null && seen.add(s.id)) {
+                unique.add(s);
+            }
+        }
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: pantry newer done scopeResults=" + toFilter.size() + " unique=" + unique.size());
+        }
+        return unique;
+    }
+
+    private List<Status> fetchPantryFromCacheWindow(FeedRecipe.PantryConfig config, FeedDecisionLogger logger,
+            AtomicBoolean taskCancelled) throws InterruptedException {
+        CountDownLatch latch = new CountDownLatch(1);
+        final CacheWindowResult[] holder = new CacheWindowResult[1];
+        final ErrorResponse[] errHolder = new ErrorResponse[1];
+
+        LocalPostRepository repo = new LocalPostRepository();
+        repo.getRecentPostsWithMetadata(accountID, config.timeWindowHours, new Callback<CacheWindowResult>() {
             @Override
-            public void onSuccess(List<Status> items) {
-                if (!isTimedOut.get() && items != null)
-                    result.addAll(items);
+            public void onSuccess(CacheWindowResult result) {
+                holder[0] = result;
                 latch.countDown();
             }
 
             @Override
             public void onError(ErrorResponse error) {
+                errHolder[0] = error;
+                latch.countDown();
+            }
+        });
+
+        boolean completed = latch.await(60, TimeUnit.SECONDS);
+        if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Pantry fetch cancelled");
+        }
+
+        if (holder[0] == null) {
+            logger.setPantryCacheWindow(config.timeWindowHours, false, errHolder[0] != null ? "error" : "empty_page",
+                    0, null);
+            logger.setPantryLatchFlags(completed, !completed, false, null);
+            logger.endPantry(0, 0, 0);
+            return Collections.emptyList();
+        }
+
+        Set<String> excludeSet = normalizeHashtagList(config.hashtagsExclude);
+        Set<String> includeSet = normalizeHashtagList(config.hashtagsInclude);
+        List<Status> filtered = new ArrayList<>();
+        for (Status s : holder[0].items) {
+            if (FeedChefUtils.hasMatchingHashtag(s, excludeSet)) continue;
+            if (!includeSet.isEmpty()) {
+                if (FeedChefUtils.hasMatchingHashtag(s, includeSet)) filtered.add(s);
+            } else {
+                filtered.add(s);
+            }
+        }
+
+        logger.setPantryCacheWindow(config.timeWindowHours, holder[0].completedByCutoff, holder[0].stoppedReason,
+                holder[0].pagesFetched, holder[0].oldestPostTimestamp);
+        logger.setPantryLatchFlags(true, false, false, null);
+        logger.endPantry(holder[0].items.size(), filtered.size(), filtered.size());
+        return filtered;
+    }
+
+    /**
+     * Returns [id, createdAt] of the chronologically oldest status in the list (by content createdAt). Skips nulls.
+     */
+    private static String[] oldestIdAndTimestampFromList(List<Status> statuses) {
+        Status oldest = null;
+        for (Status s : statuses) {
+            if (s == null) continue;
+            Status c = s.reblog != null ? s.reblog : s;
+            if (c == null || c.createdAt == null) continue;
+            if (oldest == null) {
+                oldest = s;
+            } else {
+                Instant oldTs = (oldest.reblog != null ? oldest.reblog : oldest).createdAt;
+                if (c.createdAt.isBefore(oldTs)) oldest = s;
+            }
+        }
+        if (oldest == null) return new String[]{null, null};
+        Instant ts = (oldest.reblog != null ? oldest.reblog : oldest).createdAt;
+        return new String[]{oldest.id, ts != null ? ts.toString() : null};
+    }
+
+    /**
+     * Fetches public timeline (federated or local) by paginating backwards page by page.
+     * <p>
+     * <strong>Primary stop condition (time-based):</strong> Inspect the last item's {@code created_at} in each page.
+     * If it is before or equal to the cutoff, stop ({@code hit_cutoff}). No fixed page count is required for
+     * correctness — the loop is driven by the time boundary. A high {@code maxPages} is only a safety cap to avoid
+     * runaway if the API never returns empty or never crosses the cutoff.
+     * <p>
+     * Uses the original post's createdAt (content = reblog != null ? reblog : status) for the boundary, ignoring boost time.
+     * The public timeline API may return posts in non-strictly chronological order; callers apply a time filter
+     * (removeIf before display) and use the oldest timestamp from the filtered list for the decision log.
+     *
+     * @param maxPages safety cap on iterations; typically from {@link #maxPagesForTimeWindow(int)}. Primary stop is time-based.
+     * @param onAfterEachPage if non-null, invoked after each page with the accumulated list so far (caller can append to timeline).
+     */
+    private CacheWindowResult fetchFederatedOrLocalWithTimeWindow(FeedRecipe.PantryConfig config, int pageSize,
+            Instant cutoff, AtomicBoolean taskCancelled, int maxPages, Consumer<List<Status>> onAfterEachPage) throws InterruptedException {
+        List<Status> accumulator = new ArrayList<>();
+        Set<String> seenIds = new LinkedHashSet<>();
+        String pageMaxId = null;
+        final long timeoutPerPageSeconds = 30L;
+        final int pageLimit = maxPages > 0 ? maxPages : MAX_PAGES_CAP;
+        String stoppedReason = "max_pages";
+        int pagesFetched = 0;
+        final String sinceIdSnowflake = toSnowflakeSinceId(cutoff);
+
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: time-window fetch started scope=" + config.scope + " maxPages=" + pageLimit + " pageSize=" + pageSize);
+        }
+
+        for (int page = 0; page < pageLimit; page++) {
+            if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
+                throw new InterruptedException("Pantry fetch cancelled");
+            }
+
+            final int pageIndex = page;
+            final List<Status> pageHolder = new ArrayList<>();
+            boolean pageFetched = false;
+
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "FEED_AUDIT: time-window page fetch page=" + pageIndex + " maxId=" + (pageMaxId != null ? pageMaxId : "null"));
+            }
+
+            for (int attempt = 0; attempt <= MAX_RETRY_ATTEMPTS && !pageFetched; attempt++) {
+                final CountDownLatch latch = new CountDownLatch(1);
+                final List<Status> attemptItems = new ArrayList<>();
+                final ErrorResponse[] errorHolder = new ErrorResponse[1];
+
+                Callback<List<Status>> cb = new Callback<>() {
+                    @Override
+                    public void onSuccess(List<Status> items) {
+                        if (items != null) {
+                            attemptItems.addAll(items);
+                        }
+                        latch.countDown();
+                    }
+
+                    @Override
+                    public void onError(ErrorResponse error) {
+                        errorHolder[0] = error;
+                        Log.w(TAG, "fetchFederatedOrLocalWithTimeWindow page " + pageIndex + " error: " + error);
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "FEED_AUDIT: time-window page error page=" + pageIndex + " error=" + error);
+                        }
+                        latch.countDown();
+                    }
+                };
+
+                fetchOnePublicTimelinePage(config, pageMaxId, pageSize, sinceIdSnowflake, cb);
+
+                boolean completed = latch.await(timeoutPerPageSeconds, TimeUnit.SECONDS);
+                if (!completed) {
+                    Log.w(TAG, "fetchFederatedOrLocalWithTimeWindow page " + pageIndex + " timed out");
+                    if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: time-window page timeout page=" + pageIndex);
+                    stoppedReason = "timeout";
+                    pagesFetched = page;
+                    break;
+                }
+                if (errorHolder[0] != null) {
+                    if (shouldRetryForRateLimit(errorHolder[0]) && attempt < MAX_RETRY_ATTEMPTS) {
+                        long delay = computeRetryDelayMs(attempt + 1);
+                        Log.w(TAG, "retrying page " + pageIndex + " due to rate limit in " + delay + "ms");
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "FEED_AUDIT: time-window page retry page=" + pageIndex + " attempt=" + (attempt + 1) + " delayMs=" + delay);
+                        }
+                        Thread.sleep(delay);
+                        continue;
+                    }
+                    if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: time-window page abort page=" + pageIndex + " (error, no retry)");
+                    stoppedReason = "error";
+                    pagesFetched = page;
+                    break;
+                }
+                pageHolder.addAll(attemptItems);
+                pageFetched = true;
+            }
+
+            if (!pageFetched) {
+                break;
+            }
+
+            if (pageHolder.isEmpty()) {
+                if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: time-window page empty page=" + pageIndex + " stopping");
+                stoppedReason = "empty_page";
+                pagesFetched = page + 1;
+                break;
+            }
+
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "FEED_AUDIT: time-window page done page=" + pageIndex + " items=" + pageHolder.size());
+            }
+
+            for (Status s : pageHolder) {
+                if (s != null && s.id != null && seenIds.add(s.id)) {
+                    accumulator.add(s);
+                }
+            }
+            if (onAfterEachPage != null) {
+                onAfterEachPage.accept(new ArrayList<>(accumulator));
+            }
+            // Primary stop: time-based. If last item's created_at is before cutoff, we crossed the window boundary.
+            Status oldestInPage = pageHolder.get(pageHolder.size() - 1);
+            Status content = oldestInPage.reblog != null ? oldestInPage.reblog : oldestInPage;
+            Instant createdAt = content != null ? content.createdAt : null;
+            // Only stop when we have a non-null createdAt before cutoff; if createdAt is null, continue to next page
+            if (createdAt != null && !createdAt.isAfter(cutoff)) {
+                if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: time-window reached cutoff page=" + pageIndex + " stopping");
+                stoppedReason = "hit_cutoff";
+                pagesFetched = page + 1;
+                break;
+            }
+            pageMaxId = oldestInPage.id;
+        }
+
+        if (stoppedReason.equals("max_pages")) {
+            pagesFetched = pageLimit;
+        }
+        // Oldest from raw accumulator; callers use oldest from time-filtered list for decision log.
+        String[] oldest = oldestIdAndTimestampFromList(accumulator);
+        boolean completedByCutoff = "hit_cutoff".equals(stoppedReason);
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: time-window fetch finished totalItems=" + accumulator.size()
+                    + " completedByCutoff=" + completedByCutoff + " stoppedReason=" + stoppedReason
+                    + " pagesFetched=" + pagesFetched + " oldestPostTimestamp=" + oldest[1]);
+        }
+        return new CacheWindowResult(accumulator, completedByCutoff, stoppedReason, pagesFetched,
+                oldest[0], oldest[1], false);
+    }
+
+    /**
+     * Fetches one page of the public timeline (federated or local). Overridable for tests.
+     * @param sinceId optional Snowflake-style lower bound (e.g. from {@link #toSnowflakeSinceId}); server may filter to id &gt; sinceId.
+     */
+    protected void fetchOnePublicTimelinePage(FeedRecipe.PantryConfig config, String maxId, int pageSize,
+            String sinceId, Callback<List<Status>> callback) {
+        MastodonAPIRequest<?> req;
+        if ("local".equals(config.scope)) {
+            req = new GetPublicTimeline(true, false, maxId, null, pageSize, sinceId, null).setCallback(callback);
+        } else {
+            req = new GetPublicTimeline(false, false, maxId, null, pageSize, sinceId, null).setCallback(callback);
+        }
+        req.exec(accountID);
+    }
+
+    /** Overload without sinceId for tests; delegates to the 5-arg version with sinceId=null. */
+    protected void fetchOnePublicTimelinePage(FeedRecipe.PantryConfig config, String maxId, int pageSize,
+            Callback<List<Status>> callback) {
+        fetchOnePublicTimelinePage(config, maxId, pageSize, null, callback);
+    }
+
+    private MastodonAPIRequest<?> fetchScope(FeedRecipe.PantryConfig config, String maxId, String sinceId, int count,
+            List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut, boolean allowRateLimitRetry) {
+        final String scopeLabel = config.scope + (sinceId != null ? ",sinceId" : "") + (maxId != null ? ",maxId" : "");
+        Callback<List<Status>> cb = new Callback<>() {
+            private int retries = 0;
+
+            @Override
+            public void onSuccess(List<Status> items) {
+                int size = (items != null) ? items.size() : 0;
+                if (!isTimedOut.get() && items != null)
+                    result.addAll(items);
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: scope fetch success scope=" + scopeLabel + " items=" + size);
+                }
+                latch.countDown();
+            }
+
+            @Override
+            public void onError(ErrorResponse error) {
+                if (allowRateLimitRetry && shouldRetryForRateLimit(error) && retries < MAX_RETRY_ATTEMPTS) {
+                    retries++;
+                    long delay = computeRetryDelayMs(retries);
+                    logWarning("Rate-limited on scope fetch, retry " + retries + " in " + delay + "ms");
+                    if (BuildConfig.DEBUG) {
+                        Log.d(TAG, "FEED_AUDIT: scope fetch retry scope=" + scopeLabel + " attempt=" + retries + " delayMs=" + delay);
+                    }
+                    try {
+                        Thread.sleep(delay);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        latch.countDown();
+                        return;
+                    }
+                    MastodonAPIRequest<?> retryReq = createScopeRequest(config, maxId, sinceId, count, this);
+                    if (retryReq != null) {
+                        retryReq.exec(accountID);
+                        return;
+                    }
+                }
                 Log.w(TAG, "Error fetching scope: " + error);
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "FEED_AUDIT: scope fetch error scope=" + scopeLabel + " error=" + error);
+                }
                 latch.countDown();
             }
         };
 
-        MastodonAPIRequest<?> req = null;
-
-        switch (config.scope) {
-            case "home":
-                req = new GetHomeTimeline(maxId, null, count, null, null).setCallback(cb);
-                break;
-            case "local":
-                req = new GetPublicTimeline(true, false, maxId, null, count, null, null).setCallback(cb);
-                break;
-            case "federated":
-                req = new GetPublicTimeline(false, false, maxId, null, count, null, null).setCallback(cb);
-                break;
-            case "list":
-                if (config.listId != null)
-                    req = new GetListTimeline(config.listId, maxId, null, count, null, null).setCallback(cb);
-                else
-                    latch.countDown();
-                break;
-            default:
-                latch.countDown();
+        MastodonAPIRequest<?> req = createScopeRequest(config, maxId, sinceId, count, cb);
+        if (req == null) {
+            latch.countDown();
         }
 
         if (req != null) {
@@ -634,9 +1194,34 @@ public class FeedEngineImpl implements FeedEngine {
         return req;
     }
 
+    private MastodonAPIRequest<?> createScopeRequest(FeedRecipe.PantryConfig config, String maxId, String sinceId, int count,
+            Callback<List<Status>> cb) {
+        return switch (config.scope) {
+            case "home" -> new GetHomeTimeline(maxId, null, count, sinceId, null).setCallback(cb);
+            case "local" -> new GetPublicTimeline(true, false, maxId, null, count, sinceId, null).setCallback(cb);
+            case "federated" -> new GetPublicTimeline(false, false, maxId, null, count, sinceId, null).setCallback(cb);
+            case "list" -> config.listId != null
+                    ? new GetListTimeline(config.listId, maxId, null, count, sinceId, null).setCallback(cb)
+                    : null;
+            default -> null;
+        };
+    }
+
+    private boolean shouldRetryForRateLimit(ErrorResponse error) {
+        if (error instanceof MastodonErrorResponse mastodonError) {
+            return mastodonError.httpStatus == 429 || mastodonError.httpStatus == 503;
+        }
+        return false;
+    }
+
+    private long computeRetryDelayMs(int attempt) {
+        long exponential = RETRY_BASE_DELAY_MS * (1L << Math.max(0, attempt - 1));
+        long jitter = ThreadLocalRandom.current().nextLong(0, RETRY_JITTER_MS + 1L);
+        return exponential + jitter;
+    }
+
     private MastodonAPIRequest<?> fetchHashtag(String tag, String maxId, int count, List<Status> result,
             CountDownLatch latch, AtomicBoolean isTimedOut) {
-        // Normalize hashtag: remove '#' prefix before API lookup
         String normalizedTag = FeedChefUtils.normalizeHashtag(tag);
         if (normalizedTag == null || normalizedTag.isEmpty()) {
             Log.w(TAG, "Invalid hashtag: " + tag);
@@ -648,14 +1233,21 @@ public class FeedEngineImpl implements FeedEngine {
                 null).setCallback(new Callback<>() {
                     @Override
                     public void onSuccess(List<Status> items) {
+                        int size = (items != null) ? items.size() : 0;
                         if (!isTimedOut.get() && items != null)
                             result.addAll(items);
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "FEED_AUDIT: hashtag fetch success tag=" + normalizedTag + " items=" + size);
+                        }
                         latch.countDown();
                     }
 
                     @Override
                     public void onError(ErrorResponse error) {
                         Log.w(TAG, "Error fetching hashtag " + normalizedTag + ": " + error);
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "FEED_AUDIT: hashtag fetch error tag=" + normalizedTag + " error=" + error);
+                        }
                         latch.countDown();
                     }
                 });
@@ -664,92 +1256,86 @@ public class FeedEngineImpl implements FeedEngine {
         return req;
     }
 
-    /**
-     * Fetches statuses related to "More Like This" focus using the search API.
-     * Implements cache/debounce to prevent rate limiting from repeated pull-to-refresh.
-     * 
-     * Strategy:
-     * 1. Check cache first (TTL 30s)
-     * 2. Prioritize hashtags (work on all instances, with or without ElasticSearch)
-     * 3. Fallback to keyword search only if no hashtags (simple query, no boolean operators)
-     * 4. Graceful fallback: if search fails, return empty list (don't break feed)
-     * 
-     * @param config Kitchen config containing activeFocusKeywords and activeFocusHashtags
-     * @param logger Optional logger for decision tracking
-     * @param taskCancelled Cancellation signal
-     * @return List of related statuses (may be empty if search fails or no focus active)
-     */
     private List<Status> fetchMoreLikeThisSearch(FeedRecipe.KitchenConfig config, FeedDecisionLogger logger,
             AtomicBoolean taskCancelled) throws InterruptedException {
-        // Check if "More Like This" is active
         List<String> hashtags = (config.activeFocusHashtags != null) ? config.activeFocusHashtags : Collections.emptyList();
         List<String> keywords = (config.activeFocusKeywords != null) ? config.activeFocusKeywords : Collections.emptyList();
-        
+
         if (hashtags.isEmpty() && keywords.isEmpty()) {
             logWithTrace("No active focus keywords/hashtags, skipping More Like This search");
             return Collections.emptyList();
         }
-        
-        // Generate cache key from hashtags and keywords
+
         String cacheKey = generateSearchCacheKey(hashtags, keywords);
-        
-        // Check cache first (prevent rate limiting from repeated pull-to-refresh)
+
         synchronized (moreLikeThisCache) {
             CachedSearchResult cached = moreLikeThisCache.get(cacheKey);
             if (cached != null && !cached.isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS)) {
-                logWithTrace("Using cached More Like This search results (age: " + 
+                logWithTrace("Using cached More Like This search results (age: " +
                         (System.currentTimeMillis() - cached.timestamp) + "ms)");
-                return new ArrayList<>(cached.results); // Return copy to avoid modification
+                return new ArrayList<>(cached.results);
             }
         }
-        
+
         logWithTrace("Fetching More Like This search: hashtags=" + hashtags + ", keywords=" + keywords);
-        
+
         List<Status> searchResults = new CopyOnWriteArrayList<>();
         List<MastodonAPIRequest<?>> activeRequests = Collections.synchronizedList(new ArrayList<>());
         AtomicBoolean isTimedOut = new AtomicBoolean(false);
-        
-        // Determine number of search requests
-        int hashtagSearchCount = Math.min(hashtags.size(), 3); // Max 3 hashtag searches
-        int keywordSearchCount = (hashtags.isEmpty() && !keywords.isEmpty()) ? 1 : 0; // Only if no hashtags
+
+        int hashtagSearchCount = Math.min(hashtags.size(), 3);
+        int keywordSearchCount = (hashtags.isEmpty() && !keywords.isEmpty()) ? 1 : 0;
         int totalSearches = hashtagSearchCount + keywordSearchCount;
+
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: moreLikeThis parallel search started hashtagSearches=" + hashtagSearchCount + " keywordSearches=" + keywordSearchCount);
+        }
         
         if (totalSearches == 0) {
             return Collections.emptyList();
         }
         
         CountDownLatch searchLatch = new CountDownLatch(totalSearches);
-        
-        // PRIORITY 1: Search by hashtags (work on all instances)
+
+        // Stagger search requests to reduce 429 (many instances rate-limit search).
+        final int SEARCH_STAGGER_MS = 450;
+
         for (int i = 0; i < hashtagSearchCount; i++) {
+            if (i > 0) {
+                try { Thread.sleep(SEARCH_STAGGER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return Collections.emptyList(); }
+            }
             String hashtag = hashtags.get(i);
-            // Search query format: #hashtag (with # prefix for API)
             String query = hashtag.startsWith("#") ? hashtag : "#" + hashtag;
-            
+
             MastodonAPIRequest<?> req = new GetSearchResults(query, GetSearchResults.Type.STATUSES, false, null, 0, 0)
-                    .limit(20) // Conservative limit to reduce server load
+                    .limit(20)
                     .setCallback(new Callback<SearchResults>() {
                         @Override
                         public void onSuccess(SearchResults results) {
+                            int size = (results != null && results.statuses != null) ? results.statuses.size() : 0;
                             if (!isTimedOut.get() && !taskCancelled.get() && results.statuses != null) {
                                 searchResults.addAll(results.statuses);
-                                logWithTrace("More Like This search by hashtag '" + hashtag + "' returned " + 
-                                        results.statuses.size() + " statuses");
+                                logWithTrace("More Like This search by hashtag '" + hashtag + "' returned " + size + " statuses");
+                            }
+                            if (BuildConfig.DEBUG) {
+                                Log.d(TAG, "FEED_AUDIT: moreLikeThis hashtag done tag=" + hashtag + " items=" + size);
                             }
                             searchLatch.countDown();
                         }
                         
                         @Override
                         public void onError(ErrorResponse error) {
-                            // Graceful fallback: log but don't break feed
-                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse ? 
+                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse ?
                                     ((org.joinmastodon.android.api.MastodonErrorResponse) error).httpStatus : 0;
                             if (statusCode == 429 || statusCode == 503) {
-                                logWarning("More Like This search rate limited (429/503) for hashtag '" + hashtag + 
-                                        "', continuing with feed normal");
+                                logWarning("More Like This search rate limited (429/503) for hashtag '" + hashtag +
+                                        "': " + error + ", continuing with feed normal");
                             } else {
                                 logWarning("More Like This search failed for hashtag '" + hashtag + "': " + error);
                             }
+                            if (BuildConfig.DEBUG) {
+                                Log.d(TAG, "FEED_AUDIT: moreLikeThis hashtag error tag=" + hashtag + " error=" + error);
+                            }
                             if (logger != null) {
                                 logger.logFallback("More Like This search error: " + error.toString());
                             }
@@ -760,37 +1346,42 @@ public class FeedEngineImpl implements FeedEngine {
             activeRequests.add(req);
             req.exec(accountID);
         }
-        
-        // PRIORITY 2: Search by keyword (only if no hashtags, simple query, no boolean operators)
+
         if (keywordSearchCount > 0 && !keywords.isEmpty()) {
-            // Use only the top keyword (simple query, works on instances without ElasticSearch)
+            if (hashtagSearchCount > 0) {
+                try { Thread.sleep(SEARCH_STAGGER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return Collections.emptyList(); }
+            }
             String topKeyword = keywords.get(0);
-            // Simple query: just the keyword (no OR, AND, or other boolean operators)
             String query = topKeyword;
-            
+
             MastodonAPIRequest<?> req = new GetSearchResults(query, GetSearchResults.Type.STATUSES, false, null, 0, 0)
-                    .limit(20) // Conservative limit
+                    .limit(20)
                     .setCallback(new Callback<SearchResults>() {
                         @Override
                         public void onSuccess(SearchResults results) {
+                            int size = (results != null && results.statuses != null) ? results.statuses.size() : 0;
                             if (!isTimedOut.get() && !taskCancelled.get() && results.statuses != null) {
                                 searchResults.addAll(results.statuses);
-                                logWithTrace("More Like This search by keyword '" + topKeyword + "' returned " + 
-                                        results.statuses.size() + " statuses");
+                                logWithTrace("More Like This search by keyword '" + topKeyword + "' returned " + size + " statuses");
+                            }
+                            if (BuildConfig.DEBUG) {
+                                Log.d(TAG, "FEED_AUDIT: moreLikeThis keyword done keyword=" + topKeyword + " items=" + size);
                             }
                             searchLatch.countDown();
                         }
                         
                         @Override
                         public void onError(ErrorResponse error) {
-                            // Graceful fallback: log but don't break feed
-                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse ? 
+                            int statusCode = error instanceof org.joinmastodon.android.api.MastodonErrorResponse ?
                                     ((org.joinmastodon.android.api.MastodonErrorResponse) error).httpStatus : 0;
                             if (statusCode == 429 || statusCode == 503) {
-                                logWarning("More Like This search rate limited (429/503) for keyword '" + topKeyword + 
-                                        "', continuing with feed normal");
+                                logWarning("More Like This search rate limited (429/503) for keyword '" + topKeyword +
+                                        "': " + error + ", continuing with feed normal");
                             } else {
                                 logWarning("More Like This search failed for keyword '" + topKeyword + "': " + error);
+                            }
+                            if (BuildConfig.DEBUG) {
+                                Log.d(TAG, "FEED_AUDIT: moreLikeThis keyword error keyword=" + topKeyword + " error=" + error);
                             }
                             if (logger != null) {
                                 logger.logFallback("More Like This search error: " + error.toString());
@@ -802,18 +1393,22 @@ public class FeedEngineImpl implements FeedEngine {
             activeRequests.add(req);
             req.exec(accountID);
         }
-        
-        // Wait for searches to complete (with timeout)
-        long timeoutSeconds = 15L; // Reasonable timeout for search API
+
+        long timeoutSeconds = 15L;
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: moreLikeThis parallel await timeoutSec=" + timeoutSeconds);
+        }
         boolean completed = searchLatch.await(timeoutSeconds, TimeUnit.SECONDS);
-        
+
         if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
             if (!completed) {
                 isTimedOut.set(true);
                 logWarning("More Like This search timed out after " + timeoutSeconds + "s");
             }
-            
-            // Cancel pending requests
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "FEED_AUDIT: moreLikeThis parallel done completed=" + completed + " cancelled=" + taskCancelled.get() + " rawResults=" + searchResults.size());
+            }
+
             synchronized (activeRequests) {
                 for (MastodonAPIRequest<?> req : activeRequests) {
                     try {
@@ -827,12 +1422,10 @@ public class FeedEngineImpl implements FeedEngine {
             if (taskCancelled.get() || Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("More Like This search cancelled");
             }
-            
-            // Timeout: return empty list (graceful fallback)
+
             return Collections.emptyList();
         }
-        
-        // Deduplicate results by ID
+
         LinkedHashSet<String> seenIds = new LinkedHashSet<>();
         List<Status> uniqueResults = new ArrayList<>();
         for (Status s : searchResults) {
@@ -840,22 +1433,20 @@ public class FeedEngineImpl implements FeedEngine {
                 uniqueResults.add(s);
             }
         }
-        
+
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "FEED_AUDIT: moreLikeThis parallel done unique=" + uniqueResults.size() + " raw=" + searchResults.size());
+        }
         logWithTrace("More Like This search completed: " + uniqueResults.size() + " unique statuses");
-        
-        // Cache results
+
         synchronized (moreLikeThisCache) {
             moreLikeThisCache.put(cacheKey, new CachedSearchResult(uniqueResults, System.currentTimeMillis()));
-            // Cleanup old cache entries (keep cache size reasonable)
             moreLikeThisCache.entrySet().removeIf(entry -> entry.getValue().isExpired(MORE_LIKE_THIS_CACHE_DURATION_MS * 2));
         }
-        
+
         return uniqueResults;
     }
-    
-    /**
-     * Generates a cache key from hashtags and keywords for More Like This searches.
-     */
+
     private String generateSearchCacheKey(List<String> hashtags, List<String> keywords) {
         StringBuilder key = new StringBuilder();
         key.append("hashtags:");
@@ -869,6 +1460,63 @@ public class FeedEngineImpl implements FeedEngine {
         return key.toString();
     }
 
+    /**
+     * Fetches related posts for a given status (hashtags + TF-IDF keywords), then invokes
+     * onSuccess/onError on the main thread. Call from UI layer; do not hold a strong reference
+     * to the Activity beyond the call.
+     */
+    public void fetchRelatedPostsForStatus(Status status, List<Status> currentFeed, Activity activity,
+            Consumer<List<Status>> onSuccess, Consumer<Exception> onError) {
+        if (status == null || activity == null) {
+            if (activity != null && onError != null) {
+                activity.runOnUiThread(() -> onError.accept(new IllegalArgumentException("status and activity must be non-null")));
+            }
+            return;
+        }
+        List<Status> feed = (currentFeed != null) ? currentFeed : Collections.emptyList();
+        moreLikeThisExecutor.execute(() -> {
+            try {
+                Status contentStatus = status.getContentStatus();
+                List<String> hashtagsList = new ArrayList<>();
+                if (contentStatus.tags != null && !contentStatus.tags.isEmpty()) {
+                    for (Hashtag tag : contentStatus.tags) {
+                        if (tag.name != null && !tag.name.isEmpty()) {
+                            hashtagsList.add(tag.name.toLowerCase());
+                        }
+                    }
+                    if (hashtagsList.size() > 3) {
+                        hashtagsList = new ArrayList<>(hashtagsList.subList(0, 3));
+                    }
+                }
+                // When feed is empty (e.g. opened from timeline with no context), use the post itself
+                // as a single-document corpus so we still get keywords from its text (TF-IDF with one doc).
+                List<Status> corpusForKeywords = feed.isEmpty()
+                        ? Collections.singletonList(contentStatus)
+                        : feed;
+                List<String> keywords = extractFocusKeywords(contentStatus, corpusForKeywords, 5);
+                FeedRecipe.KitchenConfig config = new FeedRecipe.KitchenConfig();
+                config.activeFocusHashtags = hashtagsList.isEmpty() ? null : hashtagsList;
+                config.activeFocusKeywords = keywords.isEmpty() ? null : keywords;
+                if ((config.activeFocusHashtags == null || config.activeFocusHashtags.isEmpty())
+                        && (config.activeFocusKeywords == null || config.activeFocusKeywords.isEmpty())) {
+                    if (activity != null) {
+                        activity.runOnUiThread(() -> onSuccess.accept(Collections.emptyList()));
+                    }
+                    return;
+                }
+                List<Status> results = fetchMoreLikeThisSearch(config, null, new AtomicBoolean(false));
+                if (activity != null) {
+                    activity.runOnUiThread(() -> onSuccess.accept(results != null ? results : Collections.emptyList()));
+                }
+            } catch (Exception e) {
+                Log.e(TAG, "fetchRelatedPostsForStatus error", e);
+                if (activity != null && onError != null) {
+                    activity.runOnUiThread(() -> onError.accept(e));
+                }
+            }
+        });
+    }
+
     private List<Status> applyDiet(List<Status> input, FeedRecipe.DietConfig config, FeedDecisionLogger logger) {
         List<Status> result = new ArrayList<>();
         for (Status status : input) {
@@ -877,7 +1525,6 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
-        // Log warning if filters are too restrictive
         if (!input.isEmpty() && result.isEmpty()) {
             Log.w(TAG, String.format(
                     "Diet filters removed all %d posts. This may indicate filters are too restrictive.", input.size()));
@@ -889,7 +1536,6 @@ public class FeedEngineImpl implements FeedEngine {
                         config.keywordBlocklist != null ? config.keywordBlocklist.size() : 0));
             }
         } else if (!input.isEmpty() && result.size() < input.size() * 0.1) {
-            // Warn if less than 10% of posts passed filters
             Log.w(TAG,
                     String.format(
                             "Diet filters removed %d/%d posts (%.1f%% pass rate). Filters may be too restrictive.",
@@ -907,7 +1553,6 @@ public class FeedEngineImpl implements FeedEngine {
 
         Map<String, Object> passedChecks = new HashMap<>();
 
-        // 1. Keyword Blocklist (Word Boundary Matching)
         if (config.keywordBlocklist != null && !config.keywordBlocklist.isEmpty()) {
             String content = contentStatus.content != null ? contentStatus.content.toLowerCase() : "";
             String spoiler = contentStatus.spoilerText != null ? contentStatus.spoilerText.toLowerCase() : "";
@@ -917,8 +1562,6 @@ public class FeedEngineImpl implements FeedEngine {
                 if (w.isEmpty())
                     continue;
 
-                // Escape regex special chars and add word boundaries
-                // This prevents "ass" from matching "class", "grass", etc.
                 String pattern = "\\b" + java.util.regex.Pattern.quote(w) + "\\b";
                 java.util.regex.Pattern regex = java.util.regex.Pattern.compile(pattern);
 
@@ -935,7 +1578,6 @@ public class FeedEngineImpl implements FeedEngine {
             return true;
         }
 
-        // 2. Must Have Media
         if (config.hardFilters.mustHaveMedia) {
             if (contentStatus.mediaAttachments == null || contentStatus.mediaAttachments.isEmpty()) {
                 logger.logDietDecision(status, "FILTERED", "must_have_media", "no media attachments");
@@ -944,7 +1586,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
         passedChecks.put("must_have_media", config.hardFilters.mustHaveMedia);
 
-        // 3. Alt Text Gate
         if (config.hardFilters.mustHaveAltText) {
             if (contentStatus.mediaAttachments != null && !contentStatus.mediaAttachments.isEmpty()) {
                 for (org.joinmastodon.android.model.Attachment att : contentStatus.mediaAttachments) {
@@ -957,7 +1598,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
         passedChecks.put("must_have_alt_text", config.hardFilters.mustHaveAltText);
 
-        // 4. Sensitive Media
         if (config.hardFilters.noSensitiveMedia) {
             if (contentStatus.sensitive) {
                 logger.logDietDecision(status, "FILTERED", "no_sensitive_media", "is sensitive");
@@ -966,7 +1606,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
         passedChecks.put("no_sensitive_media", config.hardFilters.noSensitiveMedia);
 
-        // 5. Min Content Length
         if (config.hardFilters.minContentLength > 0) {
             String text = contentStatus.getStrippedText();
             if (text == null || text.length() < config.hardFilters.minContentLength) {
@@ -977,12 +1616,11 @@ public class FeedEngineImpl implements FeedEngine {
         }
         passedChecks.put("min_content_length", config.hardFilters.minContentLength);
 
-        // 6. Positive Only Filter
         if (config.hardFilters.positiveOnly) {
             double sentiment = sentimentAnalyzer.analyzeSentiment(contentStatus);
             if (sentiment < 0.0) {
                 logger.logDietDecision(status, "FILTERED", "positive_only", "sentiment " + sentiment + " < 0");
-                return false; // Filter out negative posts
+                return false;
             }
             passedChecks.put("sentiment", sentiment);
         }
@@ -996,8 +1634,6 @@ public class FeedEngineImpl implements FeedEngine {
         if (!config.enabled || config.maxDegrees == null)
             return input;
 
-        // Check cache status non-blockingly to avoid freezing the loader
-        // Don't wait for cache - use whatever state it's in right now
         boolean cacheReady = networkReachCalculator.isCacheReady();
         boolean hasData = networkReachCalculator.hasCacheData();
 
@@ -1005,18 +1641,12 @@ public class FeedEngineImpl implements FeedEngine {
 
         if (!cacheReady) {
             logDebug("Network reach cache not ready yet (still loading in background).");
-            // Fallback: if not ready and strict mode (includeUnknown=false), we temporarily
-            // include unknown
-            // to avoid empty feed. The cache will continue loading in background for next
-            // time.
             if (!config.includeUnknown) {
                 logDebug("Fallback activated: including unknown posts while cache loads in background");
                 fallbackActive = true;
             }
         } else if (!hasData) {
             logDebug("Network reach cache ready but has no data (possible error or empty following).");
-            // Fallback: if cache is ready but empty (likely due to error) and strict mode,
-            // we should also fallback to avoid empty feed.
             if (!config.includeUnknown) {
                 logDebug("Fallback activated: including unknown posts temporarily due to empty cache/error");
                 fallbackActive = true;
@@ -1032,16 +1662,11 @@ public class FeedEngineImpl implements FeedEngine {
         int unknownIncluded = 0;
         int unknownExcluded = 0;
 
-        // Determine behavior for unknown degrees based on config and fallback
-        // If cache is NOT ready and includeUnknown is false, we normally exclude
-        // unknowns (strict mode)
-        // But if fallbackActive is true, we include them.
         boolean includeUnknownDegrees = config.includeUnknown || fallbackActive;
 
         for (Status status : input) {
             Status contentStatus = status.reblog != null ? status.reblog : status;
             if (contentStatus.account == null || contentStatus.account.id == null) {
-                // Skip posts with invalid account info
                 excludedCount++;
                 logger.logDietDecision(status, "FILTERED", "network_reach", "invalid account");
                 continue;
@@ -1104,7 +1729,6 @@ public class FeedEngineImpl implements FeedEngine {
         List<StatusWithScore> scored = new ArrayList<>();
         java.time.Instant now = java.time.Instant.now();
 
-        // 0. Analyze trends if trending modifier is enabled
         Map<String, Double> trendScores = null;
         FeedRecipe.KitchenConfig.Modifier trendingMod = null;
         boolean hasTrendingModifier = config.modifiers != null &&
@@ -1117,7 +1741,6 @@ public class FeedEngineImpl implements FeedEngine {
                     break;
                 }
             }
-            // Hybrid Analysis with Server Context
             trendScores = trendAnalyzer.analyzeHybridTrends(input,
                     serverContext != null ? serverContext : TrendAnalyzer.ServerTrendContext.EMPTY);
         }
@@ -1125,20 +1748,16 @@ public class FeedEngineImpl implements FeedEngine {
         final TrendAnalyzer.ServerTrendContext finalServerContext = serverContext != null ? serverContext
                 : TrendAnalyzer.ServerTrendContext.EMPTY;
 
-        // 1. Calculate Scores
         for (Status s : input) {
             double score = calculateScore(s, config, now, trendScores, finalServerContext, trendingMod, logger);
             scored.add(new StatusWithScore(s, score));
         }
 
-        // 2. Unwrap scored for clustering/diversity (before heat filter)
         List<Status> currentList = new ArrayList<>();
         for (StatusWithScore sws : scored) {
             currentList.add(sws.status);
         }
 
-        // 3. Apply Clustering and Diversity (before heat filter so clusters keep
-        // their best representatives even if near the heat threshold)
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("similarity_cluster".equals(mod.type)) {
@@ -1149,11 +1768,9 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
-        // 4. Apply Percentile Threshold (Heat Filter) on post-clustering list
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("heat".equals(mod.type) && mod.percentileThreshold != null) {
-                    // Build score lookup from scored list
                     Map<String, Double> heatLookup = new HashMap<>();
                     for (StatusWithScore sws : scored) {
                         if (sws.status.id != null) {
@@ -1161,7 +1778,6 @@ public class FeedEngineImpl implements FeedEngine {
                         }
                     }
 
-                    // Calculate threshold from currentList scores
                     List<Double> currentScores = new ArrayList<>();
                     for (Status s : currentList) {
                         Double sc = heatLookup.get(s.id);
@@ -1177,14 +1793,12 @@ public class FeedEngineImpl implements FeedEngine {
 
                     int beforeCount = currentList.size();
 
-                    // Count how many would be filtered
                     long wouldFilter = currentList.stream()
                             .filter(s -> {
                                 Double sc = heatLookup.get(s.id);
                                 return sc != null && sc <= finalThreshold;
                             }).count();
 
-                    // Safety check: don't filter ALL posts (keep at least 1)
                     if (wouldFilter >= beforeCount && beforeCount > 0) {
                         Log.w(TAG, String.format(
                                 "KITCHEN heat: P%d threshold=%.2f would filter ALL posts, falling back to < comparison",
@@ -1215,8 +1829,6 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
-        // 3. Sort - Check for active focus keywords first (More Like This)
-        // Always build scoreMap for cross-page scoring, regardless of sort mode
         Map<String, Double> scoreMap = new HashMap<>();
         for (StatusWithScore sws : scored) {
             Status content = sws.status.reblog != null ? sws.status.reblog : sws.status;
@@ -1227,9 +1839,7 @@ public class FeedEngineImpl implements FeedEngine {
 
         final List<Status> finalList;
         if (config.activeFocusKeywords != null && !config.activeFocusKeywords.isEmpty()) {
-            // User has an active "More Like This" focus - apply relevance-based sorting
             logWithTrace("Active focus keywords detected: " + config.activeFocusKeywords);
-            // Pass weights and fuzzy toggle from recipe config
             finalList = applyRelevanceSort(currentList, config.activeFocusKeywords,
                     config.activeFocusWeights, config.enableFuzzyMatching, logger);
         } else if ("chronological".equals(config.baseSort)) {
@@ -1238,12 +1848,12 @@ public class FeedEngineImpl implements FeedEngine {
         } else {
             finalList = currentList;
 
-            // Use cached scores when available, otherwise recalculate
             final Map<String, Double> finalTrendScores = trendScores;
             final FeedRecipe.KitchenConfig.Modifier finalTrendingMod = trendingMod;
 
-            Collections.sort(finalList, createScoreComparator(scoreMap, status -> calculateScore(status, config, now,
-                    finalTrendScores, finalServerContext, finalTrendingMod, null)));
+            Comparator<Status> scoreComp = createScoreComparator(scoreMap, status -> calculateScore(status, config, now,
+                    finalTrendScores, finalServerContext, finalTrendingMod, null));
+            Collections.sort(finalList, scoreComp.thenComparing(createChronologicalComparator()));
         }
 
         return new KitchenResult(finalList, scoreMap);
@@ -1291,7 +1901,6 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     private List<Status> applySimilarityClustering(List<Status> posts, FeedRecipe.KitchenConfig.Modifier mod) {
-        // Optimization: Don't cluster if too few posts (need critical mass)
         if (posts.size() < 10)
             return posts;
 
@@ -1301,7 +1910,6 @@ public class FeedEngineImpl implements FeedEngine {
         simCalc.prepare(posts);
 
         KMeansClustering clustering = new KMeansClustering();
-        // Optimization: Limit max clusters to 5 to avoid O(N*K) explosion
         int k = Math.min(5, Math.max(1, posts.size() / 10));
 
         List<PostCluster> clusters = clustering.cluster(posts, k, simCalc);
@@ -1359,7 +1967,6 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             }
 
-            // Enforce instance dimension limit if configured
             if (allow && mod.diversityDimensions != null
                     && mod.diversityDimensions.contains("instance")) {
                 if (s.account != null && s.account.url != null) {
@@ -1374,11 +1981,9 @@ public class FeedEngineImpl implements FeedEngine {
                             }
                         }
                     } catch (Exception e) {
-                        // Malformed URL, skip instance check
                     }
                 }
             } else if (allow) {
-                // Track instance counts for logging even if not filtering by instance
                 if (s.account != null && s.account.url != null) {
                     try {
                         String host = java.net.URI.create(s.account.url).getHost();
@@ -1386,7 +1991,6 @@ public class FeedEngineImpl implements FeedEngine {
                             instanceCounts.put(host, instanceCounts.getOrDefault(host, 0) + 1);
                         }
                     } catch (Exception e) {
-                        // ignore
                     }
                 }
             }
@@ -1403,18 +2007,6 @@ public class FeedEngineImpl implements FeedEngine {
         return result;
     }
 
-    /**
-     * Applies relevance-based sorting using saved focus keywords with optional
-     * weights.
-     * 
-     * @param posts         The list of posts to sort
-     * @param focusKeywords The saved keywords representing user's focus
-     * @param focusWeights  Optional weights for keywords (parallel array). If null,
-     *                      uses equal weights.
-     * @param enableFuzzy   Whether to enable fuzzy matching (synonyms + trigrams)
-     * @param logger        Optional logger for decision tracking
-     * @return Posts sorted by relevance to the focus keywords
-     */
     private List<Status> applyRelevanceSort(List<Status> posts, List<String> focusKeywords,
             List<Double> focusWeights, boolean enableFuzzy, FeedDecisionLogger logger) {
         if (posts == null || posts.isEmpty() || focusKeywords == null || focusKeywords.isEmpty()) {
@@ -1424,16 +2016,13 @@ public class FeedEngineImpl implements FeedEngine {
         logWithTrace("Applying Relevance Sort with keywords: " + focusKeywords +
                 (focusWeights != null ? " weights: " + focusWeights : " (equal weights)"));
 
-        // 1. Build TF-IDF index from current feed
         TFIDFCalculator tfidfCalculator = new TFIDFCalculator(synonymDatabase);
         tfidfCalculator.setFuzzyMatchingEnabled(enableFuzzy);
         tfidfCalculator.buildIDFIndex(posts);
 
-        // 2. Recreate reference vector from saved keywords (with weights if available)
         TFIDFCalculator.SparseVector referenceVector = FeedChefUtils.createReferenceVectorFromKeywords(focusKeywords,
                 focusWeights);
 
-        // 3. Calculate vectors for all posts
         Map<String, TFIDFCalculator.SparseVector> feedVectors = new HashMap<>();
         for (Status s : posts) {
             if (s.id != null) {
@@ -1442,13 +2031,11 @@ public class FeedEngineImpl implements FeedEngine {
             }
         }
 
-        // 4. Create relevance comparator and sort
         RelevanceComparator comparator = new RelevanceComparator(referenceVector, feedVectors, tfidfCalculator);
 
         List<Status> sorted = new ArrayList<>(posts);
-        Collections.sort(sorted, comparator);
+        Collections.sort(sorted, comparator.thenComparing(createChronologicalComparator()));
 
-        // 5. Log top relevance results for debugging
         for (int i = 0; i < Math.min(5, sorted.size()); i++) {
             Status s = sorted.get(i);
             double score = comparator.getScore(s.id);
@@ -1459,22 +2046,6 @@ public class FeedEngineImpl implements FeedEngine {
         return sorted;
     }
 
-    /**
-     * PUBLIC API: Extracts top keywords from a status for "More Like This" feature.
-     * 
-     * Call this when user clicks "More Like This" on a post:
-     * 1. Build TF-IDF index from current feed (for accurate IDF)
-     * 2. Calculate vector for the target post
-     * 3. Extract top N keywords
-     * 4. Return keywords to be saved in the recipe
-     * 
-     * WARNING: Heavy calculation. Do not call on Main Thread.
-     * 
-     * @param targetStatus The status the user wants "more like"
-     * @param currentFeed  The current feed (needed for IDF calculation)
-     * @param keywordCount Number of keywords to extract (recommended: 5-10)
-     * @return List of top keywords representing the post's content
-     */
     @WorkerThread
     public List<String> extractFocusKeywords(Status targetStatus, List<Status> currentFeed, int keywordCount) {
         if (targetStatus == null || currentFeed == null || currentFeed.isEmpty()) {
@@ -1488,22 +2059,6 @@ public class FeedEngineImpl implements FeedEngine {
         return FeedChefUtils.extractTopKeywords(vector, keywordCount);
     }
 
-    /**
-     * PUBLIC API: Extracts top keywords WITH weights from a status for "More Like
-     * This" feature.
-     * 
-     * This version preserves the TF-IDF importance scores, enabling better
-     * reconstruction
-     * of the reference vector when the user returns to the feed.
-     * 
-     * WARNING: Heavy calculation. Do not call on Main Thread.
-     * 
-     * @param targetStatus The status the user wants "more like"
-     * @param currentFeed  The current feed (needed for IDF calculation)
-     * @param keywordCount Number of keywords to extract (recommended: 5-10)
-     * @return KeywordsWithWeights containing parallel lists of keywords and their
-     *         weights
-     */
     @WorkerThread
     public FeedChefUtils.KeywordsWithWeights extractFocusKeywordsWithWeights(
             Status targetStatus, List<Status> currentFeed, int keywordCount) {
@@ -1518,15 +2073,6 @@ public class FeedEngineImpl implements FeedEngine {
         return FeedChefUtils.extractTopKeywordsWithWeights(vector, keywordCount);
     }
 
-    /**
-     * Validates a double value, ensuring it is not NaN, Infinity, or negative
-     * when not allowed.
-     * 
-     * @param value         Value to validate
-     * @param allowNegative If true, allows negative values (still validates NaN/Infinity)
-     * @param defaultValue  Default value to return if value is invalid
-     * @return Validated value or defaultValue if invalid
-     */
     private double validateDouble(double value, boolean allowNegative, double defaultValue) {
         if (Double.isNaN(value) || Double.isInfinite(value)) {
             Log.w(TAG, "Invalid double value detected: " + value + ", using default: " + defaultValue);
@@ -1549,6 +2095,10 @@ public class FeedEngineImpl implements FeedEngine {
         DecisionLog.ScoreBreakdown breakdown = new DecisionLog.ScoreBreakdown();
         breakdown.base = score;
 
+        // For "trending" recipes, avoid zeroing old viral posts so a recent low-engagement post doesn't rank first
+        boolean hasTrendingModifier = config.modifiers != null
+                && config.modifiers.stream().anyMatch(m -> "trending".equals(m.type));
+
         if (config.modifiers != null) {
             for (FeedRecipe.KitchenConfig.Modifier mod : config.modifiers) {
                 if ("freshness".equals(mod.type) && mod.decayMinutes != null && mod.decayMinutes > 0
@@ -1560,7 +2110,10 @@ public class FeedEngineImpl implements FeedEngine {
                                 status.id, ageMinutes));
                     } else {
                         double factor = Math.max(0.0, Math.min(1.0, 1.0 - ((double) ageMinutes / mod.decayMinutes)));
-                        score *= factor;
+                        if (hasTrendingModifier && factor < FRESHNESS_FLOOR_FOR_TRENDING) {
+                            factor = FRESHNESS_FLOOR_FOR_TRENDING;
+                        }
+                        score *= (1.0 - FRESHNESS_BLEND_WEIGHT) + FRESHNESS_BLEND_WEIGHT * factor;
                         breakdown.freshnessFactor = factor;
                         if (BuildConfig.DEBUG) Log.v(TAG, String.format("KITCHEN freshness: id=%s age=%d min, decay=%d min, factor=%.2f",
                                 status.id, ageMinutes, mod.decayMinutes, factor));
@@ -1664,10 +2217,10 @@ public class FeedEngineImpl implements FeedEngine {
         if (cachedServerTrends != null && (now - cachedServerTrendsTimestamp) < TREND_CACHE_DURATION_MS) {
             Log.d(TAG, "Using cached server trends (age: " + (now - cachedServerTrendsTimestamp) / 1000 + "s)");
             final TrendAnalyzer.ServerTrendContext cached = cachedServerTrends;
-            return executor.submit(() -> cached);
+            return trendExecutor.submit(() -> cached);
         }
 
-        return executor.submit(this::fetchServerTrends);
+        return trendExecutor.submit(this::fetchServerTrends);
     }
 
     private TrendAnalyzer.ServerTrendContext fetchServerTrends() {
@@ -1763,10 +2316,6 @@ public class FeedEngineImpl implements FeedEngine {
         }
     }
 
-    /**
-     * Result wrapper for Kitchen stage processing.
-     * Contains both the processed list and the score map for cross-page scoring.
-     */
     private static class KitchenResult {
         final List<Status> items;
         final Map<String, Double> scoreMap;

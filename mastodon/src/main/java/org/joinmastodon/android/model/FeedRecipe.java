@@ -32,6 +32,23 @@ public class FeedRecipe extends BaseModel {
         public int version;
     }
 
+    /** Optional expected outcome for assessment (min counts, max filter rate, cache window complete). */
+    public static class ExpectedOutcome {
+        @SerializedName("expect_cache_window_complete")
+        public Boolean expectCacheWindowComplete;
+        @SerializedName("min_pantry_items")
+        public Integer minPantryItems;
+        @SerializedName("min_diet_output")
+        public Integer minDietOutput;
+        @SerializedName("max_diet_filter_rate")
+        public Double maxDietFilterRate;
+        @SerializedName("min_final_items")
+        public Integer minFinalItems;
+    }
+
+    @SerializedName("expected_outcome")
+    public ExpectedOutcome expectedOutcome;
+
     public static class PantryConfig {
         @SerializedName("scope")
         public String scope; // 'home', 'local', 'federated', 'list'
@@ -45,6 +62,9 @@ public class FeedRecipe extends BaseModel {
         public String fetchStrategy = "mix"; // 'mix' pulls 50% scope timeline / 50% hashtag search
         @SerializedName("network_reach")
         public NetworkReachConfig networkReach = new NetworkReachConfig();
+
+        @SerializedName("time_window_hours")
+        public Integer timeWindowHours;
     }
 
     public static class NetworkReachConfig {

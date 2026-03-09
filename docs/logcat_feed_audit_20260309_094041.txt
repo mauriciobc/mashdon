@@ -1,0 +1,29 @@
+03-09 09:40:28.901 D/FeedChefTimeline(12525): FEED_AUDIT: doLoadData requestMode=INITIAL_FAST isRefreshRequest=true paginationMaxID=null sinceID=null data.size=0
+03-09 09:40:28.901 D/FeedEngine(12525): FEED_AUDIT: processFeed called recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881 mode=INITIAL_FAST maxId=null sinceId=null count=40
+03-09 09:40:28.901 D/FeedEngine(12525): FEED_TRACE: processFeed start for recipe: e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 09:40:28.902 D/FeedEngine(12525): FEED_TRACE: Starting PANTRY stage
+03-09 09:40:28.902 D/FeedEngine(12525): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-09 09:40:30.368 D/FeedEngine(12525): FEED_TRACE: Pantry latch wait completed. Success: true
+03-09 09:40:30.368 D/FeedEngine(12525): FEED_TRACE: Pantry time window (federated/local): 5h, posts after filter: 40
+03-09 09:40:30.368 D/FeedEngine(12525): FEED_TRACE: Finished PANTRY stage, items: 40
+03-09 09:40:30.368 D/FeedEngine(12525): FEED_TRACE: Starting DIET stage
+03-09 09:40:30.370 D/FeedEngine(12525): FEED_TRACE: Finished DIET stage, items: 35
+03-09 09:40:30.370 D/FeedEngine(12525): FEED_TRACE: Starting KITCHEN stage
+03-09 09:40:30.373 D/FeedEngine(12525): FEED_AUDIT: fast path: returning first 20 items, recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881, scope=federated, time_window_hours=5
+03-09 09:40:30.373 D/FeedEngine(12525): FEED_AUDIT: background full-window fetch submitted for recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 09:40:30.373 D/FeedEngine(12525): FEED_AUDIT: background full-window fetch started for recipe_id=e8f8e91b-fc18-408a-ad29-b721d5001881
+03-09 09:40:30.373 D/FeedEngine(12525): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-09 09:40:30.385 D/FeedChefTimeline(12525): FEED_AUDIT: onCompleteWithResult mode=INITIAL_FAST items=20 hasMore=true
+03-09 09:40:30.410 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:33.304 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:34.103 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:34.604 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:34.705 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:34.820 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:35.055 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment
+03-09 09:40:36.802 D/FeedEngine(12525): FEED_TRACE: Pantry latch wait completed. Success: true
+03-09 09:40:36.803 D/FeedEngine(12525): FEED_TRACE: Pantry time window (federated/local): 5h, posts after filter: 396
+03-09 09:40:36.856 D/FeedEngine(12525): FEED_AUDIT: background full-window fetch completed, pantry=396, kitchen=270, notifying cache updated
+03-09 09:40:36.867 D/FeedEngine(12525): FEED_AUDIT: invoking onTimelineCacheUpdated, items=270
+03-09 09:40:36.868 D/FeedChefTimeline(12525): FEED_AUDIT: onTimelineCacheUpdated mode=INITIAL_FAST MERGE+REORDER: prev data.size=20 incoming=269
+03-09 09:40:37.146 D/MoreLikeThis(12525): parentFragment: FeedChefTimelineFragment

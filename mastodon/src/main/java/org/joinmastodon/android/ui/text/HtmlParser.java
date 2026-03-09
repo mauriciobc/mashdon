@@ -215,7 +215,9 @@ public class HtmlParser{
 				if(!openSpans.isEmpty()){
 					SpanInfo si=openSpans.get(openSpans.size()-1);
 					if(si.element==el){
-						ssb.setSpan(si.span, si.start, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+						if (si.start < ssb.length()) {
+							ssb.setSpan(si.span, si.start, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+						}
 						openSpans.remove(openSpans.size()-1);
 						if(si.more) processOpenSpan(el);
 					}

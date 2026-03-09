@@ -3,7 +3,9 @@ package org.joinmastodon.android.ui.displayitems;
 import android.animation.ObjectAnimator;
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Animatable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -79,7 +81,12 @@ public class EmojiReactionsStatusDisplayItem extends StatusDisplayItem {
 		this.hideEmpty=hideEmpty;
 		this.forAnnouncement=forAnnouncement;
 		this.accountID=accountID;
-		placeholder=parentFragment.getContext().getDrawable(R.drawable.image_placeholder).mutate();
+		Context ctx = parentFragment.getContext();
+		if (ctx != null) {
+			placeholder = ctx.getResources().getDrawable(R.drawable.image_placeholder, ctx.getTheme()).mutate();
+		} else {
+			placeholder = new ColorDrawable(Color.TRANSPARENT);
+		}
 		placeholder.setBounds(0, 0, V.sp(24), V.sp(24));
 		playGifs=GlobalUserPreferences.playGifs;
     }

@@ -35,16 +35,7 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
 
     private static final String TAG = "AlgoTimeline";
 
-    /**
-     * Maximum number of scores to cache for cross-page scoring.
-     * This caps the re-ranking window to prevent UI jank from DiffUtil.
-     */
     private static final int SCORE_CACHE_SIZE = 100;
-
-    /**
-     * Maximum number of items to re-rank when new data arrives.
-     * Items beyond this position remain "frozen" in their current order.
-     */
     private static final int RERANK_WINDOW_SIZE = 50;
 
     private final TrendAnalyzer analyzer = new TrendAnalyzer();
@@ -55,38 +46,21 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         return t;
     });
 
-    /**
-     * LruCache for cross-page score memory.
-     * Maps status ID to computed score. Evicts oldest entries when full.
-     * This is in-memory only - no SQLite persistence for transient scores.
-     */
     private final LruCache<String, Double> scoreCache = new LruCache<>(SCORE_CACHE_SIZE);
-
-    /**
-     * Viewport score statistics for smart button logic.
-     * Updated on scroll settle.
-     */
-    private double viewportMean = 0.0;
-    private double viewportStdDev = 0.0;
-
-    /**
-     * Timestamp of last trend fetch to prevent rate limiting.
-     * Trends are cached for TREND_CACHE_DURATION_MS to avoid excessive API calls.
-     */
+    private volatile double viewportMean = 0.0;
+    private volatile double viewportStdDev = 0.0;
     private volatile long lastTrendFetchTime = 0;
-    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000; // 5 minutes
+    private static final long TREND_CACHE_DURATION_MS = 5 * 60 * 1000;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Kick off trend fetching only if cache is stale
         refreshTrendsBackgroundIfNeeded();
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
-        // Kill tasks if user leaves to prevent leaks
         backgroundExecutor.shutdownNow();
     }
 
@@ -94,13 +68,11 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
     public void onViewCreated(android.view.View view, Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Add scroll listener for viewport score statistics
         list.addOnScrollListener(new androidx.recyclerview.widget.RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(
                     @androidx.annotation.NonNull androidx.recyclerview.widget.RecyclerView recyclerView, int newState) {
                 super.onScrollStateChanged(recyclerView, newState);
-                // Update viewport stats when scrolling settles
                 if (newState == androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) {
                     updateViewportStatistics();
                 }
@@ -108,11 +80,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         });
     }
 
-    /**
-     * Computes mean and standard deviation of scores for visible items.
-     * Called when scroll settles to update viewport statistics for smart button
-     * logic.
-     */
     private void updateViewportStatistics() {
         if (list == null || data == null || data.isEmpty())
             return;
@@ -128,7 +95,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         if (firstVisible < 0 || lastVisible < 0)
             return;
 
-        // Map display item positions back to status IDs
         List<Double> visibleScores = new ArrayList<>();
         Set<String> seenIds = new HashSet<>();
 
@@ -150,33 +116,25 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         if (visibleScores.isEmpty())
             return;
 
-        // Calculate mean
         double sum = 0.0;
         for (Double s : visibleScores) {
             sum += s;
         }
         double mean = sum / visibleScores.size();
 
-        // Calculate standard deviation
         double varianceSum = 0.0;
         for (Double s : visibleScores) {
             varianceSum += (s - mean) * (s - mean);
         }
         double stdDev = Math.sqrt(varianceSum / visibleScores.size());
 
-        // Update fields (used by onNewDataAvailable for smart button logic)
         this.viewportMean = mean;
         this.viewportStdDev = stdDev;
     }
 
-    /**
-     * Checks if trend cache is stale and refreshes if needed.
-     * Prevents rate limiting by enforcing a minimum cooldown between API calls.
-     */
     private void refreshTrendsBackgroundIfNeeded() {
         long now = System.currentTimeMillis();
         if (cachedTrendContext != null && (now - lastTrendFetchTime) < TREND_CACHE_DURATION_MS) {
-            // Cache is still valid, skip the API call
             Log.d(TAG, "Trend cache still valid, skipping API call");
             return;
         }
@@ -228,12 +186,11 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         new GetTrendingHashtags(20).setCallback(tagCallback).exec(accountID);
         new GetTrendingStatuses(0, 20).setCallback(statusCallback).exec(accountID);
 
-        // Wait for both callbacks before updating context atomically
         backgroundExecutor.execute(() -> {
             try {
                 latch.await(5, java.util.concurrent.TimeUnit.SECONDS);
             } catch (InterruptedException e) {
-                // Interrupted, use whatever data we have
+                Thread.currentThread().interrupt();
             }
             cachedTrendContext = new TrendAnalyzer.ServerTrendContext(
                     new HashSet<>(tags), new HashSet<>(statuses));
@@ -247,7 +204,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             return;
         }
 
-        // Offload sorting to background thread
         backgroundExecutor.execute(() -> {
             List<Status> sortedData = new ArrayList<>(data);
             applyAlgorithmWithCache(sortedData);
@@ -262,13 +218,9 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
 
     @Override
     protected void onNewDataAvailable(List<Status> newItems) {
-        // 1. Quick sanity check
         if (newItems == null || newItems.isEmpty())
             return;
 
-        // Capture state on Main Thread for thread safety
-        // Accessing this.data or viewport stats inside the executor is unsafe as they
-        // are modified on Main Thread
         final List<Status> currentDataSnapshot = new ArrayList<>(this.data);
         final double snapshotMean = this.viewportMean;
         final double snapshotStdDev = this.viewportStdDev;
@@ -276,32 +228,26 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 ? this.cachedTrendContext
                 : new TrendAnalyzer.ServerTrendContext(Collections.emptySet(), Collections.emptySet());
 
-        // 2. Offload to Executor
         backgroundExecutor.execute(() -> {
             if (!isAdded())
                 return;
 
-            // A. Calculate scores for new items and merge into cache
             Map<String, Double> newScores = FeedEngineImpl.calculateVelocityScores(newItems, analyzer, contextSnapshot);
 
-            // Merge new scores into LruCache (evicts oldest if full)
             synchronized (scoreCache) {
                 for (Map.Entry<String, Double> entry : newScores.entrySet()) {
                     scoreCache.put(entry.getKey(), entry.getValue());
                 }
             }
 
-            // B. Determine if new content is "best" - compare against viewport stats
             double newMaxScore = 0.0;
             for (Double score : newScores.values()) {
                 if (score > newMaxScore)
                     newMaxScore = score;
             }
 
-            // Smart button logic: show only if newMaxScore > (mean + stdDev)
             final boolean shouldShowButton = newMaxScore > (snapshotMean + snapshotStdDev) && snapshotMean > 0;
 
-            // C. Prepare combined list with deduplication
             Set<String> existingIds = new HashSet<>();
             for (Status s : currentDataSnapshot) {
                 existingIds.add(s.id);
@@ -315,22 +261,17 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             }
 
             if (uniqueNewItems.isEmpty()) {
-                // No new unique items to show
                 return;
             }
 
-            // Optimization: Pre-allocate precise size to avoid resizing and copy-shifting
             List<Status> combinedList = new ArrayList<>(uniqueNewItems.size() + currentDataSnapshot.size());
             combinedList.addAll(uniqueNewItems);
             combinedList.addAll(currentDataSnapshot);
 
-            // D. Capped re-ranking: only re-sort the top RERANK_WINDOW_SIZE items
-            // Items beyond this position remain "frozen" (invisible optimization)
             if (combinedList.size() > RERANK_WINDOW_SIZE) {
                 List<Status> rerankWindow = new ArrayList<>(combinedList.subList(0, RERANK_WINDOW_SIZE));
                 List<Status> frozenTail = combinedList.subList(RERANK_WINDOW_SIZE, combinedList.size());
 
-                // Apply algorithm only to the rerank window
                 applyAlgorithmWithCache(rerankWindow);
 
                 combinedList.clear();
@@ -340,15 +281,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 applyAlgorithmWithCache(combinedList);
             }
 
-            // E. Calculate Diff (Crucial for performance)
-            // Note: capturing displayItems here is slightly racy if it changes validly on
-            // main thread,
-            // but DisplayItems are usually only rebuilt here or on full refresh.
-            // For strict correctness, we might rely on the diff callback to handle
-            // mismatches or
-            // accept that minor UI jank is preferable to blocking main thread to copy
-            // displayItems.
-            // Using what we have but creating a new list for the DiffCallback comparison.
             List<StatusDisplayItem> oldDisplayItems = new ArrayList<>(this.displayItems);
             List<StatusDisplayItem> newDisplayItems = new ArrayList<>();
             for (Status s : combinedList) {
@@ -358,9 +290,7 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             DiffUtil.DiffResult diffResult = DiffUtil
                     .calculateDiff(new DisplayItemDiffCallback(oldDisplayItems, newDisplayItems));
 
-            // F. Update UI
             new Handler(Looper.getMainLooper()).post(() -> {
-                // Check if fragment is still alive
                 if (!isAdded())
                     return;
 
@@ -370,10 +300,8 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
                 this.displayItems.clear();
                 this.displayItems.addAll(newDisplayItems);
 
-                // Dispatch granular updates
                 diffResult.dispatchUpdatesTo(adapter);
 
-                // Trigger smart button if needed (parent handles the actual UI)
                 if (shouldShowButton && parent != null) {
                     parent.showNewPostsButton();
                 }
@@ -381,16 +309,11 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         });
     }
 
-    /**
-     * Apply algorithm using cached scores when available, falling back to
-     * recalculation.
-     */
     private void applyAlgorithmWithCache(List<Status> list) {
         TrendAnalyzer.ServerTrendContext context = this.cachedTrendContext;
         if (context == null)
             context = new TrendAnalyzer.ServerTrendContext(Collections.emptySet(), Collections.emptySet());
 
-        // Build score map from cache, recalculating missing entries
         Map<String, Double> scoreMap = new java.util.HashMap<>();
         for (Status s : list) {
             Status content = s.reblog != null ? s.reblog : s;
@@ -405,7 +328,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             if (cachedScore != null) {
                 scoreMap.put(content.id, cachedScore);
             } else {
-                // Calculate and cache
                 double score = analyzer.calculatePostHotness(s, context);
                 scoreMap.put(content.id, score);
                 synchronized (scoreCache) {
@@ -420,7 +342,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
             Collections.sort(list, sorter);
         } catch (Exception e) {
             Log.e(TAG, "Error sorting timeline", e);
-            // Fallback to chronological order on error
             list.sort((a, b) -> {
                 Status contentA = a.reblog != null ? a.reblog : a;
                 Status contentB = b.reblog != null ? b.reblog : b;
@@ -456,7 +377,6 @@ public class AlgorithmicTimelineFragment extends HomeTimelineFragment {
         public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
             StatusDisplayItem oldItem = oldList.get(oldItemPosition);
             StatusDisplayItem newItem = newList.get(newItemPosition);
-            // Check if they represent the same content
             if (oldItem.parentID != null && newItem.parentID != null) {
                 return oldItem.parentID.equals(newItem.parentID) && oldItem.getClass() == newItem.getClass();
             }

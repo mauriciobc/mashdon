@@ -450,7 +450,7 @@ if (degrees == -1) {
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `baseSort` | String | `"score"` | `chronological` or `score` |
+| `baseSort` | String | `"score"` | `chronological` or `score`. Use `"score"` for engagement/trendy feeds; `chronological` shows newest first regardless of boosts. |
 | `modifiers` | List<Modifier> | `[]` | Score adjustment modifiers |
 | `activeFocusKeywords` | List<String> | `null` | "More Like This" keywords |
 | `focusDecay` | float | `1.0` | Decay factor per refresh (0.0-1.0) |
@@ -1467,6 +1467,8 @@ $$Score_{final} = Score_{base} \times Factor_{freshness}$$
 - 120 min old → Factor = 0.5 (half score)
 - 240 min old → Factor = 0.0 (zero score)
 - 300 min old → Factor = 0.0 (clamped)
+
+**Trending recipes:** When the recipe has a `trending` modifier, a **freshness floor** (e.g. 0.2) is applied so that posts older than the decay window are not zeroed. This avoids a recent low-engagement post (e.g. 3h old, 1 boost) outranking older viral posts (e.g. 6h old, 50 boosts) that would otherwise get factor 0.
 
 ### 7.3 Sentiment Boost
 

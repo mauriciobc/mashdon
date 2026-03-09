@@ -6,22 +6,17 @@ import org.joinmastodon.android.model.Status;
 import java.util.List;
 
 public interface FeedEngine {
+    enum RequestMode {
+        INITIAL_FAST,
+        REFRESH_NEWER,
+        PAGINATION_OLDER
+    }
+
     void processFeed(FeedRecipe recipe, FeedEngineCallback callback);
 
-    /**
-     * Processes a feed recipe with pagination support.
-     * 
-     * @param recipe   The feed recipe configuration to process
-     * @param maxId    The maximum status ID to fetch (exclusive).
-     *                 If null, fetches from the beginning (initial page).
-     *                 For pagination, pass the ID of the last status from previous
-     *                 page.
-     * @param count    Maximum number of statuses to return.
-     *                 Valid range: 1-80 (API limit).
-     *                 Values outside this range may be clamped by the API.
-     * @param callback Callback to receive stage updates and final results
-     */
     void processFeed(FeedRecipe recipe, String maxId, int count, FeedEngineCallback callback);
+
+    void processFeed(FeedRecipe recipe, RequestMode mode, String maxId, String sinceId, int count, FeedEngineCallback callback);
 
     void cancel();
 
@@ -30,9 +25,7 @@ public interface FeedEngine {
     void shutdown();
 
     interface FeedEngineCallback {
-        default void onStageComplete(Stage stage, List<Status> intermediate) {
-            // Override to observe intermediate pipeline stages
-        }
+        default void onStageComplete(Stage stage, List<Status> intermediate) {}
 
         /**
          * Called when processing is complete with the final sorted/filtered feed.
@@ -41,20 +34,18 @@ public interface FeedEngine {
          *             pagination support.
          */
         @Deprecated
-        void onComplete(List<Status> finalFeed);
+        default void onComplete(List<Status> finalFeed) {}
 
-        /**
-         * Called when processing is complete with full result including pagination
-         * info.
-         * Default implementation delegates to {@link #onComplete(List)} for backward
-         * compatibility.
-         * 
-         * @param result The feed result containing sorted items and pagination
-         *               information
-         */
         default void onCompleteWithResult(FeedResult result) {
             onComplete(result.items);
         }
+
+        /**
+         * Called when the background full-window fetch has completed and the timeline cache
+         * is updated. Use this to replace the displayed list with the full ordered result.
+         * Only invoked for time-window recipes after the initial fast path (first 20 items).
+         */
+        default void onTimelineCacheUpdated(FeedResult fullResult) {}
 
         void onError(Exception e);
     }

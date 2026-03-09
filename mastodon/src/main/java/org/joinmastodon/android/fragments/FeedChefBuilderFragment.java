@@ -29,7 +29,7 @@ import java.nio.charset.StandardCharsets;
 import org.joinmastodon.android.R;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.algorithm.FeedEngine;
-import org.joinmastodon.android.algorithm.FeedEngineImpl;
+import org.joinmastodon.android.algorithm.FeedEngineFactory;
 import org.joinmastodon.android.model.TimelineDefinition;
 import org.joinmastodon.android.ui.M3AlertDialogBuilder;
 import org.joinmastodon.android.ui.utils.UiUtils;
@@ -47,6 +47,9 @@ import org.joinmastodon.android.ui.tabs.TabLayout;
 import org.joinmastodon.android.ui.tabs.TabLayoutMediator;
 import me.grishka.appkit.api.Callback;
 import me.grishka.appkit.api.ErrorResponse;
+
+import org.joinmastodon.android.ui.feedchef.FeedChefViewModel;
+import org.joinmastodon.android.ui.feedchef.FeedChefViewModelFactory;
 
 import com.hootsuite.nachos.NachoTextView;
 
@@ -71,8 +74,8 @@ import org.joinmastodon.android.algorithm.NetworkReachCalculator;
 public class FeedChefBuilderFragment extends MastodonToolbarFragment {
 
     private String accountID;
+    private FeedChefViewModel viewModel;
     private FeedRecipe currentRecipe;
-    private FeedEngine engine;
     private FeedRecipeStorage storage;
 
     private Handler statusHandler = new Handler(Looper.getMainLooper());
@@ -87,7 +90,12 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
 
     private NachoTextView pantryHashtagsInclude;
     private NachoTextView pantryHashtagsExclude;
+    private SeekBar pantryTimeWindowHoursSlider;
+    private TextView pantryTimeWindowHoursValue;
     private NachoTextView dietKeywordsBlocklist;
+
+    private static final int MIN_TIME_WINDOW_HOURS = 1;
+    private static final int MAX_TIME_WINDOW_HOURS = 12;
 
     private LinearLayout networkReachRow;
     private M3Switch networkReachSwitch;
@@ -162,10 +170,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             accountID = getArguments().getString("account");
         }
         if (accountID == null) {
-            // Fallback: Use last active account if available
             accountID = AccountSessionManager.getInstance().getLastActiveAccountID();
-
-            // If still null, try getting first logged in account
             if (accountID == null) {
                 List<AccountSession> accounts = AccountSessionManager.getInstance().getLoggedInAccounts();
                 if (accounts != null && !accounts.isEmpty()) {
@@ -176,75 +181,33 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             }
         }
 
-        FeedEngineImpl engineImpl = new FeedEngineImpl(accountID);
-        engine = engineImpl;
-        engineImpl.initPreload();
-
-        // Set title
         setTitle(R.string.feed_chef_builder_title);
-
-        // Load or Create Recipe
+        viewModel = new FeedChefViewModelFactory().create();
+        storage = new FeedRecipeStorage(getActivity(), accountID);
         String recipeId = getArguments() != null ? getArguments().getString("recipe_id") : null;
-        if (recipeId != null && !recipeId.isEmpty()) {
-            FeedRecipeStorage tempStorage = new FeedRecipeStorage(getActivity(), accountID);
-            tempStorage.getRecipeById(recipeId).ifPresent(r -> {
-                currentRecipe = r;
-                if (currentRecipe.id == null || currentRecipe.id.isEmpty()) {
-                    currentRecipe.id = recipeId;
-                }
-            });
-        }
-
-        if (currentRecipe == null) {
-            currentRecipe = new FeedRecipe();
-            currentRecipe.id = UUID.randomUUID().toString();
-            currentRecipe.meta = new FeedRecipe.RecipeMeta();
-            currentRecipe.meta.name = "New Recipe";
-            currentRecipe.pantry = new FeedRecipe.PantryConfig();
-            currentRecipe.pantry.scope = "home";
-            currentRecipe.diet = new FeedRecipe.DietConfig();
-            currentRecipe.diet.hardFilters = new FeedRecipe.DietConfig.HardFilters();
-            currentRecipe.kitchen = new FeedRecipe.KitchenConfig();
-            
-            // Add default diversity modifier to prevent author spam
-            FeedRecipe.KitchenConfig.Modifier diversityMod = new FeedRecipe.KitchenConfig.Modifier();
-            diversityMod.type = "diversity";
-            diversityMod.maxPerCluster = 3;
-            diversityMod.diversityDimensions = java.util.Arrays.asList("author");
-            currentRecipe.kitchen.modifiers.add(diversityMod);
-        }
-
-        if (currentRecipe.id == null || currentRecipe.id.isEmpty()) {
-            currentRecipe.id = UUID.randomUUID().toString();
-        }
+        viewModel.loadOrCreateRecipe(storage, recipeId);
+        currentRecipe = viewModel.getRecipe().getValue();
     }
 
     @Override
     public View onCreateContentView(LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         View view = inflater.inflate(R.layout.fragment_feed_chef_builder_content, container, false);
 
-        // Initialize storage
-        storage = new FeedRecipeStorage(getActivity(), accountID);
-
         bindViews(view);
         setupTabs(view);
         setupInitialState();
         setupListeners(view);
-        loadUserLists();
 
-        // Update UI from recipe after tabs are set up
-        // This will be called when each tab is created
+        viewModel.loadLists(accountID);
+
         pageChangeCallback = new androidx.viewpager2.widget.ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
                 super.onPageSelected(position);
-                // Update UI when tab is selected
                 updateUIFromRecipe();
             }
         };
         pager.registerOnPageChangeCallback(pageChangeCallback);
-
-        // Start polling status
         startStatusPolling();
 
         return view;
@@ -254,7 +217,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
         statusRunnable = new Runnable() {
             @Override
             public void run() {
-                // Added null checks to prevent NPE if fragment is detached
+                FeedEngine engine = FeedEngineFactory.getOrCreate(accountID);
                 if (engine != null && engine.getNetworkReachCalculator() != null && networkReachStatus != null
                         && getActivity() != null && isAdded()) {
                     NetworkReachCalculator.CacheStatus status = engine.getNetworkReachCalculator().getCacheStatus();
@@ -280,7 +243,6 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     networkReachStatus.setVisibility(View.VISIBLE);
                 }
 
-                // Only continue polling if handler is still active
                 if (statusHandler != null) {
                     statusHandler.postDelayed(this, 1000);
                 }
@@ -421,6 +383,8 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
 
                 pantryHashtagsInclude = tabView.findViewById(R.id.pantry_hashtags_include);
                 pantryHashtagsExclude = tabView.findViewById(R.id.pantry_hashtags_exclude);
+                pantryTimeWindowHoursSlider = tabView.findViewById(R.id.pantry_time_window_hours_slider);
+                pantryTimeWindowHoursValue = tabView.findViewById(R.id.pantry_time_window_hours_value);
 
                 networkReachRow = tabView.findViewById(R.id.pantry_network_reach_row);
                 networkReachSwitch = tabView.findViewById(R.id.pantry_network_reach_switch);
@@ -620,6 +584,10 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                 if (pantryHashtagsExclude != null) {
                     pantryHashtagsExclude.chipifyAllUnterminatedTokens();
                     currentRecipe.pantry.hashtagsExclude = pantryHashtagsExclude.getChipValues();
+                }
+                if (pantryTimeWindowHoursSlider != null) {
+                    int progress = pantryTimeWindowHoursSlider.getProgress();
+                    currentRecipe.pantry.timeWindowHours = progress + MIN_TIME_WINDOW_HOURS;
                 }
 
                 if (currentRecipe.diet == null)
@@ -893,6 +861,26 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                     } else {
                         currentRecipe.pantry.networkReach.maxDegrees = progress + 1;
                     }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar seekBar) {
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar seekBar) {
+                }
+            });
+        }
+
+        if (pantryTimeWindowHoursSlider != null) {
+            pantryTimeWindowHoursSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    updateTimeWindowValue(progress);
+                    if (currentRecipe.pantry == null)
+                        currentRecipe.pantry = new FeedRecipe.PantryConfig();
+                    currentRecipe.pantry.timeWindowHours = progress + MIN_TIME_WINDOW_HOURS;
                 }
 
                 @Override
@@ -1329,6 +1317,10 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             pantryHashtagsExclude.chipifyAllUnterminatedTokens();
             currentRecipe.pantry.hashtagsExclude = pantryHashtagsExclude.getChipValues();
         }
+        if (pantryTimeWindowHoursSlider != null) {
+            int progress = pantryTimeWindowHoursSlider.getProgress();
+            currentRecipe.pantry.timeWindowHours = progress + MIN_TIME_WINDOW_HOURS;
+        }
 
         // Sync diet chips
         if (currentRecipe.diet == null)
@@ -1360,6 +1352,13 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             }
             if (pantryHashtagsExclude != null) {
                 setTagListContent(pantryHashtagsExclude, currentRecipe.pantry.hashtagsExclude);
+            }
+            if (pantryTimeWindowHoursSlider != null) {
+                int hours = currentRecipe.pantry.timeWindowHours != null
+                        ? Math.max(MIN_TIME_WINDOW_HOURS, Math.min(currentRecipe.pantry.timeWindowHours, MAX_TIME_WINDOW_HOURS))
+                        : MIN_TIME_WINDOW_HOURS;
+                pantryTimeWindowHoursSlider.setProgress(hours - MIN_TIME_WINDOW_HOURS);
+                updateTimeWindowValue(pantryTimeWindowHoursSlider.getProgress());
             }
 
             // Sincroniza o Spinner de listas se o scope for "list"
@@ -1513,6 +1512,12 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
         } else {
             networkReachValue.setText(getString(R.string.sk_network_reach_degrees_fmt, progress + 1));
         }
+    }
+
+    private void updateTimeWindowValue(int progress) {
+        if (pantryTimeWindowHoursValue == null) return;
+        int hours = progress + MIN_TIME_WINDOW_HOURS;
+        pantryTimeWindowHoursValue.setText(getString(R.string.feed_chef_pantry_time_window_hours_value, hours));
     }
 
     private void updateHeatLabel(int progress) {
@@ -1669,35 +1674,31 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
     /**
      * Carrega as listas do usuário da API
      */
-    private void loadUserLists() {
-        if (accountID == null || accountID.isEmpty()) {
-            Log.w("FeedChef", "Cannot load lists: accountID is null or empty");
-            return;
-        }
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
 
-        new GetLists()
-                .setCallback(new Callback<>() {
-                    @Override
-                    public void onSuccess(List<FollowList> lists) {
-                        if (getActivity() == null)
-                            return;
-                        userLists.clear();
-                        userLists.addAll(lists);
-                        // Atualiza o Spinner se já foi criado
-                        if (listSpinner != null) {
-                            setupListSpinner();
-                        }
-                    }
+        // Observe ViewModel LiveData
+        viewModel.getRecipe().observe(recipe -> {
+            boolean updateNeeded = currentRecipe != recipe;
+            this.currentRecipe = recipe;
+            if (updateNeeded) {
+                setupInitialState();
+                if (pager != null && pager.getAdapter() != null) {
+                    updateUIFromRecipe();
+                }
+            }
+        });
 
-                    @Override
-                    public void onError(ErrorResponse error) {
-                        Log.e("FeedChef", "Error loading lists: " + error);
-                        if (getActivity() != null) {
-                            error.showToast(getActivity());
-                        }
-                    }
-                })
-                .exec(accountID);
+        viewModel.getLists().observe(lists -> {
+            if (lists != null) {
+                this.userLists.clear();
+                this.userLists.addAll(lists);
+                if (listSpinner != null) {
+                    setupListSpinner();
+                }
+            }
+        });
     }
 
     /**

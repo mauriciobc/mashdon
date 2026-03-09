@@ -1,0 +1,200 @@
+--------- beginning of main
+03-08 20:04:22.165 D/FeedEngine( 4868): FEED_TRACE: processFeed start for recipe: d6fb0d38-08a4-40bc-810a-7a232e635f33
+03-08 20:04:22.166 D/FeedEngine( 4868): FEED_TRACE: Starting PANTRY stage
+03-08 20:04:22.167 D/FeedEngine( 4868): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-08 20:04:23.096 D/FeedEngine( 4868): FEED_TRACE: Pantry latch wait completed. Success: true
+03-08 20:04:23.096 D/FeedChefDecisions( 4868): PANTRY: fetched=40, deduped=40, filtered=40, duration=930ms
+03-08 20:04:23.096 D/FeedEngine( 4868): FEED_TRACE: Finished PANTRY stage, items: 40
+03-08 20:04:23.096 D/FeedEngine( 4868): FEED_TRACE: Starting DIET stage
+03-08 20:04:23.098 D/FeedEngine( 4868): FEED_TRACE: Finished DIET stage, items: 40
+03-08 20:04:23.098 D/FeedEngine( 4868): FEED_TRACE: Starting KITCHEN stage
+03-08 20:04:23.598 W/FeedEngine( 4868): Failed to get server trends: java.util.concurrent.TimeoutException
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196052803854774 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196052343803029 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196052304801640 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196052141747972 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196052129999353 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196052007036814 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196051962630139 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196050749187825 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196049913875845 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196049093025614 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196048897123227 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.599 D/FeedChefDecisions( 4868): KITCHEN id=116196048591516709 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196048415788403 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196048077977450 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196048035178585 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196047810730760 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196047388658747 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196047331617630 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196047273858376 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196047150987286 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196047087572528 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196046977366384 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196046920100030 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196046658174649 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196046346076041 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196045788767702 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196045715273967 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196045648198307 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196045420423392 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196045280397371 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196044993338493 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196044937798776 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196044873177241 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.600 D/FeedChefDecisions( 4868): KITCHEN id=116196044382918211 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): KITCHEN id=116196043999072926 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): KITCHEN id=116196043948241222 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): KITCHEN id=116196043669390494 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): KITCHEN id=116196043514125180 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): KITCHEN id=116196043334890209 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): KITCHEN id=116196043051572138 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:23.601 D/FeedChefDecisions( 4868): Logging Diversity: 35 authors, 22 instances.
+03-08 20:04:23.602 I/FeedEngine( 4868): KITCHEN heat: P63 threshold=0.00, before=40, after=7, filtered=33 (82.5%)
+03-08 20:04:23.602 D/FeedChefDecisions( 4868): KITCHEN heat_filter: P63 threshold=0.00, filtered 33/40 (82.5%)
+03-08 20:04:23.631 I/FeedChefDecisions( 4868): Decisions log saved to: /data/user/0/org.joinmastodon.android.moshidon.debug/files/feed_chef_logs/session_1773011063605_d6fb0d38-08a4-40bc-810a-7a232e635f33.json
+03-08 20:04:23.640 D/FeedEngine( 4868): FEED_TRACE: processFeed start for recipe: d6fb0d38-08a4-40bc-810a-7a232e635f33
+03-08 20:04:23.640 D/FeedEngine( 4868): Cancelling previous processFeed task
+03-08 20:04:23.658 I/FeedChefDecisions( 4868): Decisions log saved to: /data/user/0/org.joinmastodon.android.moshidon.debug/files/feed_chef_logs/session_1773011063632_d6fb0d38-08a4-40bc-810a-7a232e635f33.json
+03-08 20:04:24.112 D/FeedEngine( 4868): Cached server trends: 20 tags, 16 statuses
+03-08 20:04:24.113 D/FeedEngine( 4868): Using cached server trends (age: 0s)
+03-08 20:04:24.113 D/FeedEngine( 4868): FEED_TRACE: Starting PANTRY stage
+03-08 20:04:24.113 D/FeedEngine( 4868): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-08 20:04:25.596 D/FeedEngine( 4868): FEED_TRACE: Pantry latch wait completed. Success: true
+03-08 20:04:25.596 D/FeedChefDecisions( 4868): PANTRY: fetched=40, deduped=40, filtered=40, duration=1483ms
+03-08 20:04:25.596 D/FeedEngine( 4868): FEED_TRACE: Finished PANTRY stage, items: 40
+03-08 20:04:25.596 D/FeedEngine( 4868): FEED_TRACE: Starting DIET stage
+03-08 20:04:25.597 D/FeedEngine( 4868): FEED_TRACE: Finished DIET stage, items: 40
+03-08 20:04:25.597 D/FeedEngine( 4868): FEED_TRACE: Starting KITCHEN stage
+03-08 20:04:26.098 W/FeedEngine( 4868): Failed to get server trends: java.util.concurrent.TimeoutException
+03-08 20:04:26.098 D/FeedChefDecisions( 4868): KITCHEN id=116196046920100030 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.098 D/FeedChefDecisions( 4868): KITCHEN id=116196046658174649 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.098 D/FeedChefDecisions( 4868): KITCHEN id=116196046346076041 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196045788767702 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196045715273967 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196045648198307 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196045420423392 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196045280397371 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196044993338493 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196044937798776 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196044873177241 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196044382918211 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196043999072926 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196043948241222 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196043669390494 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196043514125180 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196043334890209 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196043051572138 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042993939659 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042765416151 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042693825446 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042674158698 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042658745958 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042314589113 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042145352048 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042093687567 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196042001111199 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.099 D/FeedChefDecisions( 4868): KITCHEN id=116196041957828569 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196041831363339 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196041512370815 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196041490058838 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196040537373678 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196040419792636 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196040263592127 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196040141854581 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196039913438818 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196038694205178 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196038595505861 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196038439866300 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): KITCHEN id=116196038287375398 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:26.100 D/FeedChefDecisions( 4868): Logging Diversity: 33 authors, 23 instances.
+03-08 20:04:26.101 I/FeedEngine( 4868): KITCHEN heat: P63 threshold=0.00, before=37, after=8, filtered=29 (78.4%)
+03-08 20:04:26.101 D/FeedChefDecisions( 4868): KITCHEN heat_filter: P63 threshold=0.00, filtered 29/37 (78.4%)
+03-08 20:04:26.125 D/FeedEngine( 4868): FEED_TRACE: processFeed start for recipe: d6fb0d38-08a4-40bc-810a-7a232e635f33
+03-08 20:04:26.125 D/FeedEngine( 4868): Cancelling previous processFeed task
+03-08 20:04:26.125 D/FeedEngine( 4868): Using cached server trends (age: 2s)
+03-08 20:04:26.125 D/FeedEngine( 4868): FEED_TRACE: Starting PANTRY stage
+03-08 20:04:26.126 D/FeedEngine( 4868): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-08 20:04:26.127 I/FeedChefDecisions( 4868): Decisions log saved to: /data/user/0/org.joinmastodon.android.moshidon.debug/files/feed_chef_logs/session_1773011066101_d6fb0d38-08a4-40bc-810a-7a232e635f33.json
+03-08 20:04:26.144 I/FeedChefDecisions( 4868): Decisions log saved to: /data/user/0/org.joinmastodon.android.moshidon.debug/files/feed_chef_logs/session_1773011066128_d6fb0d38-08a4-40bc-810a-7a232e635f33.json
+03-08 20:04:26.732 D/FeedEngine( 4868): FEED_TRACE: Pantry latch wait completed. Success: true
+03-08 20:04:26.733 D/FeedChefDecisions( 4868): PANTRY: fetched=40, deduped=40, filtered=40, duration=608ms
+03-08 20:04:26.733 D/FeedEngine( 4868): FEED_TRACE: Finished PANTRY stage, items: 40
+03-08 20:04:26.733 D/FeedEngine( 4868): FEED_TRACE: Starting DIET stage
+03-08 20:04:26.734 D/FeedChefDecisions( 4868): DIET [shodansafari@infosec.exchange]: FILTERED id=116196036573753086 reason=no_sensitive_media (is sensitive)
+03-08 20:04:26.734 D/FeedChefDecisions( 4868): DIET [premierleaguescores@mastodon.world]: FILTERED id=116196036314070815 reason=no_sensitive_media (is sensitive)
+03-08 20:04:26.734 D/FeedChefDecisions( 4868): DIET [veryhot@mas.to]: FILTERED id=116196036020997662 reason=no_sensitive_media (is sensitive)
+03-08 20:04:26.735 D/FeedEngine( 4868): FEED_TRACE: Finished DIET stage, items: 37
+03-08 20:04:26.735 D/FeedEngine( 4868): FEED_TRACE: Starting KITCHEN stage
+03-08 20:04:27.235 W/FeedEngine( 4868): Failed to get server trends: java.util.concurrent.TimeoutException
+03-08 20:04:27.236 D/FeedChefDecisions( 4868): KITCHEN id=116196038439866300 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.236 D/FeedChefDecisions( 4868): KITCHEN id=116196038287375398 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.236 D/FeedChefDecisions( 4868): KITCHEN id=116196038064876262 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=2.99)
+03-08 20:04:27.236 D/FeedChefDecisions( 4868): KITCHEN id=116196037978830759 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196037813496236 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196037781624508 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196037370912852 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196037182610073 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196037152024568 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036739752033 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036596192500 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036581478466 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036546411044 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036517551779 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=2.99)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036395641420 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036349408057 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.237 D/FeedChefDecisions( 4868): KITCHEN id=116196036291934523 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036268721323 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036234817758 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036189073791 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036126574947 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036118200131 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036105842850 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196036092565674 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196034943266725 score=4.00 (base=4.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196034936968850 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196034346916220 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196034258505414 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196033877520232 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196033579366377 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.238 D/FeedChefDecisions( 4868): KITCHEN id=116196033547386105 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): KITCHEN id=116196032538434607 score=13.50 (base=13.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): KITCHEN id=116196032140444666 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): KITCHEN id=116196032072078600 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): KITCHEN id=116196031751529485 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): KITCHEN id=116196031722299807 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): KITCHEN id=116196031622534843 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:27.239 D/FeedChefDecisions( 4868): Logging Diversity: 36 authors, 25 instances.
+03-08 20:04:27.240 I/FeedEngine( 4868): KITCHEN heat: P63 threshold=0.00, before=37, after=5, filtered=32 (86.5%)
+03-08 20:04:27.240 D/FeedChefDecisions( 4868): KITCHEN heat_filter: P63 threshold=0.00, filtered 32/37 (86.5%)
+03-08 20:04:27.262 I/FeedChefDecisions( 4868): Decisions log saved to: /data/user/0/org.joinmastodon.android.moshidon.debug/files/feed_chef_logs/session_1773011067241_d6fb0d38-08a4-40bc-810a-7a232e635f33.json
+03-08 20:04:27.278 I/FeedChefDecisions( 4868): Decisions log saved to: /data/user/0/org.joinmastodon.android.moshidon.debug/files/feed_chef_logs/session_1773011067262_d6fb0d38-08a4-40bc-810a-7a232e635f33.json
+03-08 20:04:27.563 D/FeedEngine( 4868): FEED_TRACE: processFeed start for recipe: d6fb0d38-08a4-40bc-810a-7a232e635f33
+03-08 20:04:27.564 D/FeedEngine( 4868): Using cached server trends (age: 3s)
+03-08 20:04:27.564 D/FeedEngine( 4868): FEED_TRACE: Starting PANTRY stage
+03-08 20:04:27.565 D/FeedEngine( 4868): FEED_TRACE: Waiting for pantry latch. Timeout: 30s
+03-08 20:04:28.163 D/FeedEngine( 4868): FEED_TRACE: Pantry latch wait completed. Success: true
+03-08 20:04:28.163 D/FeedChefDecisions( 4868): PANTRY: fetched=40, deduped=40, filtered=40, duration=599ms
+03-08 20:04:28.163 D/FeedEngine( 4868): FEED_TRACE: Finished PANTRY stage, items: 40
+03-08 20:04:28.163 D/FeedEngine( 4868): FEED_TRACE: Starting DIET stage
+03-08 20:04:28.164 D/FeedChefDecisions( 4868): DIET [domo@pizza.enby.city]: FILTERED id=116196027184197769 reason=no_sensitive_media (is sensitive)
+03-08 20:04:28.165 D/FeedEngine( 4868): FEED_TRACE: Finished DIET stage, items: 39
+03-08 20:04:28.165 D/FeedEngine( 4868): FEED_TRACE: Starting KITCHEN stage
+03-08 20:04:28.665 W/FeedEngine( 4868): Failed to get server trends: java.util.concurrent.TimeoutException
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196033877520232 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196033579366377 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196033547386105 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196032538434607 score=13.50 (base=13.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196032140444666 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196032072078600 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196031751529485 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196031722299807 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196031622534843 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196031002126473 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.666 D/FeedChefDecisions( 4868): KITCHEN id=116196030894121544 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.667 D/FeedChefDecisions( 4868): KITCHEN id=116196030875385673 score=2.50 (base=2.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.667 D/FeedChefDecisions( 4868): KITCHEN id=116196030802519665 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.667 D/FeedChefDecisions( 4868): KITCHEN id=116196030571014601 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.667 D/FeedChefDecisions( 4868): KITCHEN id=116196030157628412 score=0.00 (base=0.00, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.667 D/FeedChefDecisions( 4868): KITCHEN id=116196029948330666 score=1.50 (base=1.50, fresh=N/A, sent=N/A, trend=N/A)
+03-08 20:04:28.667 D/FeedChefDecisions( 4868): KITCHEN id=116196029781866151 score=3.00 (base=3.00, fresh=N/A, sent=N/A, trend=N/A)

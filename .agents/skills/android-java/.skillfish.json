@@ -1,0 +1,9 @@
+{
+  "version": 2,
+  "name": "android-java",
+  "owner": "alinaqi",
+  "repo": "claude-bootstrap",
+  "path": "skills/android-java",
+  "branch": "main",
+  "source": "manual"
+}

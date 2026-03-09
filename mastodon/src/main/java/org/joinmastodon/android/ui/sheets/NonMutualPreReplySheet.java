@@ -45,7 +45,7 @@ public class NonMutualPreReplySheet extends PreReplySheet{
 		ava.setClipToOutline(true);
 		ava.setForeground(context.getResources().getDrawable(R.drawable.fg_user_info_ava, context.getTheme()));
 		userInfo.addView(ava, UiUtils.makeLayoutParams(56, 56, 0, 0, 12, 0));
-		ViewImageLoader.loadWithoutAnimation(ava, context.getResources().getDrawable(R.drawable.image_placeholder), new UrlImageLoaderRequest(account.avatarStatic, V.dp(56), V.dp(56)));
+		ViewImageLoader.loadWithoutAnimation(ava, context.getResources().getDrawable(R.drawable.image_placeholder, context.getTheme()), new UrlImageLoaderRequest(account.avatarStatic, V.dp(56), V.dp(56)));
 
 		LinearLayout nameAndFields=new LinearLayout(context);
 		nameAndFields.setOrientation(LinearLayout.VERTICAL);

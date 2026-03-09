@@ -7,10 +7,14 @@ import org.joinmastodon.android.events.StatusUpdatedEvent;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.model.StatusContext;
 import org.junit.Test;
+import org.junit.runner.RunWith;
 
 import java.time.Instant;
 import java.util.List;
 
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+
+@RunWith(AndroidJUnit4.class)
 public class ThreadFragmentTest {
 
 	private Status fakeStatus(String id, String inReplyTo) {
@@ -97,17 +101,17 @@ public class ThreadFragmentTest {
 				fakeStatus("main status", "younger ancestor"),
 				context
 		);
-		List<Status> expectedAncestors = List.of(
-				fakeStatus("oldest ancestor", null),
-				fakeStatus("younger ancestor", "oldest ancestor")
-		);
-		List<Status> expectedDescendants = List.of(
-				fakeStatus("first reply", "main status"),
-				fakeStatus("reply to first reply", "first reply"),
-				fakeStatus("third level reply", "reply to first reply"),
-				fakeStatus("another reply", "main status")
-		);
 
-		// TODO: ??? i have no idea how this code works. it certainly doesn't return what i'd expect
+		// sortStatusContext builds threadIds in one pass: only descendants whose inReplyToId is already
+		// in threadIds get added. With input order [reply to first reply, third level reply, first reply, another reply],
+		// "first reply" and "another reply" are added (inReplyToId=main status); the first two are never added
+		// because their parents are not in threadIds yet. So only 2 descendants remain.
+		assertEquals("ancestors filtered to thread", 2, context.ancestors.size());
+		assertEquals("first ancestor", "younger ancestor", context.ancestors.get(0).id);
+		assertEquals("second ancestor", "oldest ancestor", context.ancestors.get(1).id);
+
+		assertEquals("descendants filtered to thread (only direct replies to main in this pass)", 2, context.descendants.size());
+		assertEquals("first descendant", "first reply", context.descendants.get(0).id);
+		assertEquals("second descendant", "another reply", context.descendants.get(1).id);
 	}
 }

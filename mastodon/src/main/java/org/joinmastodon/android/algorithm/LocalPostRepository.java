@@ -66,6 +66,108 @@ public class LocalPostRepository {
         fetchRecursive(cache, null, cutoff, accumulator, 0, callback);
     }
 
+    /**
+     * Fetches cached posts from the last N hours with metadata for cache-window completeness.
+     */
+    public void getRecentPostsWithMetadata(String accountId, int hours, Callback<CacheWindowResult> callback) {
+        if (callback == null) return;
+
+        AccountSessionManager sessionManager = AccountSessionManager.getInstance();
+        if (sessionManager == null) {
+            callback.onError(new MastodonErrorResponse("SessionManager unavailable", 0, null));
+            return;
+        }
+
+        var account = sessionManager.getAccount(accountId);
+        if (account == null) {
+            callback.onError(new MastodonErrorResponse("Account not found", 0, null));
+            return;
+        }
+
+        CacheController cache = account.getCacheController();
+        if (cache == null) {
+            callback.onError(new MastodonErrorResponse("Cache unavailable", 0, null));
+            return;
+        }
+
+        final Instant cutoff = Instant.now().minus(hours, ChronoUnit.HOURS);
+        List<Status> accumulator = new ArrayList<>();
+        fetchRecursiveWithMetadata(cache, null, cutoff, accumulator, 0, callback);
+    }
+
+    private static String[] oldestIdAndTimestamp(List<Status> statuses) {
+        Status oldest = null;
+        for (Status s : statuses) {
+            if (s == null || (s.reblog != null ? s.reblog : s).createdAt == null) continue;
+            if (oldest == null) {
+                oldest = s;
+            } else {
+                java.time.Instant oldTs = (oldest.reblog != null ? oldest.reblog : oldest).createdAt;
+                java.time.Instant sTs = (s.reblog != null ? s.reblog : s).createdAt;
+                if (sTs.isBefore(oldTs)) oldest = s;
+            }
+        }
+        if (oldest == null) return new String[]{null, null};
+        java.time.Instant ts = (oldest.reblog != null ? oldest.reblog : oldest).createdAt;
+        return new String[]{oldest.id, ts != null ? ts.toString() : null};
+    }
+
+    private void fetchRecursiveWithMetadata(CacheController cache, String maxId, Instant cutoff,
+            List<Status> accumulator, int pageCount, Callback<CacheWindowResult> finalCallback) {
+        if (pageCount >= MAX_PAGES) {
+            Log.w(TAG, "Hit max page limit (" + MAX_PAGES + ") while fetching history. Returning partial results.");
+            String[] old = oldestIdAndTimestamp(accumulator);
+            finalCallback.onSuccess(new CacheWindowResult(new ArrayList<>(accumulator), false, "max_pages",
+                    pageCount, old[0], old[1], true));
+            return;
+        }
+
+        cache.getHomeTimeline(maxId, PAGE_SIZE, false, new Callback<>() {
+            @Override
+            public void onSuccess(CacheablePaginatedResponse<List<Status>> response) {
+                if (response == null || response.items == null || response.items.isEmpty()) {
+                    String[] old = oldestIdAndTimestamp(accumulator);
+                    finalCallback.onSuccess(new CacheWindowResult(new ArrayList<>(accumulator), false, "empty_page",
+                            pageCount, old[0], old[1], response != null && response.isFromCache()));
+                    return;
+                }
+
+                boolean hitCutoff = false;
+                String nextMaxId = null;
+                for (Status status : response.items) {
+                    if (status.createdAt == null) continue;
+                    if (status.createdAt.isAfter(cutoff)) {
+                        accumulator.add(status);
+                        nextMaxId = status.id;
+                    } else {
+                        hitCutoff = true;
+                        break;
+                    }
+                }
+
+                if (!hitCutoff && response.maxID != null && !response.maxID.equals(maxId)) {
+                    fetchRecursiveWithMetadata(cache, response.maxID, cutoff, accumulator, pageCount + 1, finalCallback);
+                } else {
+                    String[] old = oldestIdAndTimestamp(accumulator);
+                    finalCallback.onSuccess(new CacheWindowResult(new ArrayList<>(accumulator), hitCutoff,
+                            hitCutoff ? "hit_cutoff" : "empty_page", pageCount + 1, old[0], old[1], response.isFromCache()));
+                }
+            }
+
+            @Override
+            public void onError(ErrorResponse error) {
+                Log.e(TAG, "Error fetching page " + pageCount + ": " + error);
+                if (!accumulator.isEmpty()) {
+                    String[] old = oldestIdAndTimestamp(accumulator);
+                    finalCallback.onSuccess(new CacheWindowResult(new ArrayList<>(accumulator), false, "error",
+                            pageCount, old[0], old[1], false));
+                } else {
+                    finalCallback.onError(error);
+                }
+            }
+        });
+    }
+
     private void fetchRecursive(CacheController cache, 
                                 String maxId, 
                                 Instant cutoff, 

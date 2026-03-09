@@ -1,0 +1,51 @@
+--------- beginning of main
+03-09 09:34:31.118 D/TelephonyManager(  693): requestModemActivityInfo: Sending result to app: ModemActivityInfo{ mTimestamp=4951978 mSleepTimeMs=1134 mIdleTimeMs=378 mActivityStatsTechSpecificInfo=[{mRat=UNKNOWN,mFrequencyRange=UNKNOWN,mTxTimeMs[]=[27, 81, 162, 216, 243],mRxTimeMs=243}]}
+03-09 09:34:33.972 W/dumpsys (12777): Thread Pool max thread count is 0. Cannot cache binder as linkToDeath cannot be implemented. serviceName: package
+03-09 09:34:33.997 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/base.odex) is kOatUpToDate with filter 'speed-profile' executable 'false'
+03-09 09:34:33.999 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_AdsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.000 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_CronetDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.001 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteLoader_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.002 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesA_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.003 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_DynamiteModulesC_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.005 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_GoogleCertificates_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.006 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MapsDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.007 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_MeasurementDynamite_installtime.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.008 I/artd    ( 3169): GetBestInfo: odex next to the dex file (/data/app/~~aBwkHA21ScqZ0jO7B-_9Kg==/com.google.android.gms-T1MLvzJhaZkl1nSmaEmF1Q==/oat/x86_64/split_maps_core_dynamite_ondemand.odex) is kOatUpToDate with filter 'speed' executable 'false'
+03-09 09:34:34.008 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000001/CronetDynamite.apk has no usable artifacts
+03-09 09:34:34.008 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000002/DynamiteLoader.apk has no usable artifacts
+03-09 09:34:34.008 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.009 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000005/GoogleCertificates.apk has no usable artifacts
+03-09 09:34:34.009 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/3E7B8642D2C3A70E57BF17BBA509AC6EF658CD43/the.apk has no usable artifacts
+03-09 09:34:34.009 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.011 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/D79C73E3527CA8719560C2139D56893A97034F26/the.apk has no usable artifacts
+03-09 09:34:34.012 I/artd    ( 3169): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/0B5F21648920603C6816E0B76773EED17E15FB77/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+03-09 09:34:34.013 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000020/dl-TfliteDynamiteDynamite.integ_252130102100800.apk has no usable artifacts
+03-09 09:34:34.014 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000019/dl-PlayCloudSearch.optional_254730100000.apk has no usable artifacts
+03-09 09:34:34.015 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.016 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001b/dl-Appsearch.optional_254730100800.apk has no usable artifacts
+03-09 09:34:34.016 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.017 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000009/dl-Appsearch.optional_250834100800.apk has no usable artifacts
+03-09 09:34:34.018 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4DCF3F307A061D741B334F1FAD293DAA50A67468/the.apk has no usable artifacts
+03-09 09:34:34.019 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001d/dl-MlkitBarcodeUi.optional_254730100800.apk has no usable artifacts
+03-09 09:34:34.020 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/04F6ED04BE9680552BDAB237D58588E1686BFC89/the.apk has no usable artifacts
+03-09 09:34:34.021 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000c/dl-MlkitOcrCommon.optional_250834100800.apk has no usable artifacts
+03-09 09:34:34.022 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/5AC9373FDFDAAD124F293DA08D126973E019582A/the.apk has no usable artifacts
+03-09 09:34:34.023 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000018/dl-VisionOcr.optional_254730100000.apk has no usable artifacts
+03-09 09:34:34.023 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.024 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/94DF452EEF4B8E717545DCDEA6CC3C50A319A195/the.apk has no usable artifacts
+03-09 09:34:34.025 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/4C804C498047991068B7703A3662CB65242D8D66/the.apk has no usable artifacts
+03-09 09:34:34.026 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000008/dl-VisionOcr.optional_250834100000.apk has no usable artifacts
+03-09 09:34:34.026 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/00000013/dl-TfliteDynamiteDynamite.integ_243930802100800.apk has no usable artifacts
+03-09 09:34:34.028 I/artd    ( 3169): GetBestInfo: vdex next to the dex file (/data/user/0/com.google.android.gms/app_dg_cache/BE7EF7B4C46169C70551CAA4FB9F9DFEAA13427D/oat/x86_64/the.vdex) is kOatUpToDate with filter 'verify' executable 'false'
+03-09 09:34:34.028 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.029 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000a/dl-TfliteDynamiteDynamite.integ_243930801100800.apk has no usable artifacts
+03-09 09:34:34.030 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000001a/dl-MlkitOcrCommon.optional_254730100800.apk has no usable artifacts
+03-09 09:34:34.030 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.031 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/9F0553103A93E6B9A9293C06FF57F54D16588402/the.apk has no usable artifacts
+03-09 09:34:34.031 I/artd    ( 3169): GetBestInfo: /data/user/0/com.google.android.gms/app_dg_cache/15D933DA74A5E14CBAC1F1D9A7E06645AFA4B38C/the.apk has no usable artifacts
+03-09 09:34:34.032 I/artd    ( 3169): GetBestInfo: /data/user_de/0/com.google.android.gms/app_chimera/m/0000000b/dl-MlkitBarcodeUi.optional_250834100800.apk has no usable artifacts
+03-09 09:34:34.032 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:34.033 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~0tVrtz9KFYB5MjAqIwcd-g==/com.android.vending-xF4YC0qesGP2fQTsc7sN8Q==/base.apk, fd=-1
+03-09 09:34:34.033 W/artd    ( 3169): Could not get dex checksums for location /data/app/~~EqWfj9JB4j-5iDKiALxU2Q==/com.google.android.gms-8FK0hHhydwQyIGiRqdnFmA==/base.apk, fd=-1
+03-09 09:34:35.485 D/SatelliteController( 1047): iisInCarrierRoamingNbIotNtn: satellite is disabled
+03-09 09:34:35.485 W/IPCThreadState(  693): Sending oneway calls to frozen process.

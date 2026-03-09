@@ -865,6 +865,10 @@
     <string name="feed_chef_pantry_hashtags_include_hint">#science, #space...</string>
     <string name="feed_chef_pantry_hashtags_exclude_hint">#drama, #politics...</string>
     <string name="feed_chef_pantry_status_idle">Status: Idle</string>
+    <string name="feed_chef_pantry_time_window_hours">Time window (hours)</string>
+    <string name="feed_chef_pantry_time_window_no_limit">No limit</string>
+    <string name="feed_chef_pantry_time_window_hours_value">%d h</string>
+    <string name="feed_chef_pantry_time_window_1h">1 h</string>
     <string name="feed_chef_kitchen_sort_chronological">Chronological</string>
     <string name="feed_chef_kitchen_sort_algorithmic">Algorithmic</string>
     <string name="feed_chef_kitchen_heat_title">Heat (Engagement Threshold)</string>

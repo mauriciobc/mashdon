@@ -216,7 +216,7 @@ public class HomeTabFragment extends MastodonToolbarFragment implements Scrollab
 					switcher.setAlpha(0.65f);
 				}
 				updateSwitcherIcon(position);
-				if (!timelines[position].equals(TimelineDefinition.HOME_TIMELINE)) hideNewPostsButton();
+				if (!supportsNewPostsButton(timelines[position])) hideNewPostsButton();
 				if (fragments[position] instanceof BaseRecyclerFragment<?> page){
 					if(!page.loaded && !page.isDataLoading()) page.loadData();
 				}
@@ -579,8 +579,16 @@ public class HomeTabFragment extends MastodonToolbarFragment implements Scrollab
 		set.start();
 	}
 
+	private boolean supportsNewPostsButton(TimelineDefinition def) {
+		if (def == null) return false;
+		TimelineDefinition.TimelineType type = def.getType();
+		return type == TimelineDefinition.TimelineType.HOME
+				|| type == TimelineDefinition.TimelineType.FEED_CHEF
+				|| type == TimelineDefinition.TimelineType.ALGORITHMIC;
+	}
+
 	public void showNewPostsButton(){
-		if(newPostsBtnShown || pager == null || !timelines[pager.getCurrentItem()].equals(TimelineDefinition.HOME_TIMELINE))
+		if(newPostsBtnShown || pager == null || !supportsNewPostsButton(timelines[pager.getCurrentItem()]))
 			return;
 		newPostsBtnShown=true;
 		if(currentNewPostsAnim!=null){

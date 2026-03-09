@@ -25,6 +25,7 @@ import org.joinmastodon.android.model.Instance;
 import org.joinmastodon.android.model.Status;
 import org.joinmastodon.android.ui.utils.UiUtils;
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -82,7 +83,9 @@ public class StoreScreenshotsGenerator{
 		Bundle args=InstrumentationRegistry.getArguments();
 		InstrumentationRegistry.getInstrumentation().setInTouchMode(true);
 
-		AccountSession session=AccountSessionManager.getInstance().getAccount(AccountSessionManager.getInstance().getLastActiveAccountID());
+		String accountId=AccountSessionManager.getInstance().getLastActiveAccountID();
+		Assume.assumeTrue("Requires a logged-in account; skip on clean emulator or CI without test account", accountId!=null);
+		AccountSession session=AccountSessionManager.getInstance().getAccount(accountId);
 		MastodonApp.context.deleteDatabase(session.getID()+".db");
 
 		onView(isRoot()).perform(waitId(R.id.more, LOAD_WAIT_TIMEOUT));

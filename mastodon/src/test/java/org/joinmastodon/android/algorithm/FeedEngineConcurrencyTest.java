@@ -38,13 +38,8 @@ public class FeedEngineConcurrencyTest {
             }
 
             @Override
-            public void onComplete(List<Status> finalFeed) {
-                firstTaskCompleted.set(true);
-            }
-
-            @Override
             public void onCompleteWithResult(FeedResult result) {
-                onComplete(result.items);
+                firstTaskCompleted.set(true);
             }
 
             @Override
@@ -59,14 +54,9 @@ public class FeedEngineConcurrencyTest {
             }
 
             @Override
-            public void onComplete(List<Status> finalFeed) {
+            public void onCompleteWithResult(FeedResult result) {
                 secondTaskCompleted.set(true);
                 latch.countDown();
-            }
-
-            @Override
-            public void onCompleteWithResult(FeedResult result) {
-                onComplete(result.items);
             }
 
             @Override
@@ -88,8 +78,8 @@ public class FeedEngineConcurrencyTest {
         }
 
         @Override
-        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, String maxId, int count,
-                FeedDecisionLogger logger, AtomicBoolean taskCancelled) throws InterruptedException {
+        protected List<Status> fetchPantry(FeedRecipe.PantryConfig config, FeedRecipe.KitchenConfig kitchenConfig, String maxId, int count,
+                FeedDecisionLogger logger, AtomicBoolean taskCancelled, Integer timeWindowMaxPages) throws InterruptedException {
             // Simulate some work
             Thread.sleep(100);
             if (taskCancelled.get()) {
