@@ -3,6 +3,7 @@ package org.joinmastodon.android.algorithm;
 import org.junit.Test;
 
 import me.grishka.appkit.api.Callback;
+import org.joinmastodon.android.algorithm.CacheWindowResult; // Adjust package path as needed
 
 public class LocalPostRepositoryTest {
 

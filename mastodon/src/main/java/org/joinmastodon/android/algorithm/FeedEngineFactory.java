@@ -1,5 +1,7 @@
 package org.joinmastodon.android.algorithm;
 
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Per-account singleton for FeedEngine. Call destroy(accountID) on logout. */
@@ -29,9 +31,11 @@ public class FeedEngineFactory {
         if (engine != null) engine.shutdown();
     }
 
-    /** Testing utility to clear all instances */
+    /** Testing utility to clear all instances. Uses destroy(id) per key so each engine is removed and shut down in one operation, avoiding races with getOrCreate(). */
     public static void clearAll() {
-        ENGINES.values().forEach(FeedEngine::shutdown);
-        ENGINES.clear();
+        Set<String> keys = new HashSet<>(ENGINES.keySet());
+        for (String id : keys) {
+            destroy(id);
+        }
     }
 }

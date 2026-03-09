@@ -65,16 +65,13 @@ public class FeedDecisionLoggerTest {
     }
 
     @Test
-    public void testSanitizeRecipeIdFallback_GeneratesUUID() {
+    public void testConstructor_withUnsafeRecipeIds_doesNotThrow() {
         FeedDecisionLogger logger = new FeedDecisionLogger("../unsafe/id");
         assertNotNull(logger);
-        
-        // As long as persist() inside close() doesn't throw a file system trace out of bounds exception, 
-        // the sanitize logic is working properly. Let's do a basic coverage test since persist requires Context.
-        // We will assert logger constructs successfully with unsafe strings.
+
         FeedDecisionLogger nullLogger = new FeedDecisionLogger(null);
         assertNotNull(nullLogger);
-        
+
         FeedDecisionLogger emptyLogger = new FeedDecisionLogger("");
         assertNotNull(emptyLogger);
     }

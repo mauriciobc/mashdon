@@ -112,25 +112,26 @@ public class FeedDecisionLogger implements Closeable {
         if (expected == null) {
             return;
         }
-        DecisionLog.ActualVsExpected actual = new DecisionLog.ActualVsExpected();
-        DecisionLog.PantryStats pantry = currentLog.stages.pantry;
-        DecisionLog.DietStats diet = currentLog.stages.diet;
-        DecisionLog.KitchenStats kitchen = currentLog.stages.kitchen;
+        DecisionLog.Stages stages = currentLog.stages;
+        DecisionLog.PantryStats pantry = stages != null ? stages.pantry : null;
+        DecisionLog.DietStats diet = stages != null ? stages.diet : null;
+        DecisionLog.KitchenStats kitchen = stages != null ? stages.kitchen : null;
 
-        if (expected.cacheWindowExpectedComplete != null && pantry.cacheWindowComplete != null) {
+        DecisionLog.ActualVsExpected actual = new DecisionLog.ActualVsExpected();
+        if (expected.cacheWindowExpectedComplete != null && pantry != null && pantry.cacheWindowComplete != null) {
             actual.cacheWindowCompleteOk = expected.cacheWindowExpectedComplete.equals(pantry.cacheWindowComplete);
         }
-        if (expected.expectedMinPantryItems != null) {
+        if (expected.expectedMinPantryItems != null && pantry != null) {
             actual.pantryCountOk = pantry.deduplicatedCount >= expected.expectedMinPantryItems;
         }
-        if (expected.expectedMinDietOutput != null) {
+        if (expected.expectedMinDietOutput != null && diet != null) {
             actual.dietOutputOk = diet.outputCount >= expected.expectedMinDietOutput;
         }
-        if (expected.expectedMaxDietFilterRate != null && diet.inputCount > 0) {
+        if (expected.expectedMaxDietFilterRate != null && diet != null && diet.inputCount > 0) {
             double filterRate = (diet.inputCount - diet.outputCount) / (double) diet.inputCount;
             actual.dietFilterRateOk = filterRate <= expected.expectedMaxDietFilterRate;
         }
-        if (expected.expectedMinFinalItems != null) {
+        if (expected.expectedMinFinalItems != null && kitchen != null) {
             actual.finalCountOk = kitchen.outputCount >= expected.expectedMinFinalItems;
         }
         currentLog.actualVsExpected = actual;
@@ -381,50 +382,74 @@ public class FeedDecisionLogger implements Closeable {
 
         org.joinmastodon.android.api.MastodonAPIController.runInBackground(() -> {
             try {
-                File logDir = new File(MastodonApp.context.getFilesDir(), LOG_DIR);
-                if (!logDir.exists()) {
-                    if (!logDir.mkdirs()) {
-                        Log.e(TAG, "Failed to create log directory");
-                        return;
-                    }
-                }
-
-                File[] files = logDir.listFiles();
-                if (files != null && files.length >= MAX_LOG_FILES) {
-                    Arrays.sort(files, Comparator.comparingLong(File::lastModified));
-                    int toDelete = files.length - MAX_LOG_FILES + 1;
-                    for (int i = 0; i < toDelete; i++) {
-                        if (files[i].delete()) {
-                            Log.d(TAG, "Deleted old log file: " + files[i].getName());
-                        }
-                    }
-                }
-
-                String safeRecipeId = sanitizeRecipeId(currentLog.recipeId);
-                String filename = "session_" + System.currentTimeMillis() + "_" + safeRecipeId + ".json";
-                File logFile = new File(logDir, filename);
-
-                if (!isPathSafe(logFile, logDir)) {
-                    Log.e(TAG, "Path traversal detected, using fallback filename");
-                    filename = "session_" + System.currentTimeMillis() + "_"
-                            + UUID.randomUUID().toString().replace("-", "") + ".json";
-                    logFile = new File(logDir, filename);
-                }
-
-                try (FileWriter writer = new FileWriter(logFile)) {
-                    gson.toJson(currentLog, writer);
-                    Log.i(TAG, "Decisions log saved to: " + logFile.getAbsolutePath());
-                }
-
+                writeLogToDisk();
             } catch (IOException e) {
                 Log.e(TAG, "Error saving decision log", e);
             }
         });
     }
 
+    /** Synchronous flush: runs the same I/O on the current thread. Used by close() so data is written before return. */
+    private void writeLogToDisk() throws IOException {
+        if (MastodonApp.context == null)
+            return;
+
+        File logDir = new File(MastodonApp.context.getFilesDir(), LOG_DIR);
+        if (!logDir.exists()) {
+            if (!logDir.mkdirs()) {
+                Log.e(TAG, "Failed to create log directory");
+                throw new IOException("Failed to create log directory");
+            }
+        }
+
+        File[] files = logDir.listFiles();
+        if (files != null && files.length >= MAX_LOG_FILES) {
+            Arrays.sort(files, Comparator.comparingLong(File::lastModified));
+            int toDelete = files.length - MAX_LOG_FILES + 1;
+            for (int i = 0; i < toDelete; i++) {
+                if (files[i].delete()) {
+                    Log.d(TAG, "Deleted old log file: " + files[i].getName());
+                }
+            }
+        }
+
+        String safeRecipeId = sanitizeRecipeId(currentLog.recipeId);
+        String filename = "session_" + System.currentTimeMillis() + "_" + safeRecipeId + ".json";
+        File logFile = new File(logDir, filename);
+
+        if (!isPathSafe(logFile, logDir)) {
+            Log.e(TAG, "Path traversal detected, using fallback filename");
+            filename = "session_" + System.currentTimeMillis() + "_"
+                    + UUID.randomUUID().toString().replace("-", "") + ".json";
+            logFile = new File(logDir, filename);
+        }
+
+        try (FileWriter writer = new FileWriter(logFile)) {
+            gson.toJson(currentLog, writer);
+            Log.i(TAG, "Decisions log saved to: " + logFile.getAbsolutePath());
+        }
+    }
+
+    /** Blocking persist for use by close(); ensures file I/O completes before returning. */
+    private void persistSync() throws IOException {
+        if (MastodonApp.context == null)
+            return;
+
+        computeAndSetActualVsExpected();
+
+        if (!dietLookup.isEmpty()) {
+            synchronized (currentLog.stages.diet.decisions) {
+                currentLog.stages.diet.decisions.addAll(dietLookup.values());
+            }
+            dietLookup.clear();
+        }
+
+        writeLogToDisk();
+    }
+
     @Override
     public void close() throws IOException {
-        persist();
+        persistSync();
     }
 
     private String getHostEfficiently(Status status) {

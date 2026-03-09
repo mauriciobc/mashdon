@@ -79,6 +79,7 @@
 		<item name="colorPoll">@color/bookmark_selected</item>
 		<item name="colorTabBarAlpha">#14000000</item>
 		<item name="colorFilledCardAlpha">#22000000</item>
+		<item name="colorFilledCardTinted">@color/filled_card_tinted</item>
 		<item name="colorM3Success">#FF5b8e63</item>
 
 		<item name="colorM3DisabledBackground">#1F1F1F1F</item>
@@ -181,6 +182,7 @@
 		<item name="colorM3SecondaryContainer">?colorNeutral800</item>
 		<item name="colorTabBarAlpha">#00000000</item>
 		<item name="colorFilledCardAlpha">#00000000</item>
+		<item name="colorFilledCardTinted">#00000000</item>
 		<item name="toolbarActionButtonStyle">@style/Widget.Mastodon.M3.Button.ToolbarAction.Black</item>
 	</style>
 
@@ -208,6 +210,7 @@
 		<item name="colorM3PressedOverlay">@color/m3_sys_light_on_primary</item>
 		<item name="colorM3PrimaryInverse">@color/m3_sys_dark_primary</item>
 		<item name="colorM3DarkOnSurface">@color/m3_sys_dark_on_surface</item>
+		<item name="colorFilledCardTinted">@color/filled_card_tinted</item>
 
 		<item name="colorPrimary25">@color/m3_accent1_25</item>
 		<item name="colorPrimary50">@color/m3_accent1_50</item>
@@ -295,6 +298,7 @@
 		<item name="colorM3OutlineVariant">@color/m3_sys_dark_outline_variant</item>
 		<item name="colorM3PressedOverlay">@color/m3_sys_dark_primary</item>
 		<item name="colorM3PrimaryInverse">@color/m3_sys_light_primary</item>
+		<item name="colorFilledCardTinted">@color/filled_card_tinted</item>
 	</style>
 
 	<style name="ColorPalette.Pink">

@@ -53,13 +53,11 @@ public class MoreLikeThisTimelineFragment extends StatusListFragment {
             return;
         }
 
-        viewModel.getRelatedPosts().observe(list -> {
-            if (list == null) return;
-            if (getContext() == null || !isAdded()) return;
+        viewModel.getRelatedPosts().observe(getViewLifecycleOwner(), list -> {
             AccountSessionManager.get(accountID).filterStatuses(list, getFilterContext());
             onDataLoaded(list, false);
             String err = viewModel.getError().getValue();
-            if (err != null && list.isEmpty() && getContext() != null && isAdded()) {
+            if (err != null && list.isEmpty()) {
                 Toast.makeText(getContext(), err, Toast.LENGTH_SHORT).show();
             }
         });
@@ -83,12 +81,7 @@ public class MoreLikeThisTimelineFragment extends StatusListFragment {
             onDataLoaded(Collections.emptyList(), false);
             return;
         }
-        Activity activity = getActivity();
-        if (activity == null) {
-            onDataLoaded(Collections.emptyList(), false);
-            return;
-        }
-        viewModel.loadRelatedPosts(sourceStatus, activity);
+        viewModel.loadRelatedPosts(sourceStatus);
     }
 
     @Override

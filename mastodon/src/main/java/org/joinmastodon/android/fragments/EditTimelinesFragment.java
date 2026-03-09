@@ -128,7 +128,7 @@ public class EditTimelinesFragment extends MastodonRecyclerFragment<TimelineDefi
 		// Refresh list when returning from Feed Chef (or elsewhere) so newly added timelines appear
 		if (loaded && !dataLoading && accountID != null) {
 			ArrayList<TimelineDefinition> fresh = AccountSessionManager.get(accountID).getLocalPreferences().timelines;
-			if (fresh != null && fresh != data) {
+			if (fresh != null && !fresh.equals(data)) {
 				data.clear();
 				data.addAll(fresh);
 				if (adapter != null) adapter.notifyDataSetChanged();

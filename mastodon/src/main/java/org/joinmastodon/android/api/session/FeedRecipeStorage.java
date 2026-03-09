@@ -11,6 +11,7 @@ import com.google.gson.reflect.TypeToken;
 import org.joinmastodon.android.api.MastodonAPIController;
 import org.joinmastodon.android.model.FeedRecipe;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -22,8 +23,8 @@ public class FeedRecipeStorage {
     private static final String TAG = "FeedRecipeStorage";
     private static final String PREFS_SUFFIX = "_feed_recipes";
     private static final String KEY_RECIPES = "recipes";
-    
-    private static final java.util.concurrent.ConcurrentHashMap<String, Object> LOCK_MAP
+
+    private static final java.util.concurrent.ConcurrentHashMap<String, WeakReference<Object>> LOCK_MAP
             = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final SharedPreferences prefs;
@@ -33,7 +34,25 @@ public class FeedRecipeStorage {
     public FeedRecipeStorage(Context context, String accountID) {
         this.prefs = context.getSharedPreferences(accountID + PREFS_SUFFIX, Context.MODE_PRIVATE);
         this.gson = MastodonAPIController.gson;
-        this.lock = LOCK_MAP.computeIfAbsent(accountID, k -> new Object());
+        this.lock = getOrCreateLock(accountID);
+    }
+
+    private static Object getOrCreateLock(String accountID) {
+        WeakReference<Object> ref = LOCK_MAP.compute(accountID, (k, existing) -> {
+            if (existing != null) {
+                Object o = existing.get();
+                if (o != null) return existing;
+            }
+            return new WeakReference<>(new Object());
+        });
+        return ref.get();
+    }
+
+    /**
+     * Removes the per-account lock entry. Call on account logout/removal so the lock can be GC'd.
+     */
+    public static void clearLock(String accountID) {
+        LOCK_MAP.remove(accountID);
     }
 
     /**

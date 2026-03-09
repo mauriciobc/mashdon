@@ -57,6 +57,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -1357,6 +1358,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
                 int hours = currentRecipe.pantry.timeWindowHours != null
                         ? Math.max(MIN_TIME_WINDOW_HOURS, Math.min(currentRecipe.pantry.timeWindowHours, MAX_TIME_WINDOW_HOURS))
                         : MIN_TIME_WINDOW_HOURS;
+                currentRecipe.pantry.timeWindowHours = hours;
                 pantryTimeWindowHoursSlider.setProgress(hours - MIN_TIME_WINDOW_HOURS);
                 updateTimeWindowValue(pantryTimeWindowHoursSlider.getProgress());
             }
@@ -1678,9 +1680,11 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        // Observe ViewModel LiveData
-        viewModel.getRecipe().observe(recipe -> {
-            boolean updateNeeded = currentRecipe != recipe;
+        // Observe ViewModel LiveData (lifecycle-aware to avoid leaks)
+        viewModel.getRecipe().observe(getViewLifecycleOwner(), recipe -> {
+            boolean updateNeeded = !Objects.equals(
+                    currentRecipe == null ? null : currentRecipe.id,
+                    recipe == null ? null : recipe.id);
             this.currentRecipe = recipe;
             if (updateNeeded) {
                 setupInitialState();
@@ -1690,7 +1694,7 @@ public class FeedChefBuilderFragment extends MastodonToolbarFragment {
             }
         });
 
-        viewModel.getLists().observe(lists -> {
+        viewModel.getLists().observe(getViewLifecycleOwner(), lists -> {
             if (lists != null) {
                 this.userLists.clear();
                 this.userLists.addAll(lists);

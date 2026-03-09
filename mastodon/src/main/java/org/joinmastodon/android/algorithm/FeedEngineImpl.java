@@ -1,6 +1,5 @@
 package org.joinmastodon.android.algorithm;
 
-import android.app.Activity;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -562,7 +561,7 @@ public class FeedEngineImpl implements FeedEngine {
                     bgLogger.close();
                 } catch (java.io.IOException ignored) {
                 }
-                backgroundFullWindowTask.set(null);
+                backgroundFullWindowTask.compareAndSet(future, null);
             }
         });
         backgroundFullWindowTask.set(future);
@@ -676,7 +675,7 @@ public class FeedEngineImpl implements FeedEngine {
                 }
             });
         } else {
-            MastodonAPIRequest<?> scopeReq = fetchScope(config, maxId, null, effectiveCount, scopeResults, latch, isTimedOut, false);
+            MastodonAPIRequest<?> scopeReq = fetchScope(config, maxId, null, effectiveCount, scopeResults, latch, isTimedOut, false, activeRequests);
             if (scopeReq != null)
                 activeRequests.add(scopeReq);
         }
@@ -852,7 +851,7 @@ public class FeedEngineImpl implements FeedEngine {
         CountDownLatch latch = new CountDownLatch(1);
         AtomicBoolean timedOut = new AtomicBoolean(false);
 
-        fetchScope(config, null, sinceId, count, scopeResults, latch, timedOut, true);
+        fetchScope(config, null, sinceId, count, scopeResults, latch, timedOut, true, null);
 
         boolean completed = latch.await(30, TimeUnit.SECONDS);
         if (!completed || taskCancelled.get() || Thread.currentThread().isInterrupted()) {
@@ -1086,18 +1085,37 @@ public class FeedEngineImpl implements FeedEngine {
             if (onAfterEachPage != null) {
                 onAfterEachPage.accept(new ArrayList<>(accumulator));
             }
-            // Primary stop: time-based. If last item's created_at is before cutoff, we crossed the window boundary.
-            Status oldestInPage = pageHolder.get(pageHolder.size() - 1);
-            Status content = oldestInPage.reblog != null ? oldestInPage.reblog : oldestInPage;
-            Instant createdAt = content != null ? content.createdAt : null;
-            // Only stop when we have a non-null createdAt before cutoff; if createdAt is null, continue to next page
-            if (createdAt != null && !createdAt.isAfter(cutoff)) {
-                if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: time-window reached cutoff page=" + pageIndex + " stopping");
+            // Primary stop: time-based. Scan the whole page for the chronologically oldest item (API may return non-strictly chronological order).
+            Status oldestInPage = null;
+            Instant oldestCreatedAt = null;
+            for (Status s : pageHolder) {
+                if (s == null) continue;
+                Status content = s.reblog != null ? s.reblog : s;
+                if (content == null || content.createdAt == null) continue;
+                if (oldestInPage == null || content.createdAt.isBefore(oldestCreatedAt)) {
+                    oldestInPage = s;
+                    oldestCreatedAt = content.createdAt;
+                }
+            }
+            // Only stop when we have a non-null createdAt before cutoff; if all null, continue to next page
+            if (oldestCreatedAt != null && !oldestCreatedAt.isAfter(cutoff)) {
+                if (BuildConfig.DEBUG) Log.d(TAG, "FEED_AUDIT: time-window reached cutoff page=" + pageIndex + " stopping (oldestInPageTimestamp=" + oldestCreatedAt + ")");
                 stoppedReason = "hit_cutoff";
                 pagesFetched = page + 1;
                 break;
             }
-            pageMaxId = oldestInPage.id;
+            if (oldestInPage != null) {
+                pageMaxId = oldestInPage.id;
+            } else {
+                // Fallback: all createdAt were null; use last item with non-null id so we advance pagination
+                for (int i = pageHolder.size() - 1; i >= 0; i--) {
+                    Status s = pageHolder.get(i);
+                    if (s != null && s.id != null) {
+                        pageMaxId = s.id;
+                        break;
+                    }
+                }
+            }
         }
 
         if (stoppedReason.equals("max_pages")) {
@@ -1137,7 +1155,8 @@ public class FeedEngineImpl implements FeedEngine {
     }
 
     private MastodonAPIRequest<?> fetchScope(FeedRecipe.PantryConfig config, String maxId, String sinceId, int count,
-            List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut, boolean allowRateLimitRetry) {
+            List<Status> result, CountDownLatch latch, AtomicBoolean isTimedOut, boolean allowRateLimitRetry,
+            List<MastodonAPIRequest<?>> activeRequests) {
         final String scopeLabel = config.scope + (sinceId != null ? ",sinceId" : "") + (maxId != null ? ",maxId" : "");
         Callback<List<Status>> cb = new Callback<>() {
             private int retries = 0;
@@ -1157,23 +1176,30 @@ public class FeedEngineImpl implements FeedEngine {
             public void onError(ErrorResponse error) {
                 if (allowRateLimitRetry && shouldRetryForRateLimit(error) && retries < MAX_RETRY_ATTEMPTS) {
                     retries++;
-                    long delay = computeRetryDelayMs(retries);
+                    final long delay = computeRetryDelayMs(retries);
                     logWarning("Rate-limited on scope fetch, retry " + retries + " in " + delay + "ms");
                     if (BuildConfig.DEBUG) {
                         Log.d(TAG, "FEED_AUDIT: scope fetch retry scope=" + scopeLabel + " attempt=" + retries + " delayMs=" + delay);
                     }
-                    try {
-                        Thread.sleep(delay);
-                    } catch (InterruptedException e) {
-                        Thread.currentThread().interrupt();
-                        latch.countDown();
-                        return;
-                    }
-                    MastodonAPIRequest<?> retryReq = createScopeRequest(config, maxId, sinceId, count, this);
-                    if (retryReq != null) {
-                        retryReq.exec(accountID);
-                        return;
-                    }
+                    executor.submit(() -> {
+                        try {
+                            Thread.sleep(delay);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            latch.countDown();
+                            return;
+                        }
+                        MastodonAPIRequest<?> retryReq = createScopeRequest(config, maxId, sinceId, count, this);
+                        if (retryReq != null) {
+                            if (activeRequests != null) {
+                                activeRequests.add(retryReq);
+                            }
+                            retryReq.exec(accountID);
+                        } else {
+                            latch.countDown();
+                        }
+                    });
+                    return;
                 }
                 Log.w(TAG, "Error fetching scope: " + error);
                 if (BuildConfig.DEBUG) {
@@ -1302,7 +1328,7 @@ public class FeedEngineImpl implements FeedEngine {
 
         for (int i = 0; i < hashtagSearchCount; i++) {
             if (i > 0) {
-                try { Thread.sleep(SEARCH_STAGGER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return Collections.emptyList(); }
+                Thread.sleep(SEARCH_STAGGER_MS);
             }
             String hashtag = hashtags.get(i);
             String query = hashtag.startsWith("#") ? hashtag : "#" + hashtag;
@@ -1349,7 +1375,7 @@ public class FeedEngineImpl implements FeedEngine {
 
         if (keywordSearchCount > 0 && !keywords.isEmpty()) {
             if (hashtagSearchCount > 0) {
-                try { Thread.sleep(SEARCH_STAGGER_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return Collections.emptyList(); }
+                Thread.sleep(SEARCH_STAGGER_MS);
             }
             String topKeyword = keywords.get(0);
             String query = topKeyword;
@@ -1462,14 +1488,14 @@ public class FeedEngineImpl implements FeedEngine {
 
     /**
      * Fetches related posts for a given status (hashtags + TF-IDF keywords), then invokes
-     * onSuccess/onError on the main thread. Call from UI layer; do not hold a strong reference
-     * to the Activity beyond the call.
+     * onSuccess/onError from the background executor. Caller is responsible for posting to the
+     * main thread if needed (e.g. ViewModel uses Handler with main looper).
      */
-    public void fetchRelatedPostsForStatus(Status status, List<Status> currentFeed, Activity activity,
+    public void fetchRelatedPostsForStatus(Status status, List<Status> currentFeed,
             Consumer<List<Status>> onSuccess, Consumer<Exception> onError) {
-        if (status == null || activity == null) {
-            if (activity != null && onError != null) {
-                activity.runOnUiThread(() -> onError.accept(new IllegalArgumentException("status and activity must be non-null")));
+        if (status == null) {
+            if (onError != null) {
+                onError.accept(new IllegalArgumentException("status must be non-null"));
             }
             return;
         }
@@ -1499,19 +1525,19 @@ public class FeedEngineImpl implements FeedEngine {
                 config.activeFocusKeywords = keywords.isEmpty() ? null : keywords;
                 if ((config.activeFocusHashtags == null || config.activeFocusHashtags.isEmpty())
                         && (config.activeFocusKeywords == null || config.activeFocusKeywords.isEmpty())) {
-                    if (activity != null) {
-                        activity.runOnUiThread(() -> onSuccess.accept(Collections.emptyList()));
+                    if (onSuccess != null) {
+                        onSuccess.accept(Collections.emptyList());
                     }
                     return;
                 }
                 List<Status> results = fetchMoreLikeThisSearch(config, null, new AtomicBoolean(false));
-                if (activity != null) {
-                    activity.runOnUiThread(() -> onSuccess.accept(results != null ? results : Collections.emptyList()));
+                if (onSuccess != null) {
+                    onSuccess.accept(results != null ? results : Collections.emptyList());
                 }
             } catch (Exception e) {
                 Log.e(TAG, "fetchRelatedPostsForStatus error", e);
-                if (activity != null && onError != null) {
-                    activity.runOnUiThread(() -> onError.accept(e));
+                if (onError != null) {
+                    onError.accept(e);
                 }
             }
         });
@@ -1784,7 +1810,7 @@ public class FeedEngineImpl implements FeedEngine {
                         if (sc != null) currentScores.add(sc);
                     }
 
-                    if (currentScores.isEmpty()) break;
+                    if (currentScores.isEmpty()) continue;
 
                     Collections.sort(currentScores);
                     int idx = (int) Math.ceil(mod.percentileThreshold / 100.0 * currentScores.size()) - 1;

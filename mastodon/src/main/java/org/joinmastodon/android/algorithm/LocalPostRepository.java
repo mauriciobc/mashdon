@@ -2,6 +2,8 @@ package org.joinmastodon.android.algorithm;
 
 import android.util.Log;
 
+import androidx.annotation.Nullable;
+
 import org.joinmastodon.android.api.CacheController;
 import org.joinmastodon.android.api.MastodonErrorResponse;
 import org.joinmastodon.android.api.session.AccountSessionManager;
@@ -38,30 +40,10 @@ public class LocalPostRepository {
      */
     public void getRecentPosts(String accountId, int hours, Callback<List<Status>> callback) {
         if (callback == null) return;
+        CacheController cache = resolveCache(accountId, callback);
+        if (cache == null) return;
 
-        // 1. Resolve Dependencies (Ideally, inject these)
-        AccountSessionManager sessionManager = AccountSessionManager.getInstance();
-        if (sessionManager == null) {
-            callback.onError(new MastodonErrorResponse("SessionManager unavailable", 0, null));
-            return;
-        }
-
-        var account = sessionManager.getAccount(accountId);
-        if (account == null) {
-            callback.onError(new MastodonErrorResponse("Account not found", 0, null));
-            return;
-        }
-
-        CacheController cache = account.getCacheController();
-        if (cache == null) {
-            callback.onError(new MastodonErrorResponse("Cache unavailable", 0, null));
-            return;
-        }
-
-        // 2. Define Time Window
         final Instant cutoff = Instant.now().minus(hours, ChronoUnit.HOURS);
-        
-        // 3. Start Recursive Fetch
         List<Status> accumulator = new ArrayList<>();
         fetchRecursive(cache, null, cutoff, accumulator, 0, callback);
     }
@@ -71,28 +53,36 @@ public class LocalPostRepository {
      */
     public void getRecentPostsWithMetadata(String accountId, int hours, Callback<CacheWindowResult> callback) {
         if (callback == null) return;
-
-        AccountSessionManager sessionManager = AccountSessionManager.getInstance();
-        if (sessionManager == null) {
-            callback.onError(new MastodonErrorResponse("SessionManager unavailable", 0, null));
-            return;
-        }
-
-        var account = sessionManager.getAccount(accountId);
-        if (account == null) {
-            callback.onError(new MastodonErrorResponse("Account not found", 0, null));
-            return;
-        }
-
-        CacheController cache = account.getCacheController();
-        if (cache == null) {
-            callback.onError(new MastodonErrorResponse("Cache unavailable", 0, null));
-            return;
-        }
+        CacheController cache = resolveCache(accountId, callback);
+        if (cache == null) return;
 
         final Instant cutoff = Instant.now().minus(hours, ChronoUnit.HOURS);
         List<Status> accumulator = new ArrayList<>();
         fetchRecursiveWithMetadata(cache, null, cutoff, accumulator, 0, callback);
+    }
+
+    /**
+     * Resolves session, account, and cache for the given account. On failure, invokes callback.onError and returns null.
+     * @return The account's CacheController, or null if any step failed (callback already invoked).
+     */
+    @Nullable
+    private CacheController resolveCache(String accountId, Callback<?> callback) {
+        AccountSessionManager sessionManager = AccountSessionManager.getInstance();
+        if (sessionManager == null) {
+            callback.onError(new MastodonErrorResponse("SessionManager unavailable", 0, null));
+            return null;
+        }
+        var account = sessionManager.getAccount(accountId);
+        if (account == null) {
+            callback.onError(new MastodonErrorResponse("Account not found", 0, null));
+            return null;
+        }
+        CacheController cache = account.getCacheController();
+        if (cache == null) {
+            callback.onError(new MastodonErrorResponse("Cache unavailable", 0, null));
+            return null;
+        }
+        return cache;
     }
 
     private static String[] oldestIdAndTimestamp(List<Status> statuses) {
@@ -133,12 +123,11 @@ public class LocalPostRepository {
                 }
 
                 boolean hitCutoff = false;
-                String nextMaxId = null;
                 for (Status status : response.items) {
-                    if (status.createdAt == null) continue;
-                    if (status.createdAt.isAfter(cutoff)) {
+                    java.time.Instant createdAt = (status.reblog != null ? status.reblog : status).createdAt;
+                    if (createdAt == null) continue;
+                    if (createdAt.isAfter(cutoff)) {
                         accumulator.add(status);
-                        nextMaxId = status.id;
                     } else {
                         hitCutoff = true;
                         break;
@@ -150,7 +139,7 @@ public class LocalPostRepository {
                 } else {
                     String[] old = oldestIdAndTimestamp(accumulator);
                     finalCallback.onSuccess(new CacheWindowResult(new ArrayList<>(accumulator), hitCutoff,
-                            hitCutoff ? "hit_cutoff" : "empty_page", pageCount + 1, old[0], old[1], response.isFromCache()));
+                            hitCutoff ? "hit_cutoff" : "end_of_pagination", pageCount + 1, old[0], old[1], response.isFromCache()));
                 }
             }
 
@@ -192,20 +181,17 @@ public class LocalPostRepository {
                 }
 
                 boolean hitCutoff = false;
-                String nextMaxId = null;
 
                 for (Status status : response.items) {
-                    if (status.createdAt == null) continue;
+                    java.time.Instant createdAt = (status.reblog != null ? status.reblog : status).createdAt;
+                    if (createdAt == null) continue;
 
-                    if (status.createdAt.isAfter(cutoff)) {
+                    if (createdAt.isAfter(cutoff)) {
                         accumulator.add(status);
-                        nextMaxId = status.id; // Keep tracking the ID for pagination
                     } else {
                         // We found a post older than the cutoff. We can stop.
                         hitCutoff = true;
-                        // Don't break immediately if you want to be exhaustive about 
-                        // out-of-order posts, but for cache, breaking here is usually safe.
-                        break; 
+                        break;
                     }
                 }
 

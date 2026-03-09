@@ -7,8 +7,8 @@
 		</shape>
 	</item>
 	<item>
-		<shape android:shape="rectangle" android:tint="?colorM3Primary">
-			<solid android:color="?colorFilledCardAlpha"/>
+		<shape android:shape="rectangle">
+			<solid android:color="?colorFilledCardTinted"/>
 			<corners android:radius="24dp"/>
 		</shape>
 	</item>
